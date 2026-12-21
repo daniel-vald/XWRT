@@ -12,13 +12,11 @@
   "changes": {
     "ru": [
       "В LuCI добавлен список изменений на русском и английском языках.",
-      "Исправлено подтверждение установки по OTA. После перезагрузки открывается главная страница LuCI.",
-      "Повторная сборка той же ревизии определяется по подписанному номеру сборки."
+      "Исправлено подтверждение установки по OTA."
     ],
     "en": [
       "LuCI displays release changes in Russian or English.",
-      "Fixed OTA installation acknowledgement. LuCI opens the home page after reboot.",
-      "Reissued builds of the same revision are identified by their signed build number."
+      "Fixed OTA installation acknowledgement."
     ]
   }
 }
