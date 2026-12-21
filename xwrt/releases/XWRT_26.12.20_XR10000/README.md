@@ -2,7 +2,7 @@
 
 **Русский** · [English](README.en.md)
 
-**Xiaomi Router 10000 RC01** · Linux 6.18.68 LTS · `qualcommbe/ipq95xx`
+**Xiaomi Router 10000 (RC01)** · Linux 6.18.68 LTS · `qualcommbe/ipq95xx`
 
 | Файл | Размер | Назначение |
 | --- | ---: | --- |
@@ -23,6 +23,6 @@
 
 ## Проверки
 
-Для публичного образа сверены модель, FIT, SquashFS, подпись, SHA-256, ABI модулей и проверка совместимости `sysupgrade -T`. Переход R15 → R16 по OTA с USB extroot проверен на рабочем BE10000 с домашним образом той же ревизии. Для первого перехода с MiWiFi на чистом NAND требуется отдельная приёмка.
+Cверены модель, FIT, SquashFS, подпись, SHA-256, ABI модулей и проверка совместимости `sysupgrade -T`. Переход R15 → R16 по OTA с USB extroot также проверен. Для первого перехода с MiWiFi на чистом NAND требуется отдельная приёмка.
 
 [Установка](../../docs/INSTALL.md) · [Возможности XWRT](../../docs/FEATURES.md)
