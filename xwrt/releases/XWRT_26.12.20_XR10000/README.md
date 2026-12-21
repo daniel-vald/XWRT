@@ -1,4 +1,4 @@
-# XWRT 26.12.20 XR10000 · R16
+# Выпуски XWRT
 
 **Русский** · [English](README.en.md)
 
@@ -6,8 +6,8 @@
 
 | Файл | Размер | Назначение |
 | --- | ---: | --- |
-| [XWRT_26.12.20_XR10000.zip](https://github.com/daniel-vald/XWRT/releases/download/XWRT_26.12.20_XR10000-R16/XWRT_26.12.20_XR10000.zip) | 66,88 МБ | Подписанный sysupgrade для XWRT |
-| [XWRT_XR10000_STOCK_MIGRATION.zip](https://github.com/daniel-vald/XWRT/releases/download/XWRT_26.12.20_XR10000-R16/XWRT_XR10000_STOCK_MIGRATION.zip) | 67,21 МБ | Комплект первого перехода с MiWiFi, аппаратная приёмка открыта |
+| [XWRT_26.12.20_XR10000.zip](https://github.com/daniel-vald/XWRT/releases/latest/download/XWRT_26.12.20_XR10000.zip) | 66,88 МБ | Подписанный sysupgrade для XWRT |
+| [XWRT_XR10000_STOCK_MIGRATION.zip](https://github.com/daniel-vald/XWRT/releases/latest/download/XWRT_XR10000_STOCK_MIGRATION.zip) | 67,21 МБ | Комплект первого перехода с MiWiFi, аппаратная приёмка открыта |
 
 [SHA-256](SHA256SUMS) · [Состав пакетов](XWRT_26.12.20_XR10000.manifest) · [Манифест OTA](XWRT-OTA.json) · [Подпись OTA](XWRT-OTA.json.sig)
 
@@ -23,6 +23,6 @@
 
 ## Проверки
 
-Cверены модель, FIT, SquashFS, подпись, SHA-256, ABI модулей и проверка совместимости `sysupgrade -T`. Переход R15 → R16 по OTA с USB extroot также проверен. Для первого перехода с MiWiFi на чистом NAND требуется отдельная приёмка.
+Сверены модель, FIT, SquashFS, подпись, SHA-256, ABI модулей и проверка совместимости `sysupgrade -T`. Также проверены OTA и перенос USB extroot на рабочем роутере. Для первого перехода с MiWiFi на чистом NAND требуется отдельная приёмка.
 
 [Установка](../../docs/INSTALL.md) · [Возможности XWRT](../../docs/FEATURES.md)

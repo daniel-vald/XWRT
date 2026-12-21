@@ -2,7 +2,7 @@
 
 [Русский](INSTALL.md) · **English**
 
-XWRT XR10000 images are for the **Xiaomi Router 10000, BE10000 RC01**. Check the model on the case label.
+XWRT XR10000 images are for the **Xiaomi Router 10000 (RC01)**. Check the model on the case label.
 
 ## If XWRT is already installed
 
@@ -18,7 +18,7 @@ When keeping your settings, leave the USB extroot drive connected. The first boo
 
 ## First installation from MiWiFi
 
-The RC01 kit is `XWRT_XR10000_STOCK_MIGRATION.zip`. It includes MIBIB, U-Boot, factory, three scripts and `SHA256SUMS`. The full procedure still needs hardware validation on clean NAND. Wait for that validation before replacing the stock bootloader.
+The RC01 kit is `XWRT_XR10000_STOCK_MIGRATION.zip`. It includes MIBIB, U-Boot, factory, three scripts and `SHA256SUMS`.
 
 The kit scripts use an existing administrative SSH session. They check the model and partition layout and back up the NAND. Web Recovery installs the factory image. Once factory is running, install compatible releases with the regular signed sysupgrade.
 

@@ -9,7 +9,7 @@
 | Закреплённые версии OpenWrt, feeds, Linux и платы | [Исходники и лицензии](SOURCES.md) |
 | DTS, интеграция PPE, ath12k и SFP | [Исходники платы](../sources/be10000), [патчи платы](../src/be10000), [серия Linux 6.18.68](../src/k6.18.68) |
 | Утилиты и приложения XWRT | [Auto WAN](../src/be10000/autowan), [NFC](../src/be10000/nfc), [индикаторы](../src/be10000/leds), [OTA](../src/be10000/ota), [LuCI и службы](../src/be10000/product-root) |
-| Конфигурации и контрольные суммы | [Конфигурация R16](../sources/xr10000-26.12.20/BUILD.config), [APK](../sources/xr10000-26.12.20/APK.SHA256SUMS), [входные образы](../sources/xr10000-26.12.20/SHA256SUMS), [бинарные приложения](../sources/xr10000-26.12.20/APPLICATIONS.SHA256) |
+| Конфигурации и контрольные суммы | [Конфигурация XWRT](../sources/xr10000-26.12.20/BUILD.config), [APK](../sources/xr10000-26.12.20/APK.SHA256SUMS), [входные образы](../sources/xr10000-26.12.20/SHA256SUMS), [бинарные приложения](../sources/xr10000-26.12.20/APPLICATIONS.SHA256) |
 
 ## Подготовка дерева платы
 
@@ -27,16 +27,16 @@ python3 "$src/be10000/board.py" "$build" "$board" "$inputs/board-xiaomi_be10000.
 python3 "$src/be10000/stage_offload.py" "$build" "$board" "$inputs/qcn9274-regdb.bin"
 ```
 
-Входы `board-xiaomi_be10000.qcn9274` и `qcn9274-regdb.bin` соответствуют `board-2.bin` и `regdb.bin` из каталога `lib/firmware/ath12k/QCN9274/hw2.0/` публичного образа R16. Скрипты сверяют SHA-256 обоих входов перед применением. После подготовки к сборке проверьте, что `git -C "$build" diff` соответствует профилю RC01.
+Входы `board-xiaomi_be10000.qcn9274` и `qcn9274-regdb.bin` соответствуют `board-2.bin` и `regdb.bin` из каталога `lib/firmware/ath12k/QCN9274/hw2.0/` публичного образа XWRT. Скрипты сверяют SHA-256 обоих входов перед применением. После подготовки к сборке проверьте, что `git -C "$build" diff` соответствует профилю RC01.
 
-## Состав сборки R16
+## Состав сборки XWRT
 
 1. Подключите закреплённые feeds Packages и LuCI. Скрипт [stage_web.py](../src/be10000/stage_web.py) добавляет перевод, оформление и изменения LuCI, в том числе закрытие сеансов ubus. Скрипт [stage_home.py](../src/be10000/stage_home.py) готовит общие пакеты XWRT и обновляет загрузчик extroot. Для него нужны приложения из `inputs.sha256` и `APPLICATIONS.SHA256`. Перед подготовкой OpenClash соберите его `openclash.ru.lmo` командой `po2lmo openclash.ru.po openclash.ru.lmo` из [каталога перевода](../src/home-luci), выходной файл поместите в `root/usr/lib/lua/luci/i18n/` этого каталога.
 2. Примените [kernel-6.18.patch](../src/k6.18.68/kernel-6.18.patch), общие патчи `target/linux/generic/*` из [OpenWrt `0e2b0b68295c`](https://github.com/openwrt/openwrt/commit/0e2b0b68295c89e074ef93cc438fcb95c4ca6b98) кроме `kernel-6.18` и `hack-6.18/904-debloat_dma_buf.patch`, затем [ppe-conntrack.patch](../src/k6.18.68/ppe-conntrack.patch).
-3. После установки feeds подготовьте обновление R16 через [r10/stage.py](../src/k6.18.68/r10/stage.py), примените [BUILD.config](../sources/xr10000-26.12.20/BUILD.config), затем выполните `make defconfig`, `make download` и `make`. В подготовленном дереве R9 часть изменений общих пакетов и LuCI уже присутствует. Скрипт R16 проверяет ожидаемую разметку файлов и останавливается при расхождении.
-4. Выпуск R16 получен пересборкой публичных корней из закреплённых R9. [repack.py](../src/k6.18.68/r10/repack.py) использует публичный R9, RAM FIT R9 и APK с нужным ABI. [build_fit.sh](../src/k6.18.68/r10/build_fit.sh) готовит NAND и RAM FIT. Затем [sign_rootfs.py](../src/be10000/sign_rootfs.py) оформляет sysupgrade и [verify_artifacts.py](../src/be10000/verify_artifacts.py) проверяет модель, FIT, SquashFS и состав файлов.
+3. После установки feeds подготовьте обновление пакетов через [r10/stage.py](../src/k6.18.68/r10/stage.py), примените [BUILD.config](../sources/xr10000-26.12.20/BUILD.config), затем выполните `make defconfig`, `make download` и `make`. В подготовленном дереве R9 часть изменений общих пакетов и LuCI уже присутствует. Скрипт подготовки проверяет ожидаемую разметку файлов и останавливается при расхождении.
+4. XWRT пересобирается из закреплённых публичных входных образов. [repack.py](../src/k6.18.68/r10/repack.py) использует публичный R9, RAM FIT R9 и APK с нужным ABI. [build_fit.sh](../src/k6.18.68/r10/build_fit.sh) готовит NAND и RAM FIT. Затем [sign_rootfs.py](../src/be10000/sign_rootfs.py) оформляет sysupgrade и [verify_artifacts.py](../src/be10000/verify_artifacts.py) проверяет модель, FIT, SquashFS и состав файлов.
 
-Входные приложения ttyd и OpenClash, архивы панелей, public R9 и RAM R9 нужны отдельно. Полная пересборка R16 из этой копии пока не подтверждена. Сборочный ключ создаётся для собственной сборки. Образы официального канала подписывает сопровождающий XWRT.
+Входные приложения ttyd и OpenClash, архивы панелей, public R9 и RAM R9 нужны отдельно. Полная пересборка XWRT из этой копии пока не подтверждена. Сборочный ключ создаётся для собственной сборки. Образы официального канала подписывает сопровождающий XWRT.
 
 ## Проверка опубликованного sysupgrade
 

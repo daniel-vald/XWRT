@@ -19,7 +19,7 @@
 
 ## Installation
 
-On XWRT, open **System → Backup / Flash Firmware**. Check for an update or choose the signed `.bin` from the ZIP file. First-time installation from MiWiFi uses a separate RC01 kit. The complete procedure still needs validation on clean NAND.
+On XWRT, open **System → Backup / Flash Firmware**. Check for an update or choose the signed `.bin` from the ZIP file. First-time installation from MiWiFi uses a separate RC01 kit.
 
 [Updates, USB extroot and migration from MiWiFi](xwrt/docs/INSTALL.en.md)
 

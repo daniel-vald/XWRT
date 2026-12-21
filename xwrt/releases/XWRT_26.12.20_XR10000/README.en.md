@@ -1,13 +1,13 @@
-# XWRT 26.12.20 XR10000 · R16
+# XWRT releases
 
 [Русский](README.md) · **English**
 
-**Xiaomi Router 10000 RC01** · Linux 6.18.68 LTS · `qualcommbe/ipq95xx`
+**Xiaomi Router 10000 (RC01)** · Linux 6.18.68 LTS · `qualcommbe/ipq95xx`
 
 | File | Size | Use |
 | --- | ---: | --- |
-| [XWRT_26.12.20_XR10000.zip](https://github.com/daniel-vald/XWRT/releases/download/XWRT_26.12.20_XR10000-R16/XWRT_26.12.20_XR10000.zip) | 66.88 MB | Signed sysupgrade for an existing XWRT installation |
-| [XWRT_XR10000_STOCK_MIGRATION.zip](https://github.com/daniel-vald/XWRT/releases/download/XWRT_26.12.20_XR10000-R16/XWRT_XR10000_STOCK_MIGRATION.zip) | 67.21 MB | First-time migration from MiWiFi, pending hardware validation |
+| [XWRT_26.12.20_XR10000.zip](https://github.com/daniel-vald/XWRT/releases/latest/download/XWRT_26.12.20_XR10000.zip) | 66.88 MB | Signed sysupgrade for an existing XWRT installation |
+| [XWRT_XR10000_STOCK_MIGRATION.zip](https://github.com/daniel-vald/XWRT/releases/latest/download/XWRT_XR10000_STOCK_MIGRATION.zip) | 67.21 MB | First-time migration from MiWiFi, pending hardware validation |
 
 [SHA-256](SHA256SUMS) · [Package manifest](XWRT_26.12.20_XR10000.manifest) · [OTA manifest](XWRT-OTA.json) · [OTA signature](XWRT-OTA.json.sig)
 
@@ -23,6 +23,6 @@
 
 ## Verification
 
-The public image passed checks for device model, FIT, SquashFS, signature, SHA-256, module ABI and `sysupgrade -T`. The R15 → R16 OTA update with USB extroot was verified on a working BE10000 with the home image from the same revision. First-time migration from MiWiFi on clean NAND requires separate hardware validation.
+The public image passed checks for device model, FIT, SquashFS, signature, SHA-256, module ABI and `sysupgrade -T`. OTA and USB extroot migration were also verified on a working router. First-time migration from MiWiFi on clean NAND requires separate hardware validation.
 
 [Installation](../../docs/INSTALL.en.md) · [XWRT features](../../docs/FEATURES.en.md)

@@ -2,7 +2,7 @@
 
 [Русский](FEATURES.md) · **English**
 
-XWRT 26.12.20 R16 runs OpenWrt with Linux 6.18.68 LTS. The `qualcommbe/ipq95xx` profile targets the Xiaomi Router 10000 RC01. First boot sets the hostname to `XWRT`.
+XWRT runs OpenWrt with Linux 6.18.68 LTS. The `qualcommbe/ipq95xx` profile targets the Xiaomi Router 10000 (RC01). First boot sets the hostname to `XWRT`.
 
 ## Wired networking
 
@@ -21,8 +21,8 @@ For a static WAN address or a VLAN uplink, select the port in **Network → Inte
 ## Wi-Fi and NFC
 
 - Three PCIe **Qualcomm QCN9274** radios use `ath12k` and the board's BDF. Each radio gets its MAC from its own factory ART calibration record. Support for ESMT F50D2G41KA NAND provides access to those records and to the factory firmware for the 10G PHY.
-- **Wi-Fi 7 and Direct Switch.** R16 uses the `ath12k` 7.2-r82 series. The driver binds Direct Switch rings to physical PCIe slots and drains queues before stopping EDMA. Fixes cover radio memory allocation, deferred QMI Host Capability, REO queue lifetime during cache flush, four-address clients and radio group teardown.
-- **Clean R16 installation.** `XWRT 2.4 GHz` uses channel 1 at 40 MHz and `XWRT 5.2 GHz` uses channel 36 at 160 MHz. The third access point starts disabled. Both active networks use WPA2/WPA3 Personal and the initial password `XWRT1234`. Set your password and regulatory region under **Network → Wireless**. Updates with settings retained keep your existing Wi-Fi configuration.
+- **Wi-Fi 7 and Direct Switch.** XWRT uses the `ath12k` 7.2-r82 series. The driver binds Direct Switch rings to physical PCIe slots and drains queues before stopping EDMA. Fixes cover radio memory allocation, deferred QMI Host Capability, REO queue lifetime during cache flush, four-address clients and radio group teardown.
+- **Clean XWRT installation.** `XWRT 2.4 GHz` uses channel 1 at 40 MHz and `XWRT 5.2 GHz` uses channel 36 at 160 MHz. The third access point starts disabled. Both active networks use WPA2/WPA3 Personal and the initial password `XWRT1234`. Set your password and regulatory region under **Network → Wireless**. Updates with settings retained keep your existing Wi-Fi configuration.
 - **Network → NFC.** The built-in tag shares credentials for one network with WSC-capable devices. The service updates the tag when that network's settings change. NFC is off by default. Turning it off clears the tag.
 
 ## LuCI and services

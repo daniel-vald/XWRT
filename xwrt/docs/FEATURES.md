@@ -2,7 +2,7 @@
 
 **Русский** · [English](FEATURES.en.md)
 
-XWRT 26.12.20 R16 работает на OpenWrt с Linux 6.18.68 LTS. Профиль `qualcommbe/ipq95xx` рассчитан на Xiaomi Router 10000 (RC01). Начальная настройка создаёт имя хоста `XWRT`.
+XWRT работает на OpenWrt с Linux 6.18.68 LTS. Профиль `qualcommbe/ipq95xx` рассчитан на Xiaomi Router 10000 (RC01). Начальная настройка создаёт имя хоста `XWRT`.
 
 ## Проводная сеть
 

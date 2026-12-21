@@ -2,7 +2,7 @@
 
 **Русский** · [English](SOURCES.en.md)
 
-XWRT сопровождает **DV**. Базовое дерево и история этого репозитория взяты из OpenWrt `main`. Ревизии в таблице относятся к выпущенной сборке R16.
+XWRT сопровождает **DV**. Базовое дерево и история этого репозитория взяты из OpenWrt `main`. Ревизии в таблице относятся к опубликованной сборке XWRT.
 
 | Компонент | Источник |
 | --- | --- |
@@ -13,6 +13,6 @@ XWRT сопровождает **DV**. Базовое дерево и истор�
 | Qualcomm QSDK | В правке остановки очередей EDMA зафиксированы исходные ревизии `nss-dp`, `nss-ppe` и `qca-ssdk` из `win_qsdk.common.1.0.r51`. QSDK 13 mesh использовался в ранней ветке XWRT. Для версии на OpenWrt адаптированы описание платы, данные радио и часть правок ускорения из QSDK 15. [Описание перехода на OpenWrt](https://4pda.to/forum/index.php?p=146527153&showtopic=1059931&view=findpost) · [Патч PPE](../src/k6.18.68/r10/0701-net-ppe-flush-Direct-Switch-queues-before-ring-teardown.patch) |
 | Заводская микропрограмма и калибровка | На каждом RC01 калибровка и MAC отдельных радио читаются из заводского ART, код 10G PHY берётся из заводского раздела. Для QCN9274 HW2 используется микропрограмма `WLAN.WBE.1.6-01243` из linux-firmware, отдельные BDF и regdb. [Рецепт калибровки](../src/be10000/caldata.sh) · [Рецепт платы](../src/be10000/board.py) |
 | Загрузчик перехода | U-Boot 2016.01, открытая база Qualcomm QSDK 12.5. [Закреплённая ревизия `72f6c8218f6a`](https://github.com/1980490718/u-boot-2016/tree/72f6c8218f6aeab6805f0467e2870550601447c4) · [Патчи RC01](../src/stock-migration/uboot) |
-| Приложения | [OpenClash](https://github.com/vernesong/OpenClash), [Mihomo](https://github.com/MetaCubeX/mihomo), [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome), [ttyd](https://github.com/tsl0922/ttyd) и зависимости из feeds OpenWrt. [Версии в R16](../releases/XWRT_26.12.20_XR10000/XWRT_26.12.20_XR10000.manifest) |
+| Приложения | [OpenClash](https://github.com/vernesong/OpenClash), [Mihomo](https://github.com/MetaCubeX/mihomo), [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome), [ttyd](https://github.com/tsl0922/ttyd) и зависимости из feeds OpenWrt. [Версии пакетов XWRT](../releases/XWRT_26.12.20_XR10000/XWRT_26.12.20_XR10000.manifest) |
 
 Лицензия OpenWrt приведена в [COPYING](../../COPYING). Лицензии, SPDX и подписи авторов отдельных компонентов указаны рядом с исходниками. Скомпилированные образы размещаются в [GitHub Releases](https://github.com/daniel-vald/XWRT/releases).
