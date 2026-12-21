@@ -1,0 +1,9 @@
+config factory_led 'led'
+	option led_mode 'auto'
+	option led_color '0420FF'
+	option brightness '100'
+
+config factory_fan 'fan'
+	option fan_mode 'auto'
+	option min_rpm '1500'
+	option manual_rpm '2500'

@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (c) 2026 DV, XR10000 board configuration.
+/dts-v1/;
+#include "ipq9574-al02-c4.dts"
+
+/ {
+	model = "XWRT Xiaomi Router 10000 (RC01)";
+	machid = <0x8050301>;
+	config_name = "config@al02-c4";
+
+	aliases {
+		i2c0 = "/i2c@78B9000";
+		power_led = "/tlmm-gpio/led_gpio/led_system_white";
+		blink_led = "/tlmm-gpio/led_gpio/led_system_amber";
+		system_led = "/tlmm-gpio/led_gpio/led_system_amber";
+	};
+
+	tlmm-gpio {
+		led_gpio {
+			led_system_white {
+				gpio = <40>;
+				func = <0>;
+				out = <GPIO_OUT_LOW>;
+				drvstr = <GPIO_8MA>;
+				pull = <GPIO_NO_PULL>;
+				oe = <GPIO_OE_ENABLE>;
+			};
+			led_system_amber {
+				gpio = <41>;
+				func = <0>;
+				out = <GPIO_OUT_LOW>;
+				drvstr = <GPIO_8MA>;
+				pull = <GPIO_NO_PULL>;
+				oe = <GPIO_OE_ENABLE>;
+			};
+		};
+		key_gpio {
+			reset {
+				gpio = <45>;
+				func = <0>;
+				drvstr = <GPIO_8MA>;
+				pull = <GPIO_PULL_UP>;
+				oe = <GPIO_OE_DISABLE>;
+			};
+		};
+	};
+
+	ess-switch {
+		/delete-property/ qca807x_gpio;
+		/delete-property/ qca807x_gpio_cnt;
+		switch_mac_mode0 = <PORT_WRAPPER_UQXGMII>;
+		switch_mac_mode1 = <PORT_WRAPPER_USXGMII>;
+		switch_mac_mode2 = <PORT_WRAPPER_10GBASE_R>;
+		qca808x_gpio = <60>;
+		qca808x_gpio_cnt = <1>;
+		aquantia_gpio = <61>;
+		aquantia_gpio_cnt = <1>;
+		aquantia_port = <4>;
+		aquantia_port_cnt = <1>;
+		mdc_mdio_gpio = <38 39>;
+		sfp_gpio = <64>;
+		sfp_gpio_cnt = <1>;
+		sfp_port = <5>;
+		sfp_port_cnt = <1>;
+		port_phyinfo {
+			port@0 { phy_address = <1>; phy_type = <QCA8084_PHY_TYPE>; };
+			port@1 { phy_address = <2>; phy_type = <QCA8084_PHY_TYPE>; };
+			port@2 { phy_address = <3>; phy_type = <QCA8084_PHY_TYPE>; };
+			port@3 { phy_address = <4>; phy_type = <QCA8084_PHY_TYPE>; };
+			port@4 { phy_address = <0>; phy_type = <AQ_PHY_TYPE>; };
+			port@5 {
+				/delete-property/ phy_address;
+				phy_type = <SFP_PHY_TYPE>;
+			};
+		};
+	};
+};

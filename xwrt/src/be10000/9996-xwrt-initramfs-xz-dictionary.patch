@@ -1,0 +1,18 @@
+--- a/usr/Makefile
++++ b/usr/Makefile
+@@ -7,11 +7,14 @@ compress-y					:= copy
+ compress-$(CONFIG_INITRAMFS_COMPRESSION_GZIP)	:= gzip
+ compress-$(CONFIG_INITRAMFS_COMPRESSION_BZIP2)	:= bzip2
+ compress-$(CONFIG_INITRAMFS_COMPRESSION_LZMA)	:= lzma
+-compress-$(CONFIG_INITRAMFS_COMPRESSION_XZ)	:= xzmisc
++compress-$(CONFIG_INITRAMFS_COMPRESSION_XZ)	:= xwrt_initramfs_xz
+ compress-$(CONFIG_INITRAMFS_COMPRESSION_LZO)	:= lzo
+ compress-$(CONFIG_INITRAMFS_COMPRESSION_LZ4)	:= lz4
+ compress-$(CONFIG_INITRAMFS_COMPRESSION_ZSTD)	:= zstd
+ 
++quiet_cmd_xwrt_initramfs_xz = XZ      $@
++      cmd_xwrt_initramfs_xz = cat $(real-prereqs) | $(XZ) --check=crc32 --lzma2=dict=2MiB > $@
++
+ obj-$(CONFIG_BLK_DEV_INITRD) := initramfs_data.o
+ 
+ $(obj)/initramfs_data.o: $(obj)/initramfs_inc_data

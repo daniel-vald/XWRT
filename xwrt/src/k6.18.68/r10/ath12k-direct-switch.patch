@@ -1,0 +1,1813 @@
+diff --git a/package/kernel/mac80211/patches/ath12k/906-02-ath12k-own-Direct-Switch-ring-indices.patch b/package/kernel/mac80211/patches/ath12k/906-02-ath12k-own-Direct-Switch-ring-indices.patch
+index cb753bf..d032c47 100644
+--- a/package/kernel/mac80211/patches/ath12k/906-02-ath12k-own-Direct-Switch-ring-indices.patch
++++ b/package/kernel/mac80211/patches/ath12k/906-02-ath12k-own-Direct-Switch-ring-indices.patch
+@@ -1,16 +1,12 @@
+ From: ViKing <viking.yfy@qq.com>
+-Date: Wed, 11 Nov 2026 16:11:45 +0800
+-Subject: [PATCH] wifi: ath12k: own Direct Switch rings with the HW1 02903 ABI
++Date: Sat, 19 Dec 2026 09:33:44 +0800
++Subject: [PATCH] wifi: ath12k: select Direct Switch ring handling by hardware
+ 
+ Create the native Direct Switch ring client and retain its producer
+ and consumer index ownership across firmware and host operations.
+ 
+-Use the QCN9274 HW1 Direct Switch compatibility path only with the
+-WBE.1.0-02903 firmware ABI. Remove the obsolete WBE.1.0.r4-00159
+-match; other HW1 firmware builds retain the CPU datapath.
+-
+-Keep the final implementation of this responsibility directly; subsequent
+-repairs listed below are integrated without intermediate replacements.
++Select QCN9274 HW1 source repair and descriptor handling by hardware
++revision. Keep the registration check before enabling the RX path.
+ 
+ Merged from:
+   906-02-ath12k-own-Direct-Switch-ring-indices.patch - wifi: ath12k: own Direct Switch rings with the HW1 02903 ABI
+@@ -48,7 +44,7 @@ Signed-off-by: ViKing <viking.yfy@qq.com>
+  #include "hw.h"
+  #include "hal_desc.h"
+  #include "../hal.h"
+-@@ -142,11 +143,28 @@ void ath12k_wifi7_hal_ds_disable(struct
++@@ -142,11 +143,28 @@
+  }
+  
+  /* Only called for empty rings before enabling peer/VP routing. */
+@@ -78,7 +74,7 @@ Signed-off-by: ViKing <viking.yfy@qq.com>
+  
+  	if (srng->ring_dir == HAL_SRNG_DIR_SRC)
+  		offset = HAL_TCL1_RING_MISC_OFFSET(&ab->hal);
+-@@ -175,6 +193,9 @@ void ath12k_wifi7_hal_ds_set_indices(str
++@@ -175,6 +193,9 @@
+  	reg = srng->hwreg_base[HAL_SRNG_REG_GRP_R0] + offset;
+  	ath12k_hif_write32(ab, reg, misc);
+  	spin_unlock_irqrestore(&srng->lock, flags);
+@@ -133,9 +129,9 @@ Signed-off-by: ViKing <viking.yfy@qq.com>
+ +
+ +bool ath12k_wifi7_ds_hw1_compat(struct ath12k_base *ab)
+ +{
+-+	return ab->hw_rev == ATH12K_HW_QCN9274_HW10 &&
+-+	       ab->qmi.target.fw_version == 0x10098b57 &&
+-+	       strstr(ab->qmi.target.fw_build_id, "WBE.1.0-02903");
+++	/* HW1 uses full RX descriptors and needs source repair.
+++	 */
+++	return ab->hw_rev == ATH12K_HW_QCN9274_HW10;
+ +}
+ +
+ +/* Only select compatible RX settings after successful DS registration.
+@@ -669,7 +665,7 @@ Signed-off-by: ViKing <viking.yfy@qq.com>
+ +
+ --- a/drivers/net/wireless/ath/ath12k/wifi7/ppe_ds.h
+ +++ b/drivers/net/wireless/ath/ath12k/wifi7/ppe_ds.h
+-@@ -13,7 +13,7 @@ struct ath12k_sta;
++@@ -13,7 +13,7 @@
+  #ifdef CPTCFG_ATH12K_PPE_DS_SUPPORT
+  bool ath12k_wifi7_ds_hw1_compat(struct ath12k_base *ab);
+  bool ath12k_wifi7_ds_hw1_registered(struct ath12k_base *ab);
+diff --git a/package/kernel/mac80211/patches/ath12k/906-05-ath12k-quiesce-and-release-Direct-Switch-resources.patch b/package/kernel/mac80211/patches/ath12k/906-05-ath12k-quiesce-and-release-Direct-Switch-resources.patch
+index c1d8712..7ba9fe2 100644
+--- a/package/kernel/mac80211/patches/ath12k/906-05-ath12k-quiesce-and-release-Direct-Switch-resources.patch
++++ b/package/kernel/mac80211/patches/ath12k/906-05-ath12k-quiesce-and-release-Direct-Switch-resources.patch
+@@ -1,12 +1,12 @@
+ From: ViKing <viking.yfy@qq.com>
+-Date: Fri, 27 Nov 2026 13:57:57 +0800
+-Subject: [PATCH] wifi: ath12k: quiesce and release Direct Switch resources
++Date: Sat, 19 Dec 2026 09:40:10 +0800
++Subject: [PATCH] wifi: ath12k: gate HW1 raw RX and quiesce Direct Switch resources
+ 
+ Coordinate Direct Switch startup, shutdown and quarantine before
+ releasing shared DMA rings, buffers and group resources.
+ 
+-Keep the final implementation of this responsibility directly; subsequent
+-repairs listed below are integrated without intermediate replacements.
++Keep raw RX on the CPU path for QCN9274 HW1. Select this path by
++hardware revision and receive mode during Direct Switch setup.
+ 
+ Previous merged from (906-05-ath12k-quiesce-and-release-Direct-Switch-resources.patch):
+   906-05-ath12k-quiesce-and-release-Direct-Switch-resources.patch - wifi: ath12k: quiesce and release Direct Switch resources
+@@ -880,7 +880,7 @@ Signed-off-by: ViKing <viking.yfy@qq.com>
+  #include <linux/hashtable.h>
+  #include <linux/delay.h>
+  #include <linux/debugfs.h>
+-@@ -72,6 +73,8 @@ struct ath12k_ds_buffer {
++@@ -72,6 +73,8 @@
+  };
+  
+  struct ath12k_ds_vp {
+@@ -889,7 +889,7 @@ Signed-off-by: ViKing <viking.yfy@qq.com>
+  	struct ath12k_vif *vif;
+  	struct net_device *dev;
+  	int port, bank;
+-@@ -91,6 +94,7 @@ struct ath12k_ds_peer {
++@@ -91,6 +94,7 @@
+  };
+  
+  struct ath12k_ds {
+@@ -897,7 +897,7 @@ Signed-off-by: ViKing <viking.yfy@qq.com>
+  	struct ath12k_dp *dp;
+  	struct qcom_ppe_ds *handle;
+  	struct dp_srng tcl, reo, complete;
+-@@ -601,6 +605,7 @@ static int ath12k_ds_stats_show(struct s
++@@ -601,6 +605,7 @@
+  	seq_printf(seq, "tx_complete:%lld rx_recycled:%lld bad_cookie:%lld tx_exception:%lld\n",
+  		   atomic64_read(&ds->tx_completed), atomic64_read(&ds->rx_recycled),
+  		   atomic64_read(&ds->bad_cookie), atomic64_read(&ds->tx_exception));
+@@ -905,7 +905,7 @@ Signed-off-by: ViKing <viking.yfy@qq.com>
+  	seq_printf(seq, "tx_acked:%lld tx_dropped:%lld\n",
+  		   atomic64_read(&ds->tx_acked), atomic64_read(&ds->tx_dropped));
+  	for (i = 0; i < ATH12K_DS_VP_COUNT; i++)
+-@@ -906,6 +911,58 @@ static int ath12k_ds_start(struct ath12k
++@@ -906,6 +911,58 @@
+  	return ret;
+  }
+  
+@@ -964,7 +964,7 @@ Signed-off-by: ViKing <viking.yfy@qq.com>
+  static int ath12k_ds_bind_vif(struct ath12k_ds *ds, struct ath12k_link_vif *arvif)
+  {
+  	struct ath12k_vif *vif = arvif->ahvif;
+-@@ -956,6 +1013,16 @@ static int ath12k_ds_bind_vif(struct ath
++@@ -956,6 +1013,16 @@
+  	dev_hold(vp->dev);
+  	vp->port = port;
+  	vp->bank = bank;
+@@ -981,7 +981,7 @@ Signed-off-by: ViKing <viking.yfy@qq.com>
+  	return port;
+  }
+  
+-@@ -1236,6 +1303,7 @@ void ath12k_wifi7_ds_vif_remove(struct a
++@@ -1236,6 +1303,7 @@
+  				vp = &ds->vps[i];
+  				if (vp->vif != arvif->ahvif)
+  					continue;
+@@ -989,7 +989,7 @@ Signed-off-by: ViKing <viking.yfy@qq.com>
+  				vp->vif = NULL;
+  				vp->closing = true;
+  				if (vp->dev) {
+-@@ -1267,6 +1335,7 @@ void ath12k_wifi7_ds_vif_remove(struct a
++@@ -1267,6 +1335,7 @@
+  			if (vp->vif != arvif->ahvif)
+  				continue;
+  			if (before) {
+@@ -997,7 +997,7 @@ Signed-off-by: ViKing <viking.yfy@qq.com>
+  				vp->closing = true;
+  				ret = qcom_ppe_ds_vp_route(ds->handle, vp->port, false);
+  				for (retry = 0; !ret && retry < 200; retry++) {
+-@@ -1310,3 +1379,243 @@ void ath12k_wifi7_ds_vif_remove(struct a
++@@ -1310,3 +1379,244 @@
+  	}
+  }
+  
+@@ -1174,10 +1174,11 @@ Signed-off-by: ViKing <viking.yfy@qq.com>
+ +	if (dp->ab->hw_rev != ATH12K_HW_QCN9274_HW10 &&
+ +	    dp->ab->hw_rev != ATH12K_HW_QCN9274_HW20)
+ +		return 0;
+-+	/* Unknown HW1 firmware and raw RX keep the ordinary CPU datapath. */
+-+	if (dp->ab->hw_rev == ATH12K_HW_QCN9274_HW10 &&
+-+	    (!ath12k_wifi7_ds_hw1_compat(dp->ab) ||
+-+	     test_bit(ATH12K_FLAG_RAW_MODE, &dp->ab->dev_flags)))
+++	/* HW1 source repair requires decapsulated RX frames.
+++	 * Leave raw RX on the ordinary CPU datapath.
+++	 */
+++	if (ath12k_wifi7_ds_hw1_compat(dp->ab) &&
+++	    test_bit(ATH12K_FLAG_RAW_MODE, &dp->ab->dev_flags))
+ +		return 0;
+ +
+ +	dp->ds_rx_bidir = true;
+diff --git a/package/kernel/mac80211/patches/ath12k/924-ath12k-retire-REO-queues-after-all-cache-lines-complete.patch b/package/kernel/mac80211/patches/ath12k/924-ath12k-retire-REO-queues-after-all-cache-lines-complete.patch
+new file mode 100644
+index 0000000..b2a7a20
+--- /dev/null
++++ b/package/kernel/mac80211/patches/ath12k/924-ath12k-retire-REO-queues-after-all-cache-lines-complete.patch
+@@ -0,0 +1,768 @@
++From: ViKing <viking.yfy@qq.com>
++Date: Wed, 16 Dec 2026 00:39:17 +0800
++Subject: [PATCH] wifi: ath12k: wait for each REO cache line before unmapping
++
++A queue mapping can span the base descriptor, an extended BA bitmap
++and ten queue extensions. The flush_queue_1k_desc bit covers the
++extended bitmap for a large BA window. It does not specify a flush of
++every allocated extension. A late writeback can corrupt reused memory.
++
++Retain one owner from queue publication to the last flush status.
++Withdraw the lookup before a peer ID can be reused and drain the base
++before invalidating individual extension lines. Reserve command IDs
++until the corresponding status arrives. Retry full rings and failed
++commands, including cache controller errors, without allocating in
++the completion path. Stop retries before dismantling the rings.
++
++Report per-device retirements, completed queues and retry counts.
++
++Signed-off-by: ViKing <viking.yfy@qq.com>
++
++--- a/drivers/net/wireless/ath/ath12k/core.c
+++++ b/drivers/net/wireless/ath/ath12k/core.c
++@@ -736,6 +736,7 @@
++ 
++ static void ath12k_core_stop(struct ath12k_base *ab)
++ {
+++	disable_delayed_work_sync(&ath12k_ab_to_dp(ab)->reo_retire_work);
++ 	ath12k_dp_ds_stop_group(ab->ag);
++ 	ath12k_link_sta_rhash_tbl_destroy(ab);
++ 
++@@ -1475,6 +1476,8 @@
++ 		return -EIO;
++ 	mutex_lock(&ab->core_lock);
++ 
+++	disable_delayed_work_sync(&ath12k_ab_to_dp(ab)->reo_retire_work);
+++
++ 	/* The old rings still have their DMA storage on this workqueue. */
++ 	if (ab->is_reset)
++ 		ath12k_hal_dump_srng_stats(ab);
++--- a/drivers/net/wireless/ath/ath12k/debugfs.c
+++++ b/drivers/net/wireless/ath/ath12k/debugfs.c
++@@ -1089,6 +1089,13 @@
++ 			 device_stats->err_ring_pkts);
++ 	len += scnprintf(buf + len, size - len, "Invalid RBM: %u\n\n",
++ 			 device_stats->invalid_rbm);
+++	len += scnprintf(buf + len, size - len,
+++			 "REO queues: retired %u released %u lines %u retries %u busy %u\n",
+++			 READ_ONCE(device_stats->reo_retired),
+++			 READ_ONCE(device_stats->reo_released),
+++			 READ_ONCE(device_stats->reo_lines),
+++			 READ_ONCE(device_stats->reo_retries),
+++			 READ_ONCE(device_stats->reo_busy));
++ 	len += scnprintf(buf + len, size - len, "RXDMA errors:\n");
++ 
++ 	for (i = 0; i < HAL_REO_ENTR_RING_RXDMA_ECODE_MAX; i++)
++--- a/drivers/net/wireless/ath/ath12k/dp.h
+++++ b/drivers/net/wireless/ath/ath12k/dp.h
++@@ -464,6 +464,11 @@
++ 	u32 tx_enqueued[DP_TCL_NUM_RING_MAX];
++ 	u32 tx_completed[DP_TCL_NUM_RING_MAX];
++ 	u32 reo_excep_msdu_buf_type;
+++	u32 reo_retired;
+++	u32 reo_released;
+++	u32 reo_lines;
+++	u32 reo_retries;
+++	u32 reo_busy;
++ };
++ 
++ struct ath12k_dp {
++@@ -493,20 +498,13 @@
++ 	struct dp_srng reo_dst_ring[DP_REO_DST_RING_MAX];
++ 	struct dp_tx_ring tx_ring[DP_TCL_NUM_RING_MAX];
++ 	struct hal_wbm_idle_scatter_list scatter_list[DP_IDLE_SCATTER_BUFS_MAX];
++-	struct list_head reo_cmd_update_rx_queue_list;
++-	struct list_head reo_cmd_cache_flush_list;
++-	u32 reo_cmd_cache_flush_count;
++-	/* protects access to below fields,
++-	 * - reo_cmd_update_rx_queue_list
++-	 * - reo_cmd_cache_flush_list
++-	 * - reo_cmd_cache_flush_count
++-	 */
++-	spinlock_t reo_rxq_flush_lock;
++-	struct list_head reo_cmd_list;
++-	/* protects access to below fields,
++-	 * - reo_cmd_list
++-	 */
+++	/* Protect queue ownership, command IDs and retirement deadlines. */
++ 	spinlock_t reo_cmd_lock;
+++	struct list_head reo_active;
+++	struct list_head reo_retiring;
+++	struct delayed_work reo_retire_work;
+++	DECLARE_BITMAP(reo_cmd_ids, DP_REO_CMD_RING_SIZE);
+++	struct ath12k_dp_rx_reo_cmd *reo_pending[DP_REO_CMD_RING_SIZE];
++ 	struct ath12k_hp_update_timer reo_cmd_timer;
++ 	struct ath12k_hp_update_timer tx_ring_timer[DP_TCL_NUM_RING_MAX];
++ 	struct ath12k_spt_info *spt_info;
++--- a/drivers/net/wireless/ath/ath12k/dp.c
+++++ b/drivers/net/wireless/ath/ath12k/dp.c
++@@ -1141,6 +1141,7 @@
++ 	struct ath12k_dp *dp = ath12k_ab_to_dp(ab);
++ 	int i;
++ 
+++	disable_delayed_work_sync(&dp->reo_retire_work);
++ 	if (dp->ops->ds_cleanup && dp->ops->ds_cleanup(dp))
++ 		return;
++ 	if (dp->ds_quarantined)
++@@ -1505,11 +1506,12 @@
++ 	dp = ath12k_ab_to_dp(ab);
++ 	dp->ab = ab;
++ 
++-	INIT_LIST_HEAD(&dp->reo_cmd_list);
++-	INIT_LIST_HEAD(&dp->reo_cmd_cache_flush_list);
++-	INIT_LIST_HEAD(&dp->reo_cmd_update_rx_queue_list);
+++	INIT_LIST_HEAD(&dp->reo_active);
+++	INIT_LIST_HEAD(&dp->reo_retiring);
+++	bitmap_zero(dp->reo_cmd_ids, DP_REO_CMD_RING_SIZE);
+++	memset(dp->reo_pending, 0, sizeof(dp->reo_pending));
++ 	spin_lock_init(&dp->reo_cmd_lock);
++-	spin_lock_init(&dp->reo_rxq_flush_lock);
+++	INIT_DELAYED_WORK(&dp->reo_retire_work, ath12k_dp_reo_retire_work);
++ 
++ 	/* dp_lock and link_peer_rhash_tbl_lock are set up once when dp is
++ 	 * allocated. This runs again on firmware recovery while mac80211
++@@ -1519,7 +1521,6 @@
++ 	INIT_LIST_HEAD(&dp->peers);
++ 	spin_unlock_bh(&dp->dp_lock);
++ 
++-	dp->reo_cmd_cache_flush_count = 0;
++ 	dp->idle_link_rbm =
++ 			ath12k_hal_get_idle_link_rbm(&ab->hal, ab->device_id);
++ 
++--- a/drivers/net/wireless/ath/ath12k/dp_rx.h
+++++ b/drivers/net/wireless/ath/ath12k/dp_rx.h
++@@ -40,34 +40,24 @@
++ struct ath12k_dp_rx_tid_rxq {
++ 	u8 tid;
++ 	bool active;
+++	u16 flush_offset;
++ 	struct ath12k_reoq_buf qbuf;
++ };
++ 
++-struct ath12k_dp_rx_reo_cache_flush_elem {
++-	struct list_head list;
++-	struct ath12k_dp_rx_tid_rxq data;
++-	unsigned long ts;
++-};
++-
++-struct dp_reo_update_rx_queue_elem {
++-	struct list_head list;
++-	struct ath12k_dp_rx_tid_rxq rx_tid;
++-	int peer_id;
++-	bool is_ml_peer;
++-	u16 ml_peer_id;
++-};
++-
++ struct ath12k_dp_rx_reo_cmd {
++ 	struct list_head list;
++ 	struct ath12k_dp_rx_tid_rxq data;
++-	int cmd_num;
+++	unsigned long retry_at;
+++	u16 cmd_num;
+++	u16 status_tag;
+++	bool flushing;
++ 	void (*handler)(struct ath12k_dp *dp, void *ctx,
++ 			enum hal_reo_cmd_status status);
++ };
++ 
++ #define ATH12K_DP_RX_FRAGMENT_TIMEOUT_MS (2 * HZ)
++ 
++-#define ATH12K_DP_RX_REO_DESC_FREE_THRES  64
+++#define ATH12K_DP_RX_REO_RETRY_MS 20
++ #define ATH12K_DP_RX_REO_DESC_FREE_TIMEOUT_MS 1000
++ 
++ enum ath12k_dp_rx_decap_type {
++@@ -259,9 +249,10 @@
++ 			    enum hal_reo_cmd_status status);
++ void ath12k_dp_rx_tid_del_func(struct ath12k_dp *dp, void *ctx,
++ 			       enum hal_reo_cmd_status status);
++-void ath12k_dp_rx_process_reo_cmd_update_rx_queue_list(struct ath12k_dp *dp);
+++void ath12k_dp_reo_retire_work(struct work_struct *work);
++ void ath12k_dp_init_rx_tid_rxq(struct ath12k_dp_rx_tid_rxq *rx_tid_rxq,
++ 			       struct ath12k_dp_rx_tid *rx_tid,
++ 			       bool active);
++-void ath12k_dp_mark_tid_as_inactive(struct ath12k_dp *dp, int peer_id, u8 tid);
+++void ath12k_dp_mark_tid_as_inactive(struct ath12k_dp *dp,
+++				    struct ath12k_dp_link_peer *peer, u8 tid);
++ #endif /* ATH12K_DP_RX_H */
++--- a/drivers/net/wireless/ath/ath12k/dp_rx.c
+++++ b/drivers/net/wireless/ath/ath12k/dp_rx.c
++@@ -22,9 +22,6 @@
++ #define ATH12K_5GHZ_MIN_CHAN_NUM 36
++ #define ATH12K_5GHZ_MAX_CHAN_NUM 177
++ 
++-static int ath12k_dp_rx_tid_delete_handler(struct ath12k_base *ab,
++-					   struct ath12k_dp_rx_tid_rxq *rx_tid);
++-
++ static size_t ath12k_dp_list_cut_nodes(struct list_head *list,
++ 				       struct list_head *head,
++ 				       size_t count)
++@@ -383,6 +380,7 @@
++ {
++ 	rx_tid_rxq->tid = rx_tid->tid;
++ 	rx_tid_rxq->active = active;
+++	rx_tid_rxq->flush_offset = 0;
++ 	rx_tid_rxq->qbuf = rx_tid->qbuf;
++ }
++ EXPORT_SYMBOL(ath12k_dp_init_rx_tid_rxq);
++@@ -402,27 +400,11 @@
++ {
++ 	struct ath12k_dp *dp = ath12k_ab_to_dp(ab);
++ 	struct ath12k_dp_rx_reo_cmd *cmd, *tmp;
++-	struct ath12k_dp_rx_reo_cache_flush_elem *cmd_cache, *tmp_cache;
++-	struct dp_reo_update_rx_queue_elem *cmd_queue, *tmp_queue;
++-
++-	spin_lock_bh(&dp->reo_rxq_flush_lock);
++-	list_for_each_entry_safe(cmd_queue, tmp_queue, &dp->reo_cmd_update_rx_queue_list,
++-				 list) {
++-		list_del(&cmd_queue->list);
++-		ath12k_dp_rx_tid_cleanup(ab, &cmd_queue->rx_tid.qbuf);
++-		kfree(cmd_queue);
++-	}
++-	list_for_each_entry_safe(cmd_cache, tmp_cache,
++-				 &dp->reo_cmd_cache_flush_list, list) {
++-		list_del(&cmd_cache->list);
++-		dp->reo_cmd_cache_flush_count--;
++-		ath12k_dp_rx_tid_cleanup(ab, &cmd_cache->data.qbuf);
++-		kfree(cmd_cache);
++-	}
++-	spin_unlock_bh(&dp->reo_rxq_flush_lock);
++ 
+++	/* The worker and hardware rings have already been stopped. */
++ 	spin_lock_bh(&dp->reo_cmd_lock);
++-	list_for_each_entry_safe(cmd, tmp, &dp->reo_cmd_list, list) {
+++	list_splice_tail_init(&dp->reo_active, &dp->reo_retiring);
+++	list_for_each_entry_safe(cmd, tmp, &dp->reo_retiring, list) {
++ 		list_del(&cmd->list);
++ 		ath12k_dp_rx_tid_cleanup(ab, &cmd->data.qbuf);
++ 		kfree(cmd);
++@@ -430,138 +412,130 @@
++ 	spin_unlock_bh(&dp->reo_cmd_lock);
++ }
++ 
++-void ath12k_dp_reo_cmd_free(struct ath12k_dp *dp, void *ctx,
++-			    enum hal_reo_cmd_status status)
++-{
++-	struct ath12k_dp_rx_tid_rxq *rx_tid = ctx;
++-
++-	if (status != HAL_REO_CMD_SUCCESS)
++-		ath12k_warn(dp->ab, "failed to flush rx tid hw desc, tid %d status %d\n",
++-			    rx_tid->tid, status);
++-
++-	ath12k_dp_rx_tid_cleanup(dp->ab, &rx_tid->qbuf);
++-}
++-EXPORT_SYMBOL(ath12k_dp_reo_cmd_free);
++-
++-void ath12k_dp_rx_process_reo_cmd_update_rx_queue_list(struct ath12k_dp *dp)
++-{
++-	struct ath12k_base *ab = dp->ab;
++-	struct dp_reo_update_rx_queue_elem *elem, *tmp;
+++/* One preallocated owner follows a mapping from publication to the
+++ * completion of the final cache line. A full command ring or a failed
+++ * completion must never return DMA storage to the allocator.
+++ */
+++void ath12k_dp_reo_retire_work(struct work_struct *work)
+++{
+++	struct ath12k_dp *dp = container_of(to_delayed_work(work),
+++					    struct ath12k_dp, reo_retire_work);
+++	struct ath12k_dp_rx_reo_cmd *cmd;
+++	unsigned long delay = MAX_JIFFY_OFFSET;
+++	unsigned long now = jiffies;
+++	int ret;
++ 
++-	spin_lock_bh(&dp->reo_rxq_flush_lock);
+++	if (test_bit(ATH12K_FLAG_CRASH_FLUSH, &dp->ab->dev_flags))
+++		return;
++ 
++-	list_for_each_entry_safe(elem, tmp, &dp->reo_cmd_update_rx_queue_list, list) {
++-		if (elem->rx_tid.active)
+++	spin_lock_bh(&dp->reo_cmd_lock);
+++	list_for_each_entry(cmd, &dp->reo_retiring, list) {
+++		if (cmd->cmd_num)
+++			continue;
+++		if (time_before(now, cmd->retry_at)) {
+++			delay = min(delay, cmd->retry_at - now);
++ 			continue;
+++		}
++ 
++-		if (ath12k_dp_rx_tid_delete_handler(ab, &elem->rx_tid))
+++		if (cmd->flushing)
+++			ret = ath12k_dp_arch_reo_cache_flush(dp, &cmd->data);
+++		else
+++			ret = ath12k_dp_arch_rx_tid_delete_handler(dp, &cmd->data);
+++		if (ret) {
+++			dp->device_stats.reo_busy++;
+++			delay = min(delay, msecs_to_jiffies(ATH12K_DP_RX_REO_RETRY_MS));
++ 			break;
++-
++-		ath12k_dp_arch_peer_rx_tid_qref_reset(dp,
++-						      elem->is_ml_peer ?
++-						      elem->ml_peer_id : elem->peer_id,
++-						      elem->rx_tid.tid);
++-
++-		if (ab->hw_params->reoq_lut_support)
++-			ath12k_hal_reo_shared_qaddr_cache_clear(ab);
++-
++-		list_del(&elem->list);
++-		kfree(elem);
+++		}
++ 	}
+++	if (delay != MAX_JIFFY_OFFSET)
+++		mod_delayed_work(system_percpu_wq, &dp->reo_retire_work, delay);
+++	spin_unlock_bh(&dp->reo_cmd_lock);
+++}
++ 
++-	spin_unlock_bh(&dp->reo_rxq_flush_lock);
+++static void ath12k_dp_reo_reschedule(struct ath12k_dp *dp,
+++				     struct ath12k_dp_rx_reo_cmd *cmd,
+++				     unsigned int delay_ms)
+++{
+++	lockdep_assert_held(&dp->reo_cmd_lock);
+++	cmd->retry_at = jiffies + msecs_to_jiffies(delay_ms);
+++	/* Re-evaluate the earliest deadline across all outstanding queues. */
+++	mod_delayed_work(system_percpu_wq, &dp->reo_retire_work, 0);
++ }
++-EXPORT_SYMBOL(ath12k_dp_rx_process_reo_cmd_update_rx_queue_list);
++ 
++-void ath12k_dp_rx_tid_del_func(struct ath12k_dp *dp, void *ctx,
++-			       enum hal_reo_cmd_status status)
+++void ath12k_dp_reo_cmd_free(struct ath12k_dp *dp, void *ctx,
+++			    enum hal_reo_cmd_status status)
++ {
++-	struct ath12k_base *ab = dp->ab;
++-	struct ath12k_dp_rx_tid_rxq *rx_tid = ctx;
++-	struct ath12k_dp_rx_reo_cache_flush_elem *elem, *tmp;
+++	struct ath12k_dp_rx_reo_cmd *cmd = ctx;
++ 
++-	if (status == HAL_REO_CMD_DRAIN) {
++-		goto free_desc;
++-	} else if (status != HAL_REO_CMD_SUCCESS) {
++-		/* Shouldn't happen! Cleanup in case of other failure? */
++-		ath12k_warn(ab, "failed to delete rx tid %d hw descriptor %d\n",
++-			    rx_tid->tid, status);
+++	lockdep_assert_held(&dp->reo_cmd_lock);
+++	if (status != HAL_REO_CMD_SUCCESS) {
+++		dp->device_stats.reo_retries++;
+++		ath12k_dp_reo_reschedule(dp, cmd, ATH12K_DP_RX_REO_RETRY_MS);
++ 		return;
++ 	}
++ 
++-	/* Retry the HAL_REO_CMD_UPDATE_RX_QUEUE command for entries
++-	 * in the pending queue list marked TID as inactive
++-	 */
++-	spin_lock_bh(&dp->dp_lock);
++-	ath12k_dp_rx_process_reo_cmd_update_rx_queue_list(dp);
++-	spin_unlock_bh(&dp->dp_lock);
++-
++-	elem = kzalloc_obj(*elem, GFP_ATOMIC);
++-	if (!elem)
++-		goto free_desc;
++-
++-	elem->ts = jiffies;
++-	memcpy(&elem->data, rx_tid, sizeof(*rx_tid));
++-
++-	spin_lock_bh(&dp->reo_rxq_flush_lock);
++-	list_add_tail(&elem->list, &dp->reo_cmd_cache_flush_list);
++-	dp->reo_cmd_cache_flush_count++;
++-
++-	/* Flush and invalidate aged REO desc from HW cache */
++-	list_for_each_entry_safe(elem, tmp, &dp->reo_cmd_cache_flush_list,
++-				 list) {
++-		if (dp->reo_cmd_cache_flush_count > ATH12K_DP_RX_REO_DESC_FREE_THRES ||
++-		    time_after(jiffies, elem->ts +
++-			       msecs_to_jiffies(ATH12K_DP_RX_REO_DESC_FREE_TIMEOUT_MS))) {
++-			/* The reo_cmd_cache_flush_list is used in only two contexts,
++-			 * one is in this function called from napi and the
++-			 * other in ath12k_dp_free during core destroy.
++-			 * If cache command sent is success, delete the element in
++-			 * the cache list. ath12k_dp_rx_reo_cmd_list_cleanup
++-			 * will be called during core destroy.
++-			 */
+++	dp->device_stats.reo_lines++;
+++	if (cmd->data.flush_offset < cmd->data.qbuf.size) {
+++		ath12k_dp_reo_reschedule(dp, cmd, 0);
+++		return;
+++	}
++ 
++-			if (ath12k_dp_arch_reo_cache_flush(dp, &elem->data))
++-				break;
+++	dp->device_stats.reo_released++;
+++	list_del(&cmd->list);
+++	ath12k_dp_rx_tid_cleanup(dp->ab, &cmd->data.qbuf);
+++	kfree(cmd);
+++}
+++EXPORT_SYMBOL(ath12k_dp_reo_cmd_free);
++ 
++-			list_del(&elem->list);
++-			dp->reo_cmd_cache_flush_count--;
+++void ath12k_dp_rx_tid_del_func(struct ath12k_dp *dp, void *ctx,
+++			       enum hal_reo_cmd_status status)
+++{
+++	struct ath12k_dp_rx_reo_cmd *cmd = ctx;
++ 
++-			kfree(elem);
++-		}
+++	lockdep_assert_held(&dp->reo_cmd_lock);
+++	if (status != HAL_REO_CMD_SUCCESS) {
+++		dp->device_stats.reo_retries++;
+++		ath12k_dp_reo_reschedule(dp, cmd, ATH12K_DP_RX_REO_RETRY_MS);
+++		return;
++ 	}
++-	spin_unlock_bh(&dp->reo_rxq_flush_lock);
++ 
++-	return;
++-free_desc:
++-	ath12k_dp_rx_tid_cleanup(ab, &rx_tid->qbuf);
+++	cmd->flushing = true;
+++	ath12k_dp_reo_reschedule(dp, cmd, ATH12K_DP_RX_REO_DESC_FREE_TIMEOUT_MS);
++ }
++ EXPORT_SYMBOL(ath12k_dp_rx_tid_del_func);
++ 
++-static int ath12k_dp_rx_tid_delete_handler(struct ath12k_base *ab,
++-					   struct ath12k_dp_rx_tid_rxq *rx_tid)
+++void ath12k_dp_mark_tid_as_inactive(struct ath12k_dp *dp,
+++				    struct ath12k_dp_link_peer *peer, u8 tid)
++ {
++-	struct ath12k_dp *dp = ath12k_ab_to_dp(ab);
++-
++-	return ath12k_dp_arch_rx_tid_delete_handler(dp, rx_tid);
++-}
+++	struct ath12k_dp_peer *dp_peer = peer->dp_peer;
+++	struct ath12k_dp_rx_tid *rx_tid = &dp_peer->rx_tid[tid];
+++	struct ath12k_dp_rx_reo_cmd *cmd;
++ 
++-void ath12k_dp_mark_tid_as_inactive(struct ath12k_dp *dp, int peer_id, u8 tid)
++-{
++-	struct dp_reo_update_rx_queue_elem *elem;
++-	struct ath12k_dp_rx_tid_rxq *rx_tid;
+++	lockdep_assert_held(&dp->dp_lock);
+++	spin_lock_bh(&dp->reo_cmd_lock);
+++	list_for_each_entry(cmd, &dp->reo_active, list) {
+++		if (cmd->data.qbuf.vaddr != rx_tid->qbuf.vaddr)
+++			continue;
++ 
++-	spin_lock_bh(&dp->reo_rxq_flush_lock);
++-	list_for_each_entry(elem, &dp->reo_cmd_update_rx_queue_list, list) {
++-		if (elem->peer_id == peer_id) {
++-			rx_tid = &elem->rx_tid;
++-			if (rx_tid->tid == tid) {
++-				rx_tid->active = false;
++-				break;
++-			}
+++		/* Unpublish while the peer still owns this ID. A later retry
+++		 * must not clear a new association's lookup table entry.
+++		 */
+++		ath12k_dp_arch_peer_rx_tid_qref_reset(dp, peer->mlo ?
+++						      peer->ml_id : peer->peer_id, tid);
+++		if (dp->ab->hw_params->reoq_lut_support) {
+++			dma_wmb();
+++			ath12k_hal_reo_shared_qaddr_cache_clear(dp->ab);
++ 		}
+++		peer->rx_tid_active_bitmask &= ~BIT(tid);
+++		memset(&dp_peer->reoq_bufs[tid], 0, sizeof(dp_peer->reoq_bufs[tid]));
+++		memset(&rx_tid->qbuf, 0, sizeof(rx_tid->qbuf));
+++		dp->device_stats.reo_retired++;
+++		cmd->data.active = false;
+++		list_move_tail(&cmd->list, &dp->reo_retiring);
+++		ath12k_dp_reo_reschedule(dp, cmd, 0);
+++		break;
++ 	}
++-	spin_unlock_bh(&dp->reo_rxq_flush_lock);
+++	spin_unlock_bh(&dp->reo_cmd_lock);
++ }
++ EXPORT_SYMBOL(ath12k_dp_mark_tid_as_inactive);
++ 
++@@ -607,28 +581,20 @@
++ 					     struct ath12k_dp_link_peer *peer,
++ 					     struct ath12k_dp_rx_tid *rx_tid)
++ {
++-	struct dp_reo_update_rx_queue_elem *elem;
+++	struct ath12k_dp_rx_reo_cmd *cmd;
++ 
++ 	lockdep_assert_held(&dp->dp_lock);
++-
++ 	if (!peer->primary_link)
++ 		return 0;
++ 
++-	elem = kzalloc_obj(*elem, GFP_ATOMIC);
++-	if (!elem)
+++	cmd = kzalloc_obj(*cmd, GFP_ATOMIC);
+++	if (!cmd)
++ 		return -ENOMEM;
++ 
++-	elem->peer_id = peer->peer_id;
++-	elem->is_ml_peer = peer->mlo;
++-	elem->ml_peer_id = peer->ml_id;
++-
++-	ath12k_dp_init_rx_tid_rxq(&elem->rx_tid, rx_tid,
++-				  (peer->rx_tid_active_bitmask & (1 << rx_tid->tid)));
++-
++-	spin_lock_bh(&dp->reo_rxq_flush_lock);
++-	list_add_tail(&elem->list, &dp->reo_cmd_update_rx_queue_list);
++-	spin_unlock_bh(&dp->reo_rxq_flush_lock);
++-
+++	ath12k_dp_init_rx_tid_rxq(&cmd->data, rx_tid, true);
+++	spin_lock_bh(&dp->reo_cmd_lock);
+++	list_add_tail(&cmd->list, &dp->reo_active);
+++	spin_unlock_bh(&dp->reo_cmd_lock);
++ 	return 0;
++ }
++ 
++@@ -710,21 +676,18 @@
++ 		return ret;
++ 	}
++ 
++-	peer->rx_tid_active_bitmask |= (1 << tid);
++-
++-	/* Pre-allocate the update_rxq_list for the corresponding tid
++-	 * This will be used during the tid delete. The reason we are not
++-	 * allocating during tid delete is that, if any alloc fail in update_rxq_list
++-	 * we may not be able to delete the tid vaddr/paddr and may lead to leak
++-	 */
+++	/* Reserve the retirement record before making the mapping visible. */
++ 	ret = ath12k_dp_prepare_reo_update_elem(dp, peer, rx_tid);
++ 	if (ret) {
++ 		ath12k_warn(ab, "failed to alloc update_rxq_list for rx tid %u\n", tid);
++ 		ath12k_dp_rx_tid_cleanup(ab, &rx_tid->qbuf);
+++		memset(&peer->dp_peer->reoq_bufs[tid], 0,
+++		       sizeof(peer->dp_peer->reoq_bufs[tid]));
++ 		spin_unlock_bh(&dp->dp_lock);
++ 		return ret;
++ 	}
++ 
+++	peer->rx_tid_active_bitmask |= BIT(tid);
++ 	paddr_aligned = rx_tid->qbuf.paddr_aligned;
++ 	if (ab->hw_params->reoq_lut_support) {
++ 		/* Update the REO queue LUT at the corresponding peer id
++--- a/drivers/net/wireless/ath/ath12k/hal.h
+++++ b/drivers/net/wireless/ath/ath12k/hal.h
++@@ -1082,6 +1082,7 @@
++ };
++ 
++ struct ath12k_hal_reo_cmd {
+++	u16 cmd_num;
++ 	u32 addr_lo;
++ 	u32 flag;
++ 	u32 upd0;
++--- a/drivers/net/wireless/ath/ath12k/wifi7/dp_rx.c
+++++ b/drivers/net/wireless/ath/ath12k/wifi7/dp_rx.c
++@@ -63,6 +63,7 @@
++ 				      BUFFER_ADDR_INFO1_ADDR) |
++ 		      u32_encode_bits(tid, DP_REO_QREF_NUM);
++ 
+++	dma_wmb();
++ 	ath12k_hal_reo_shared_qaddr_cache_clear(ab);
++ }
++ 
++@@ -101,8 +102,7 @@
++ 	if (!(peer->rx_tid_active_bitmask & (1 << tid)))
++ 		return;
++ 
++-	ath12k_dp_mark_tid_as_inactive(dp, peer->peer_id, tid);
++-	ath12k_dp_rx_process_reo_cmd_update_rx_queue_list(dp);
+++	ath12k_dp_mark_tid_as_inactive(dp, peer, tid);
++ }
++ 
++ int ath12k_wifi7_dp_rx_link_desc_return(struct ath12k_dp *dp,
++@@ -144,41 +144,41 @@
++ 					    enum hal_reo_cmd_status status))
++ {
++ 	struct ath12k_dp *dp = ath12k_ab_to_dp(ab);
++-	struct ath12k_dp_rx_reo_cmd *dp_cmd;
+++	struct ath12k_dp_rx_reo_cmd *pending;
++ 	struct hal_srng *cmd_ring;
++-	int cmd_num;
+++	unsigned int id;
+++	int ret;
++ 
++ 	cmd_ring = &ab->hal.srng_list[dp->reo_cmd_ring.ring_id];
++-	cmd_num = ath12k_wifi7_hal_reo_cmd_send(ab, cmd_ring, type, cmd);
++-
++-	/* cmd_num should start from 1, during failure return the error code */
++-	if (cmd_num < 0)
++-		return cmd_num;
++-
++-	/* reo cmd ring descriptors has cmd_num starting from 1 */
++-	if (cmd_num == 0)
++-		return -EINVAL;
++-
++-	if (!cb)
++-		return 0;
+++	if (!cb) {
+++		/* Keep unrelated updates outside the retirement ID space. */
+++		cmd->cmd_num = DP_REO_CMD_RING_SIZE + 1;
+++		cmd->flag &= ~HAL_REO_CMD_FLG_NEED_STATUS;
+++		ret = ath12k_wifi7_hal_reo_cmd_send(ab, cmd_ring, type, cmd);
+++		return ret < 0 ? ret : 0;
+++	}
++ 
++-	/* Can this be optimized so that we keep the pending command list only
++-	 * for tid delete command to free up the resource on the command status
++-	 * indication?
+++	/* The hardware can reuse a ring slot before its status is consumed.
+++	 * Hold the ID and the mapping until the matching status is received.
++ 	 */
++-	dp_cmd = kzalloc_obj(*dp_cmd, GFP_ATOMIC);
++-
++-	if (!dp_cmd)
++-		return -ENOMEM;
++-
++-	memcpy(&dp_cmd->data, rx_tid, sizeof(*rx_tid));
++-	dp_cmd->cmd_num = cmd_num;
++-	dp_cmd->handler = cb;
++-
++-	spin_lock_bh(&dp->reo_cmd_lock);
++-	list_add_tail(&dp_cmd->list, &dp->reo_cmd_list);
++-	spin_unlock_bh(&dp->reo_cmd_lock);
+++	lockdep_assert_held(&dp->reo_cmd_lock);
+++	id = find_first_zero_bit(dp->reo_cmd_ids, DP_REO_CMD_RING_SIZE);
+++	if (id == DP_REO_CMD_RING_SIZE)
+++		return -ENOBUFS;
+++
+++	pending = container_of(rx_tid, struct ath12k_dp_rx_reo_cmd, data);
+++	cmd->cmd_num = id + 1;
+++	ret = ath12k_wifi7_hal_reo_cmd_send(ab, cmd_ring, type, cmd);
+++	if (ret < 0)
+++		return ret;
++ 
+++	__set_bit(id, dp->reo_cmd_ids);
+++	dp->reo_pending[id] = pending;
+++	pending->cmd_num = id + 1;
+++	pending->status_tag = type == HAL_REO_CMD_FLUSH_CACHE ?
+++			      HAL_REO_FLUSH_CACHE_STATUS :
+++			      HAL_REO_UPDATE_RX_REO_QUEUE_STATUS;
+++	pending->handler = cb;
++ 	return 0;
++ }
++ 
++@@ -224,30 +224,24 @@
++ int ath12k_wifi7_dp_reo_cache_flush(struct ath12k_base *ab,
++ 				    struct ath12k_dp_rx_tid_rxq *rx_tid)
++ {
+++	dma_addr_t addr = rx_tid->qbuf.paddr_aligned + rx_tid->flush_offset;
++ 	struct ath12k_hal_reo_cmd cmd = {};
++-	int ret;
++ 
++-	cmd.addr_lo = lower_32_bits(rx_tid->qbuf.paddr_aligned);
++-	cmd.addr_hi = upper_32_bits(rx_tid->qbuf.paddr_aligned);
++-	/* HAL_REO_CMD_FLG_FLUSH_FWD_ALL_MPDUS - all pending MPDUs
++-	 *in the bitmap will be forwarded/flushed to REO output rings
+++	/* The 1K bit refers to the extra BA bitmap for windows above 256.
+++	 * It does not cover the queue extensions. Drain MPDUs at the base
+++	 * before invalidating every remaining 128-byte line individually.
++ 	 */
++-	cmd.flag = HAL_REO_CMD_FLG_NEED_STATUS |
++-		   HAL_REO_CMD_FLG_FLUSH_FWD_ALL_MPDUS;
++-
++-	/* For all QoS TIDs (except NON_QOS), the driver allocates a maximum
++-	 * window size of 1024. In such cases, the driver can issue a single
++-	 * 1KB descriptor flush command instead of sending multiple 128-byte
++-	 * flush commands for each QoS TID, improving efficiency.
++-	 */
++-
++-	if (rx_tid->tid != HAL_DESC_REO_NON_QOS_TID)
++-		cmd.flag |= HAL_REO_CMD_FLG_FLUSH_QUEUE_1K_DESC;
+++	static_assert(sizeof(struct hal_rx_reo_queue) == 128);
+++	static_assert(sizeof(struct hal_rx_reo_queue_ext) == 128);
+++	static_assert(sizeof(struct hal_rx_reo_queue_1k) == 128);
+++	cmd.addr_lo = lower_32_bits(addr);
+++	cmd.addr_hi = upper_32_bits(addr);
+++	cmd.flag = HAL_REO_CMD_FLG_NEED_STATUS;
+++	if (!rx_tid->flush_offset)
+++		cmd.flag |= HAL_REO_CMD_FLG_FLUSH_FWD_ALL_MPDUS;
++ 
++-	ret = ath12k_wifi7_dp_reo_cmd_send(ab, rx_tid,
++-					   HAL_REO_CMD_FLUSH_CACHE,
++-					   &cmd, ath12k_dp_reo_cmd_free);
++-	return ret;
+++	return ath12k_wifi7_dp_reo_cmd_send(ab, rx_tid, HAL_REO_CMD_FLUSH_CACHE,
+++					    &cmd, ath12k_dp_reo_cmd_free);
++ }
++ 
++ int ath12k_wifi7_dp_rx_assign_reoq(struct ath12k_base *ab, struct ath12k_dp_peer *dp_peer,
++@@ -2239,8 +2233,9 @@
++ 	struct ath12k_base *ab = dp->ab;
++ 	struct ath12k_hal *hal = dp->hal;
++ 	struct hal_srng *srng;
++-	struct ath12k_dp_rx_reo_cmd *cmd, *tmp;
++-	bool found = false;
+++	struct ath12k_dp_rx_reo_cmd *cmd;
+++	enum hal_reo_cmd_status status;
+++	unsigned int id;
++ 	u16 tag;
++ 	struct hal_reo_status reo_status;
++ 	void *hdr, *desc;
++@@ -2290,23 +2285,32 @@
++ 			continue;
++ 		}
++ 
+++		id = reo_status.uniform_hdr.cmd_num - 1;
+++		if (id >= DP_REO_CMD_RING_SIZE)
+++			continue;
+++
++ 		spin_lock_bh(&dp->reo_cmd_lock);
++-		list_for_each_entry_safe(cmd, tmp, &dp->reo_cmd_list, list) {
++-			if (reo_status.uniform_hdr.cmd_num == cmd->cmd_num) {
++-				found = true;
++-				list_del(&cmd->list);
++-				break;
++-			}
+++		cmd = dp->reo_pending[id];
+++		if (!cmd || cmd->status_tag != tag) {
+++			spin_unlock_bh(&dp->reo_cmd_lock);
+++			continue;
++ 		}
++-		spin_unlock_bh(&dp->reo_cmd_lock);
++ 
++-		if (found) {
++-			cmd->handler(dp, (void *)&cmd->data,
++-				     reo_status.uniform_hdr.cmd_status);
++-			kfree(cmd);
+++		dp->reo_pending[id] = NULL;
+++		__clear_bit(id, dp->reo_cmd_ids);
+++		cmd->cmd_num = 0;
+++		status = reo_status.uniform_hdr.cmd_status;
+++		if (tag == HAL_REO_FLUSH_CACHE_STATUS) {
+++			struct hal_reo_status_flush_cache *flush = &reo_status.u.flush_cache;
+++
+++			if (flush->err_detected || flush->cache_controller_flush_status_err)
+++				status = HAL_REO_CMD_FAILED;
+++			if (status == HAL_REO_CMD_SUCCESS)
+++				cmd->data.flush_offset += sizeof(struct hal_rx_reo_queue);
++ 		}
++ 
++-		found = false;
+++		cmd->handler(dp, cmd, status);
+++		spin_unlock_bh(&dp->reo_cmd_lock);
++ 	}
++ 
++ 	ath12k_hal_srng_access_end(ab, srng);
++--- a/drivers/net/wireless/ath/ath12k/wifi7/hal_rx.c
+++++ b/drivers/net/wireless/ath/ath12k/wifi7/hal_rx.c
++@@ -32,7 +32,7 @@
++ 					     sizeof(*desc));
++ 	memset_startat(desc, 0, queue_addr_lo);
++ 
++-	desc->cmd.info0 &= ~cpu_to_le32(HAL_REO_CMD_HDR_INFO0_STATUS_REQUIRED);
+++	desc->cmd.info0 = le32_encode_bits(cmd->cmd_num, HAL_REO_CMD_HDR_INFO0_CMD_NUMBER);
++ 	if (cmd->flag & HAL_REO_CMD_FLG_NEED_STATUS)
++ 		desc->cmd.info0 |= cpu_to_le32(HAL_REO_CMD_HDR_INFO0_STATUS_REQUIRED);
++ 
++@@ -62,7 +62,7 @@
++ 					     sizeof(*desc));
++ 	memset_startat(desc, 0, cache_addr_lo);
++ 
++-	desc->cmd.info0 &= ~cpu_to_le32(HAL_REO_CMD_HDR_INFO0_STATUS_REQUIRED);
+++	desc->cmd.info0 = le32_encode_bits(cmd->cmd_num, HAL_REO_CMD_HDR_INFO0_CMD_NUMBER);
++ 	if (cmd->flag & HAL_REO_CMD_FLG_NEED_STATUS)
++ 		desc->cmd.info0 |= cpu_to_le32(HAL_REO_CMD_HDR_INFO0_STATUS_REQUIRED);
++ 
++@@ -102,7 +102,7 @@
++ 					     sizeof(*desc));
++ 	memset_startat(desc, 0, queue_addr_lo);
++ 
++-	desc->cmd.info0 &= ~cpu_to_le32(HAL_REO_CMD_HDR_INFO0_STATUS_REQUIRED);
+++	desc->cmd.info0 = le32_encode_bits(cmd->cmd_num, HAL_REO_CMD_HDR_INFO0_CMD_NUMBER);
++ 	if (cmd->flag & HAL_REO_CMD_FLG_NEED_STATUS)
++ 		desc->cmd.info0 |= cpu_to_le32(HAL_REO_CMD_HDR_INFO0_STATUS_REQUIRED);
++ 
+diff --git a/package/kernel/mac80211/patches/ath12k/925-ath12k-prime-STA-TIDs-on-QCN9274-HW1.patch b/package/kernel/mac80211/patches/ath12k/925-ath12k-prime-STA-TIDs-on-QCN9274-HW1.patch
+new file mode 100644
+index 0000000..471f6fc
+--- /dev/null
++++ b/package/kernel/mac80211/patches/ath12k/925-ath12k-prime-STA-TIDs-on-QCN9274-HW1.patch
+@@ -0,0 +1,113 @@
++From: ViKing <viking.yfy@qq.com>
++Date: Sat, 19 Dec 2026 09:33:44 +0800
++Subject: [PATCH] wifi: ath12k: prime QCN9274 HW1 STA queues before multicast
++
++QCN9274 HW1 can lose the first group
++packet on each STA TID when it precedes unicast data. The AP never
++receives that packet and the device never returns its TX descriptor.
++IPv6 multicast during address setup triggers this on every reconnect.
++
++After the AP peer is authorized, send one unicast QoS Null per user
++priority through the native Wi-Fi datapath. Limit this workaround to
++single-link WMM stations on the affected hardware. Keep
++normal completion accounting and do not fail association if a probe
++cannot be queued.
++
++Signed-off-by: ViKing <viking.yfy@qq.com>
++
++--- a/drivers/net/wireless/ath/ath12k/wifi7/hw.c
+++++ b/drivers/net/wireless/ath/ath12k/wifi7/hw.c
++@@ -1168,6 +1168,84 @@
++ 	}
++ }
++ 
+++/* QCN9274 HW1 can consume the first multicast MSDU
+++ * on a new STA TID without returning its descriptor. A unicast QoS
+++ * Null to the AP initializes the TID before group traffic can use it.
+++ */
+++static void ath12k_wifi7_sta_prime_tid(struct ath12k_pdev_dp *dp_pdev,
+++				       struct ath12k_link_vif *arvif,
+++				       struct ieee80211_sta *sta, u8 tid)
+++{
+++	struct ieee80211_vif *vif = ath12k_ahvif_to_vif(arvif->ahvif);
+++	struct ieee80211_hw *hw = ath12k_pdev_dp_to_hw(dp_pdev);
+++	struct ieee80211_hdr *hdr;
+++	struct sk_buff *skb;
+++
+++	skb = ieee80211_nullfunc_get(hw, vif, -1, true);
+++	if (!skb)
+++		return;
+++
+++	hdr = (void *)skb->data;
+++	if (!ieee80211_is_qos_nullfunc(hdr->frame_control))
+++		goto free;
+++
+++	*ieee80211_get_qos_ctl(hdr) = tid;
+++	skb->priority = tid;
+++	if (sta->txq[tid])
+++		skb_set_queue_mapping(skb, sta->txq[tid]->ac);
+++
+++	/* Leave cb->vif NULL so completion frees this internal frame
+++	 * without reporting a data TX status to mac80211.
+++	 */
+++	memset(skb->cb, 0, sizeof(skb->cb));
+++	ATH12K_SKB_CB(skb)->ar = arvif->ar;
+++
+++	if (!ath12k_wifi7_dp_tx(dp_pdev, arvif, NULL, skb, false, 0, false))
+++		return;
+++free:
+++	dev_kfree_skb_any(skb);
+++}
+++
+++static int ath12k_wifi7_mac_sta_state(struct ieee80211_hw *hw,
+++				      struct ieee80211_vif *vif,
+++				      struct ieee80211_sta *sta,
+++				      enum ieee80211_sta_state old_state,
+++				      enum ieee80211_sta_state new_state)
+++{
+++	struct ath12k_vif *ahvif = ath12k_vif_to_ahvif(vif);
+++	struct ath12k_link_vif *arvif;
+++	struct ath12k_pdev_dp *dp_pdev;
+++	struct ath12k *ar;
+++	int ret, tid;
+++
+++	ret = ath12k_mac_op_sta_state(hw, vif, sta, old_state, new_state);
+++	if (ret || vif->type != NL80211_IFTYPE_STATION ||
+++	    old_state != IEEE80211_STA_ASSOC ||
+++	    new_state != IEEE80211_STA_AUTHORIZED ||
+++	    ieee80211_vif_is_mld(vif) || sta->mlo || !sta->wme ||
+++	    !ether_addr_equal(sta->addr, vif->cfg.ap_addr))
+++		return ret;
+++
+++	arvif = wiphy_dereference(hw->wiphy, ahvif->link[0]);
+++	if (!arvif || !arvif->ar || !arvif->is_up)
+++		return 0;
+++
+++	ar = arvif->ar;
+++	if (ar->ab->hw_rev != ATH12K_HW_QCN9274_HW10 ||
+++	    ahvif->dp_vif.tx_encap_type != ATH12K_HW_TXRX_NATIVE_WIFI)
+++		return 0;
+++
+++	guard(rcu)();
+++	dp_pdev = ath12k_dp_to_pdev_dp(ar->ab->dp, ar->pdev_idx);
+++	if (!dp_pdev)
+++		return 0;
+++
+++	for (tid = 0; tid < IEEE80211_NUM_UPS; tid++)
+++		ath12k_wifi7_sta_prime_tid(dp_pdev, arvif, sta, tid);
+++
+++	return 0;
+++}
+++
++ static const struct ieee80211_ops ath12k_ops_wifi7 = {
++ 	.tx				= ath12k_wifi7_mac_op_tx,
++ 	.wake_tx_queue			= ieee80211_handle_wake_tx_queue,
++@@ -1186,7 +1264,7 @@
++ 	.cancel_hw_scan                 = ath12k_mac_op_cancel_hw_scan,
++ 	.set_key                        = ath12k_mac_op_set_key,
++ 	.set_rekey_data	                = ath12k_mac_op_set_rekey_data,
++-	.sta_state                      = ath12k_mac_op_sta_state,
+++	.sta_state                      = ath12k_wifi7_mac_sta_state,
++ 	.sta_set_txpwr			= ath12k_mac_op_sta_set_txpwr,
++ 	.link_sta_rc_update		= ath12k_mac_op_link_sta_rc_update,
++ 	.sta_set_4addr                  = ath12k_mac_op_sta_set_4addr,
+diff --git a/package/kernel/mac80211/patches/ath12k/926-ath12k-filter-unstable-EHT-AP-TxBF-on-5-GHz.patch b/package/kernel/mac80211/patches/ath12k/926-ath12k-filter-unstable-EHT-AP-TxBF-on-5-GHz.patch
+new file mode 100644
+index 0000000..778e746
+--- /dev/null
++++ b/package/kernel/mac80211/patches/ath12k/926-ath12k-filter-unstable-EHT-AP-TxBF-on-5-GHz.patch
+@@ -0,0 +1,65 @@
++From: ViKing <viking.yfy@qq.com>
++Date: Sat, 19 Dec 2026 09:33:44 +0800
++Subject: [PATCH] wifi: ath12k: filter unstable EHT AP TxBF on 5 GHz
++
++QCN9274 HW1 can stop completing downlink
++frames with EHT transmit beamforming. Disabling only MU beamforming
++does not prevent the stall. Mask both TX capabilities and the related
++sounding dimensions in the 5 GHz AP capability copy. Preserve the
++firmware data, beamformee support, other bands and station operation.
++
++Signed-off-by: ViKing <viking.yfy@qq.com>
++
++--- a/drivers/net/wireless/ath/ath12k/mac.c
+++++ b/drivers/net/wireless/ath/ath12k/mac.c
++@@ -9195,10 +9195,30 @@
++ 	eht_cap_elem->phy_cap_info[7] &= ~m;
++ }
++ 
+++static void ath12k_mac_filter_eht_ap_txbf(struct ath12k_base *ab,
+++					  enum nl80211_band band,
+++					  u8 *phy)
+++{
+++	/* QCN9274 HW1 can stall downlink TX until the queued frames
+++	 * expire when EHT transmit beamforming is enabled on 5 GHz.
+++	 */
+++	if (band != NL80211_BAND_5GHZ ||
+++	    ab->hw_rev != ATH12K_HW_QCN9274_HW10)
+++		return;
+++
+++	phy[0] &= ~IEEE80211_EHT_PHY_CAP0_SU_BEAMFORMER;
+++	/* All bits in octet 2 encode the number of sounding dimensions. */
+++	phy[2] = 0;
+++	phy[3] &= ~IEEE80211_EHT_PHY_CAP3_SOUNDING_DIM_320MHZ_MASK;
+++	phy[7] &= ~(IEEE80211_EHT_PHY_CAP7_MU_BEAMFORMER_80MHZ |
+++		    IEEE80211_EHT_PHY_CAP7_MU_BEAMFORMER_160MHZ |
+++		    IEEE80211_EHT_PHY_CAP7_MU_BEAMFORMER_320MHZ);
+++}
+++
++ static void ath12k_mac_copy_eht_cap(struct ath12k *ar,
++ 				    struct ath12k_band_cap *band_cap,
++ 				    struct ieee80211_he_cap_elem *he_cap_elem,
++-				    int iftype,
+++				    enum nl80211_band band, int iftype,
++ 				    struct ieee80211_sta_eht_cap *eht_cap)
++ {
++ 	struct ieee80211_eht_cap_elem_fixed *eht_cap_elem = &eht_cap->eht_cap_elem;
++@@ -9217,6 +9237,7 @@
++ 
++ 	switch (iftype) {
++ 	case NL80211_IFTYPE_AP:
+++		ath12k_mac_filter_eht_ap_txbf(ar->ab, band, eht_cap_elem->phy_cap_info);
++ 		eht_cap_elem->phy_cap_info[0] &=
++ 			~IEEE80211_EHT_PHY_CAP0_242_TONE_RU_GT20MHZ;
++ 		eht_cap_elem->phy_cap_info[4] &=
++@@ -9277,8 +9298,8 @@
++ 			data[idx].he_6ghz_capa.capa =
++ 				ath12k_mac_setup_he_6ghz_cap(cap, band_cap);
++ 		}
++-		ath12k_mac_copy_eht_cap(ar, band_cap, &he_cap->he_cap_elem, i,
++-					&data[idx].eht_cap);
+++		ath12k_mac_copy_eht_cap(ar, band_cap, &he_cap->he_cap_elem,
+++					band, i, &data[idx].eht_cap);
++ 		idx++;
++ 	}
++ 
+diff --git a/package/kernel/mac80211/patches/ath12k/927-ath12k-restore-four-address-AP-peers-on-authorization.patch b/package/kernel/mac80211/patches/ath12k/927-ath12k-restore-four-address-AP-peers-on-authorization.patch
+new file mode 100644
+index 0000000..d0b0066
+--- /dev/null
++++ b/package/kernel/mac80211/patches/ath12k/927-ath12k-restore-four-address-AP-peers-on-authorization.patch
+@@ -0,0 +1,222 @@
++From: JiaY-shi <shi05275@163.com>
++Date: Fri, 18 Dec 2026 22:53:09 +0800
++Subject: [PATCH] wifi: ath12k: restore four-address AP peers on authorization
++
++Withdraw Direct Switch through the existing AP/VLAN exclusion before
++programming WDS. Restore WDS on the link being authorized if hostapd
++assigned its AP/VLAN early. For late assignment, read authorization
++under the datapath lock and issue WMI after dropping the lock. Revoke
++the firmware permission on deauthorization even for an open network.
++
++Merged from:
++  906-07-wifi-ath12k-keep-four-address-peers-on-mac80211.patch (c344909d0fd56d845d9d253b6857cf1dfb0f9b10)
++  906-08-wifi-ath12k-restore-WDS-after-peer-authorization.patch (c344909d0fd56d845d9d253b6857cf1dfb0f9b10)
++  906-09-wifi-ath12k-authorize-authenticated-WDS-peers.patch (c344909d0fd56d845d9d253b6857cf1dfb0f9b10)
++
++Signed-off-by: JiaY-shi <shi05275@163.com>
++Signed-off-by: ViKing <viking.yfy@qq.com>
++
++--- a/drivers/net/wireless/ath/ath12k/mac.c
+++++ b/drivers/net/wireless/ath/ath12k/mac.c
++@@ -6691,74 +6691,94 @@
++ 	return 0;
++ }
++ 
++-static int ath12k_mac_sta_set_4addr(struct wiphy *wiphy, struct ath12k_sta *ahsta)
+++static int ath12k_mac_link_set_4addr(struct ath12k_link_sta *arsta, bool authorizing)
++ {
+++	struct ath12k_link_vif *arvif = arsta->arvif;
+++	struct ath12k_vif *ahvif = arvif->ahvif;
++ 	struct ath12k_dp_link_peer *peer;
++-	struct ath12k_link_vif *arvif;
++-	struct ath12k_link_sta *arsta;
++-	struct ath12k_vif *ahvif;
+++	struct ath12k *ar = arvif->ar;
++ 	struct ath12k_dp *dp;
++-	unsigned long links;
++-	struct ath12k *ar;
++-	u8 link_id;
+++	bool authorized;
++ 	int ret;
++ 
++-	links = ahsta->links_map;
++-	for_each_set_bit(link_id, &links, IEEE80211_MLD_MAX_NUM_LINKS) {
++-		arsta = wiphy_dereference(wiphy, ahsta->link[link_id]);
++-		if (!arsta)
++-			continue;
+++	if (arvif->set_wds_vdev_param)
+++		goto skip_nawds;
++ 
++-		arvif = arsta->arvif;
++-		ahvif = arvif->ahvif;
++-		ar = arvif->ar;
+++	ath12k_dbg(ar->ab, ATH12K_DBG_MAC,
+++		   "setting USE_4ADDR for peer %pM\n", arsta->addr);
++ 
++-		if (arvif->set_wds_vdev_param)
++-			goto skip_nawds;
+++	ret = ath12k_wmi_set_peer_param(ar, arsta->addr,
+++					arvif->vdev_id,
+++					WMI_PEER_USE_4ADDR,
+++					WMI_PEER_4ADDR_ALLOW_EAPOL_DATA_FRAME);
+++	if (ret) {
+++		ath12k_warn(ar->ab, "failed to set peer %pM 4addr capability: %d\n",
+++			    arsta->addr, ret);
+++		return ret;
+++	}
++ 
++-		ath12k_dbg(ar->ab, ATH12K_DBG_MAC,
++-			   "setting USE_4ADDR for peer %pM\n", arsta->addr);
+++	if (ahvif->dp_vif.tx_encap_type != ATH12K_HW_TXRX_ETHERNET)
+++		goto skip_nawds;
++ 
++-		ret = ath12k_wmi_set_peer_param(ar, arsta->addr,
++-						arvif->vdev_id,
++-						WMI_PEER_USE_4ADDR,
++-						WMI_PEER_4ADDR_ALLOW_EAPOL_DATA_FRAME);
++-		if (ret) {
++-			ath12k_warn(ar->ab, "failed to set peer %pM 4addr capability: %d\n",
++-				    arsta->addr, ret);
++-			return ret;
++-		}
+++	ret = ath12k_wmi_vdev_set_param_cmd(ar, arvif->vdev_id,
+++					    WMI_VDEV_PARAM_AP_ENABLE_NAWDS,
+++					    WDS_EXT_ENABLE);
+++	if (ret) {
+++		ath12k_warn(ar->ab, "failed to set vdev %d nawds parameter: %d\n",
+++			    arvif->vdev_id, ret);
+++		return ret;
+++	}
+++
+++	arvif->nawds_enabled = true;
+++
+++skip_nawds:
+++	dp = ath12k_ab_to_dp(ar->ab);
+++	spin_lock_bh(&dp->dp_lock);
+++	peer = ath12k_dp_link_peer_find_by_vdev_and_addr(dp, arvif->vdev_id,
+++							 arsta->addr);
+++	if (peer && peer->dp_peer) {
+++		peer->dp_peer->ucast_ra_only = true;
+++		peer->dp_peer->use_4addr = true;
+++		authorized = peer->is_authorized;
+++	} else {
+++		spin_unlock_bh(&dp->dp_lock);
+++		ath12k_warn(ar->ab, "failed to find DP peer for %pM\n",
+++			    arsta->addr);
+++		return -ENOENT;
+++	}
++ 
++-		if (ahvif->dp_vif.tx_encap_type != ATH12K_HW_TXRX_ETHERNET)
++-			goto skip_nawds;
+++	spin_unlock_bh(&dp->dp_lock);
++ 
++-		ret = ath12k_wmi_vdev_set_param_cmd(ar, arvif->vdev_id,
++-						    WMI_VDEV_PARAM_AP_ENABLE_NAWDS,
++-						    WDS_EXT_ENABLE);
+++	/* The AP/VLAN may be assigned on either side of authorization.
+++	 * Only authorize this link, and never send WMI under dp_lock.
+++	 */
+++	if (ahvif->vif->type == NL80211_IFTYPE_AP && (authorizing || authorized)) {
+++		ret = ath12k_wmi_set_peer_param(ar, arsta->addr, arvif->vdev_id,
+++						WMI_PEER_AUTHORIZE, 1);
++ 		if (ret) {
++-			ath12k_warn(ar->ab, "failed to set vdev %d nawds parameter: %d\n",
++-				    arvif->vdev_id, ret);
+++			ath12k_warn(ar->ab, "failed to authorize WDS peer %pM: %d\n",
+++				    arsta->addr, ret);
++ 			return ret;
++ 		}
+++	}
++ 
++-		arvif->nawds_enabled = true;
+++	return 0;
+++}
++ 
++-skip_nawds:
++-		dp = ath12k_ab_to_dp(ar->ab);
++-		spin_lock_bh(&dp->dp_lock);
++-		peer = ath12k_dp_link_peer_find_by_vdev_and_addr(dp, arvif->vdev_id,
++-								 arsta->addr);
++-		if (peer && peer->dp_peer) {
++-			peer->dp_peer->ucast_ra_only = true;
++-			peer->dp_peer->use_4addr = true;
++-		} else {
++-			spin_unlock_bh(&dp->dp_lock);
++-			ath12k_warn(ar->ab, "failed to find DP peer for %pM\n",
++-				    arsta->addr);
++-			return -ENOENT;
++-		}
+++static int ath12k_mac_sta_set_4addr(struct wiphy *wiphy, struct ath12k_sta *ahsta)
+++{
+++	unsigned long links = ahsta->links_map;
+++	struct ath12k_link_sta *arsta;
+++	int link_id, ret;
++ 
++-		spin_unlock_bh(&dp->dp_lock);
+++	for_each_set_bit(link_id, &links, IEEE80211_MLD_MAX_NUM_LINKS) {
+++		arsta = wiphy_dereference(wiphy, ahsta->link[link_id]);
+++		if (!arsta)
+++			continue;
+++
+++		ret = ath12k_mac_link_set_4addr(arsta, false);
+++		if (ret)
+++			return ret;
++ 	}
++ 
++ 	return 0;
++@@ -7095,6 +7115,14 @@
++ 
++ 	spin_unlock_bh(&dp->dp_lock);
++ 
+++	if (arvif->ahvif->vif->type == NL80211_IFTYPE_AP && arsta->ahsta->enable_4addr) {
+++		ret = ath12k_wmi_set_peer_param(ar, arsta->addr, arvif->vdev_id,
+++						WMI_PEER_AUTHORIZE, 0);
+++		if (ret)
+++			ath12k_warn(ar->ab, "failed to deauthorize WDS peer %pM: %d\n",
+++				    arsta->addr, ret);
+++	}
+++
++ 	/* Driver must clear the keys during the state change from
++ 	 * IEEE80211_STA_AUTHORIZED to IEEE80211_STA_ASSOC, since after
++ 	 * returning from here, mac80211 is going to delete the keys
++@@ -7122,6 +7150,15 @@
++ 
++ 	lockdep_assert_wiphy(ath12k_ar_to_hw(ar)->wiphy);
++ 
+++	/* Association can overwrite a previously requested WDS mode.
+++	 * Publish authorization only after firmware accepted the change.
+++	 */
+++	if (vif->type == NL80211_IFTYPE_AP && arsta->ahsta->enable_4addr) {
+++		ret = ath12k_mac_link_set_4addr(arsta, true);
+++		if (ret)
+++			return ret;
+++	}
+++
++ 	spin_lock_bh(&dp->dp_lock);
++ 
++ 	peer = ath12k_dp_link_peer_find_by_vdev_and_addr(dp, arvif->vdev_id,
++@@ -8193,12 +8230,20 @@
++ 	 * during run time. So, add support only for enable case, for
++ 	 * disable case station interface needs to be reconnect.
++ 	 */
++-	if (!enabled || ahsta->enable_4addr ||
++-	    ath12k_mac_sta_set_4addr(hw->wiphy, ahsta))
+++	if (!enabled || ahsta->enable_4addr)
++ 		return;
++ 
++-	ahsta->enable_4addr = true;
++-	ath12k_mac_update_sta_ds(hw, ahsta);
+++	/* A Direct Switch routing command may replace the peer RX mode.
+++	 * Withdraw the AP route first and keep it excluded on WMI failure.
+++	 */
+++	if (vif->type == NL80211_IFTYPE_AP) {
+++		ahsta->ap_vlan = true;
+++		if (ath12k_mac_update_sta_ds(hw, ahsta))
+++			return;
+++	}
+++
+++	if (!ath12k_mac_sta_set_4addr(hw->wiphy, ahsta))
+++		ahsta->enable_4addr = true;
++ }
++ EXPORT_SYMBOL(ath12k_mac_op_sta_set_4addr);
++ 
+diff --git a/package/kernel/mac80211/patches/ath12k/928-ath12k-wait-for-three-address-RX-before-HW1-Direct-Switch.patch b/package/kernel/mac80211/patches/ath12k/928-ath12k-wait-for-three-address-RX-before-HW1-Direct-Switch.patch
+new file mode 100644
+index 0000000..9d59f09
+--- /dev/null
++++ b/package/kernel/mac80211/patches/ath12k/928-ath12k-wait-for-three-address-RX-before-HW1-Direct-Switch.patch
+@@ -0,0 +1,216 @@
++From: ViKing <viking.yfy@qq.com>
++Date: Sat, 19 Dec 2026 01:13:03 +0800
++Subject: [PATCH] wifi: ath12k: wait for three-address RX before HW1 Direct Switch
++
++WDS clients can complete the handshake before hostapd creates their
++AP VLAN. Sending their first four-address frames to the HW1 source
++repair path can stop the entire Direct Switch node.
++
++Keep the initial host route on firmware requiring source repair. Arm
++a one-shot promotion on authorization and require an error-free data
++frame from the station itself, excluding EAPOL and four-address RX.
++Serialize the handoff with teardown and submit WMI under the wiphy
++mutex. Cancel pending work on AP VLAN assignment and peer removal.
++
++A pending station keeps the shared VAP TX queue on the CPU. Validate
++an existing station's enabled RX route against its own authorization
++and live VP independently of the VAP TX queue.
++
++Signed-off-by: ViKing <viking.yfy@qq.com>
++
++--- a/drivers/net/wireless/ath/ath12k/core.h
+++++ b/drivers/net/wireless/ath/ath12k/core.h
++@@ -544,6 +544,7 @@
++ 
++ 	bool enable_4addr;
++ 	bool ap_vlan;
+++	struct wiphy_work ds_work;
++ };
++ 
++ #define ATH12K_HALF_20MHZ_BW	10
++--- a/drivers/net/wireless/ath/ath12k/dp_peer.h
+++++ b/drivers/net/wireless/ath/ath12k/dp_peer.h
++@@ -152,6 +152,7 @@
++ 	struct ath12k_dp_rx_tid rx_tid[IEEE80211_NUM_TIDS + 1];
++ 
++ 	bool use_4addr;
+++	bool ds_wait_rx;
++ };
++ 
++ struct ath12k_dp_link_peer *
++--- a/drivers/net/wireless/ath/ath12k/mac.c
+++++ b/drivers/net/wireless/ath/ath12k/mac.c
++@@ -8111,6 +8111,12 @@
++ 			ath12k_mac_ml_station_remove(ahvif, ahsta);
++ 		else
++ 			ath12k_dp_peer_delete(&ah->dp_hw, sta->addr, sta);
+++
+++		/* RX can no longer queue work after the datapath RCU grace
+++		 * period, even if a deleted vdev skipped the link callback.
+++		 */
+++		if (ahsta->ds_work.func)
+++			wiphy_work_cancel(hw->wiphy, &ahsta->ds_work);
++ 	}
++ 
++ 	ret = 0;
++--- a/drivers/net/wireless/ath/ath12k/wifi7/dp_rx.c
+++++ b/drivers/net/wireless/ath/ath12k/wifi7/dp_rx.c
++@@ -318,6 +318,35 @@
++ 			   CHECKSUM_NONE : CHECKSUM_UNNECESSARY;
++ }
++ 
+++/* HW1 needs a three-address source before the firmware can route a
+++ * station to PPE. RX runs under RCU. Serialize the one-shot handoff
+++ * with disarming and cancelling the work on the wiphy side.
+++ */
+++static void ath12k_wifi7_ds_rx_ready(struct ath12k_pdev_dp *dp_pdev,
+++				     struct ath12k_dp_peer *peer,
+++				     struct sk_buff *msdu)
+++{
+++	struct ath12k_dp *dp = dp_pdev->dp;
+++	const struct ethhdr *eth = (void *)msdu->data;
+++	struct ath12k_dp_link_peer *link;
+++	struct ath12k_sta *ahsta;
+++
+++	if (skb_headlen(msdu) < ETH_HLEN || eth->h_proto == cpu_to_be16(ETH_P_PAE) ||
+++	    !ether_addr_equal(eth->h_source, peer->addr))
+++		return;
+++
+++	spin_lock_bh(&dp->dp_lock);
+++	link = ath12k_dp_link_peer_find_by_addr(dp, peer->addr);
+++	if (link && link->dp_peer == peer && link->sta && link->sta == peer->sta &&
+++	    link->peer_id == ATH12K_SKB_RXCB(msdu)->peer_id &&
+++	    link->is_authorized && !link->mlo && READ_ONCE(peer->ds_wait_rx)) {
+++		ahsta = ath12k_sta_to_ahsta(link->sta);
+++		WRITE_ONCE(peer->ds_wait_rx, false);
+++		wiphy_work_queue(dp_pdev->hw->wiphy, &ahsta->ds_work);
+++	}
+++	spin_unlock_bh(&dp->dp_lock);
+++}
+++
++ static int ath12k_wifi7_dp_rx_h_mpdu(struct ath12k_pdev_dp *dp_pdev,
++ 				     struct sk_buff *msdu,
++ 				     struct hal_rx_desc_data *rx_info)
++@@ -393,6 +422,13 @@
++ 					   RX_FLAG_PN_VALIDATED;
++ 	}
++ 
+++	if (IS_ENABLED(CPTCFG_ATH12K_PPE_DS_SUPPORT) && peer &&
+++	    unlikely(READ_ONCE(peer->ds_wait_rx)) &&
+++	    rx_info->decap_type == DP_RX_DECAP_TYPE_ETHERNET2_DIX &&
+++	    rx_info->is_to_ds && !rx_info->is_from_ds && !err_bitmap &&
+++	    (is_decrypted || enctype == HAL_ENCRYPT_TYPE_OPEN))
+++		ath12k_wifi7_ds_rx_ready(dp_pdev, peer, msdu);
+++
++ 	ath12k_wifi7_dp_rx_h_csum_offload(msdu, rx_info);
++ 	ath12k_dp_rx_h_undecap(dp_pdev, msdu, enctype, is_decrypted, rx_info,
++ 			       peer);
++--- a/drivers/net/wireless/ath/ath12k/wifi7/ppe_ds.c
+++++ b/drivers/net/wireless/ath/ath12k/wifi7/ppe_ds.c
++@@ -344,12 +344,16 @@
++ 			       ether_addr_to_u64(source)) {
++ 		if (peer->ar->ab != owner->ab || peer->vdev != vdev ||
++ 		    !READ_ONCE(peer->enabled) || !READ_ONCE(peer->authorized) ||
+++		    READ_ONCE(peer->fallback) != ATH12K_DS_FALLBACK_NONE ||
++ 		    !ether_addr_equal(peer->addr, source))
++ 			continue;
+++		/* The VAP's TX queue may be on CPU for another station.
+++		 * The enabled RX route belongs to this authorized peer.
+++		 */
++ 		for (i = 0; i < ATH12K_DS_VP_COUNT; i++) {
++ 			vp = &ds->vps[i];
++ 			if (READ_ONCE(vp->vif) == peer->vif &&
++-			    READ_ONCE(vp->direct) && !READ_ONCE(vp->closing)) {
+++			    READ_ONCE(vp->reserved) && !READ_ONCE(vp->closing)) {
++ 				port = READ_ONCE(vp->port);
++ 				break;
++ 			}
++@@ -1138,7 +1142,7 @@
++ 			 */
++ 			if (peer->fallback != fallback && fallback)
++ 				ds->fallback_events[fallback]++;
++-			peer->fallback = fallback;
+++			WRITE_ONCE(peer->fallback, fallback);
++ 			if (fallback) {
++ 				ret = ath12k_ds_peer_cpu(ds, peer);
++ 				goto unlock;
++@@ -1211,12 +1215,58 @@
++ 	return ret;
++ }
++ 
+++static void ath12k_ds_authorize_work(struct wiphy *wiphy, struct wiphy_work *wk)
+++{
+++	struct ath12k_sta *ahsta = container_of(wk, struct ath12k_sta, ds_work);
+++	struct ath12k_link_sta *arsta = &ahsta->deflink;
+++	struct ath12k_link_vif *arvif = arsta->arvif;
+++	int ret;
+++
+++	lockdep_assert_wiphy(wiphy);
+++	if (!arvif || !arvif->ar || ahsta->state != IEEE80211_STA_AUTHORIZED ||
+++	    ahsta->enable_4addr || ahsta->ap_vlan)
+++		return;
+++
+++	ret = ath12k_ds_peer_update(arvif->ar, arvif, arsta, true);
+++	if (ret)
+++		ath12k_warn(arvif->ar->ab, "Direct Switch RX admission failed: %d\n", ret);
+++}
+++
+++/* A WDS station can complete authorization before its first four-address
+++ * frame causes hostapd to move it to an AP VLAN. Keep HW1 on the host
+++ * path until we have positive evidence for a normal station.
+++ */
+++static void ath12k_ds_wait_rx(struct ath12k *ar, struct ath12k_link_sta *arsta,
+++			      bool wait)
+++{
+++	struct ath12k_dp *dp = ath12k_ab_to_dp(ar->ab);
+++	struct ath12k_sta *ahsta = arsta->ahsta;
+++	struct wiphy *wiphy = ar->ah->hw->wiphy;
+++	struct ath12k_dp_link_peer *link;
+++
+++	lockdep_assert_wiphy(wiphy);
+++	if (wait && !ahsta->ds_work.func)
+++		wiphy_work_init(&ahsta->ds_work, ath12k_ds_authorize_work);
+++	if (!ahsta->ds_work.func)
+++		return;
+++
+++	spin_lock_bh(&dp->dp_lock);
+++	link = ath12k_dp_link_peer_find_by_addr(dp, arsta->addr);
+++	if (link && link->dp_peer && link->sta == ath12k_ahsta_to_sta(ahsta))
+++		WRITE_ONCE(link->dp_peer->ds_wait_rx, wait);
+++	spin_unlock_bh(&dp->dp_lock);
+++	if (!wait)
+++		wiphy_work_cancel(wiphy, &ahsta->ds_work);
+++}
+++
++ int ath12k_wifi7_ds_peer_setup(struct ath12k *ar, struct ath12k_link_vif *arvif,
++ 			       struct ath12k_link_sta *arsta)
++ {
++ 	if (!ath12k_wifi7_ds_hw1_compat(ar->ab) &&
++ 	    !arsta->ahsta->enable_4addr && !arsta->ahsta->ap_vlan)
++ 		return 0;
+++	if (arsta->ahsta->ap_vlan || arsta->ahsta->enable_4addr)
+++		ath12k_ds_wait_rx(ar, arsta, false);
++ 	return ath12k_ds_peer_update(ar, arvif, arsta, false);
++ }
++ 
++@@ -1229,10 +1279,18 @@
++ 	struct ath12k_dp *dp;
++ 	int i, error, ret = 0;
++ 
++-	if (enable)
++-		return ath12k_ds_peer_update(ar, arvif, arsta, true);
++ 	if (arvif->ahvif->vif->type != NL80211_IFTYPE_AP)
++ 		return 0;
+++	if (!enable)
+++		ath12k_ds_wait_rx(ar, arsta, false);
+++	if (enable && ath12k_wifi7_ds_hw1_registered(ar->ab) &&
+++	    !ath12k_ahsta_to_sta(arsta->ahsta)->mlo &&
+++	    !arsta->ahsta->ap_vlan && !arsta->ahsta->enable_4addr) {
+++		ath12k_ds_wait_rx(ar, arsta, true);
+++		return 0;
+++	}
+++	if (enable)
+++		return ath12k_ds_peer_update(ar, arvif, arsta, true);
++ 	ds = ath12k_ab_to_dp(ar->ab)->ds;
++ 	if (!ds)
++ 		return 0;
+diff --git a/package/kernel/mac80211/patches/ath12k/929-ath12k-keep-WDS-next-hops-out-of-the-HTT-peer-map.patch b/package/kernel/mac80211/patches/ath12k/929-ath12k-keep-WDS-next-hops-out-of-the-HTT-peer-map.patch
+new file mode 100644
+index 0000000..4c611f2
+--- /dev/null
++++ b/package/kernel/mac80211/patches/ath12k/929-ath12k-keep-WDS-next-hops-out-of-the-HTT-peer-map.patch
+@@ -0,0 +1,79 @@
++From: ViKing <viking.yfy@qq.com>
++Date: Sat, 19 Dec 2026 02:01:02 +0800
++Subject: [PATCH] wifi: ath12k: keep WDS next hops out of the HTT peer map
++
++An AST entry behind a WDS station shares the station's peer ID. Adding
++the downstream address as a link peer can cause a peer-ID unmap to
++remove the wrong object and leave the station waiting for deletion.
++
++Check NEXT_HOP in the version-specific word of MAP2, MAP3 and UNMAP2.
++Keep these events out of both sides of the station mapping lifecycle.
++Check the linear length before reading the flag, and leave legacy
++events and the peer deletion handshake unchanged.
++
++Signed-off-by: ViKing <viking.yfy@qq.com>
++
++--- a/drivers/net/wireless/ath/ath12k/dp_htt.h
+++++ b/drivers/net/wireless/ath/ath12k/dp_htt.h
++@@ -954,21 +954,21 @@
++ #define HTT_T2H_PEER_MAP3_INFO2_HW_PEER_ID	GENMASK(15, 0)
++ #define HTT_T2H_PEER_MAP3_INFO2_AST_HASH_VAL	GENMASK(31, 16)
++ #define HTT_T2H_PEER_MAP_INFO2_NEXT_HOP_M	BIT(16)
++-#define HTT_T2H_PEER_MAP_INFO2_NEXT_HOP_S	16
+++#define HTT_T2H_PEER_MAP3_INFO3_NEXT_HOP_M	BIT(16)
++ 
++ struct htt_t2h_peer_map_event {
++ 	__le32 info;
++ 	__le32 mac_addr_l32;
++ 	__le32 info1;
++ 	__le32 info2;
+++	__le32 info3;
++ } __packed;
++ 
++ #define HTT_T2H_PEER_UNMAP_INFO_VDEV_ID	HTT_T2H_PEER_MAP_INFO_VDEV_ID
++ #define HTT_T2H_PEER_UNMAP_INFO_PEER_ID	HTT_T2H_PEER_MAP_INFO_PEER_ID
++ #define HTT_T2H_PEER_UNMAP_INFO1_MAC_ADDR_H16 \
++ 					HTT_T2H_PEER_MAP_INFO1_MAC_ADDR_H16
++-#define HTT_T2H_PEER_MAP_INFO1_NEXT_HOP_M HTT_T2H_PEER_MAP_INFO2_NEXT_HOP_M
++-#define HTT_T2H_PEER_MAP_INFO1_NEXT_HOP_S HTT_T2H_PEER_MAP_INFO2_NEXT_HOP_S
+++#define HTT_T2H_PEER_UNMAP_INFO1_NEXT_HOP_M	BIT(16)
++ 
++ struct htt_t2h_peer_unmap_event {
++ 	__le32 info;
++--- a/drivers/net/wireless/ath/ath12k/dp_htt.c
+++++ b/drivers/net/wireless/ath/ath12k/dp_htt.c
++@@ -671,6 +671,12 @@
++ 		ath12k_dp_link_peer_map_event(ab, vdev_id, peer_id, mac_addr, 0, 0);
++ 		break;
++ 	case HTT_T2H_MSG_TYPE_PEER_MAP2:
+++		/* WDS next hops are AST entries sharing the parent peer ID.
+++		 * They must never enter the station map or satisfy a delete.
+++		 */
+++		if (skb_headlen(skb) < offsetofend(struct htt_t2h_peer_map_event, info2) ||
+++		    le32_get_bits(resp->peer_map_ev.info2, HTT_T2H_PEER_MAP_INFO2_NEXT_HOP_M))
+++			break;
++ 		vdev_id = le32_get_bits(resp->peer_map_ev.info,
++ 					HTT_T2H_PEER_MAP_INFO_VDEV_ID);
++ 		peer_id = le32_get_bits(resp->peer_map_ev.info,
++@@ -687,6 +693,9 @@
++ 					      hw_peer_id);
++ 		break;
++ 	case HTT_T2H_MSG_TYPE_PEER_MAP3:
+++		if (skb_headlen(skb) < sizeof(resp->peer_map_ev) ||
+++		    le32_get_bits(resp->peer_map_ev.info3, HTT_T2H_PEER_MAP3_INFO3_NEXT_HOP_M))
+++			break;
++ 		vdev_id = le32_get_bits(resp->peer_map_ev.info,
++ 					HTT_T2H_PEER_MAP_INFO_VDEV_ID);
++ 		peer_id = le32_get_bits(resp->peer_map_ev.info,
++@@ -704,6 +713,11 @@
++ 		break;
++ 	case HTT_T2H_MSG_TYPE_PEER_UNMAP:
++ 	case HTT_T2H_MSG_TYPE_PEER_UNMAP2:
+++		if (type == HTT_T2H_MSG_TYPE_PEER_UNMAP2 &&
+++		    (skb_headlen(skb) < sizeof(resp->peer_unmap_ev) ||
+++		     le32_get_bits(resp->peer_unmap_ev.info1,
+++				   HTT_T2H_PEER_UNMAP_INFO1_NEXT_HOP_M)))
+++			break;
++ 		peer_id = le32_get_bits(resp->peer_unmap_ev.info,
++ 					HTT_T2H_PEER_UNMAP_INFO_PEER_ID);
++ 		ath12k_dp_link_peer_unmap_event(ab, peer_id);
+diff --git a/package/kernel/mac80211/patches/ath12k/930-ath12k-keep-HW1-WDS-station-group-frames-on-the-data-path.patch b/package/kernel/mac80211/patches/ath12k/930-ath12k-keep-HW1-WDS-station-group-frames-on-the-data-path.patch
+new file mode 100644
+index 0000000..0871078
+--- /dev/null
++++ b/package/kernel/mac80211/patches/ath12k/930-ath12k-keep-HW1-WDS-station-group-frames-on-the-data-path.patch
+@@ -0,0 +1,30 @@
++From: ViKing <viking.yfy@qq.com>
++Date: Sat, 19 Dec 2026 09:33:44 +0800
++Subject: [PATCH] wifi: ath12k: keep HW1 WDS station group frames on the data path
++
++A native four-address station sends group traffic to its AP over
++a unicast receiver address. On QCN9274 HW1, passing
++these frames to firmware with peer metadata can leave TX buffers
++outstanding. IPv6 neighbour solicitation then fails and shutting down
++the interface times out waiting for the transmit queue to drain.
++
++Use the normal vdev metadata and TCL data path for this combination.
++Keep firmware handling for AP replication and other hardware.
++
++Tested with a Xiaomi BE10000 ES station and a JDCloud RE-CS-06 AP.
++
++Signed-off-by: ViKing <viking.yfy@qq.com>
++
++--- a/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.c
+++++ b/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.c
++@@ -183,7 +183,9 @@
++ 		ti.bss_ast_idx = arsta->ast_idx;
++ 		ti.lookup_override = true;
++ 	} else if (!eth && ieee80211_has_a4(hdr->frame_control) &&
++-		   is_multicast_ether_addr(hdr->addr3) && arsta) {
+++		   is_multicast_ether_addr(hdr->addr3) && arsta &&
+++		   !(ab->hw_rev == ATH12K_HW_QCN9274_HW10 &&
+++		     ahvif->vif->type == NL80211_IFTYPE_STATION)) {
++ 		ti.meta_data_flags = arsta->tcl_metadata;
++ 		ti.flags0 |= u32_encode_bits(1, HAL_TCL_DATA_CMD_INFO2_TO_FW);
++ 	}
+diff --git a/package/kernel/mac80211/patches/ath12k/931-ath12k-use-native-TX-for-WDS-stations-on-QCN9274-HW2.patch b/package/kernel/mac80211/patches/ath12k/931-ath12k-use-native-TX-for-WDS-stations-on-QCN9274-HW2.patch
+new file mode 100644
+index 0000000..1dedf31
+--- /dev/null
++++ b/package/kernel/mac80211/patches/ath12k/931-ath12k-use-native-TX-for-WDS-stations-on-QCN9274-HW2.patch
+@@ -0,0 +1,41 @@
++From: ViKing <viking.yfy@qq.com>
++Date: Sat, 19 Dec 2026 09:33:44 +0800
++Subject: [PATCH] wifi: ath12k: use native TX for WDS stations on QCN9274 HW2
++
++With Ethernet TX encapsulation on QCN9274 HW2, a four-address STA
++can finish authentication while its peer AP never creates the AP VLAN.
++The station then receives its own broadcast frames. Clearing just the
++four-address encapsulation flag does not recover this link.
++
++Configure a native TX vdev at startup for WDS stations on the affected
++hardware. Leave AP, three-address STA and RX settings alone.
++
++Tested on JDCloud RE-CS-06 with a Xiaomi BE10000 ES AP.
++
++Signed-off-by: ViKing <viking.yfy@qq.com>
++
++--- a/drivers/net/wireless/ath/ath12k/mac.c
+++++ b/drivers/net/wireless/ath/ath12k/mac.c
++@@ -10506,12 +10506,22 @@
++ {
++ 	struct ath12k_vif *ahvif = arvif->ahvif;
++ 	struct ieee80211_vif *vif = ath12k_ahvif_to_vif(ahvif);
+++	struct wireless_dev *wdev = ieee80211_vif_to_wdev(vif);
++ 	struct ath12k *ar = arvif->ar;
++ 	struct ath12k_base *ab = ar->ab;
++ 	u32 param_id, param_value;
++ 	int ret;
++ 
++ 	vif->offload_flags &= ~IEEE80211_OFFLOAD_ENCAP_MCAST;
+++
+++	/* QCN9274 HW2 needs a native TX vdev to signal a WDS
+++	 * station to the AP. Keep RX decapsulation enabled.
+++	 */
+++	if (vif->type == NL80211_IFTYPE_STATION && wdev && wdev->use_4addr &&
+++	    ab->hw_rev == ATH12K_HW_QCN9274_HW20)
+++		vif->offload_flags &= ~(IEEE80211_OFFLOAD_ENCAP_ENABLED |
+++					IEEE80211_OFFLOAD_ENCAP_4ADDR);
+++
++ 	param_id = WMI_VDEV_PARAM_TX_ENCAP_TYPE;
++ 	if (vif->type != NL80211_IFTYPE_STATION &&
++ 	    vif->type != NL80211_IFTYPE_AP)
+diff --git a/package/kernel/mac80211/patches/ath12k/932-ath12k-destroy-hardware-group-SoCs-once.patch b/package/kernel/mac80211/patches/ath12k/932-ath12k-destroy-hardware-group-SoCs-once.patch
+new file mode 100644
+index 0000000..eca9ae2
+--- /dev/null
++++ b/package/kernel/mac80211/patches/ath12k/932-ath12k-destroy-hardware-group-SoCs-once.patch
+@@ -0,0 +1,51 @@
++From: ViKing <viking.yfy@qq.com>
++Date: Sat, 19 Dec 2026 09:25:01 +0800
++Subject: [PATCH] wifi: ath12k: destroy each hardware group's SoCs once
++
++Removing one member already tears down the SoCs of the whole group.
++Each subsequent bus remove calls core_deinit again with the remaining
++members still in the group. On IPQ5332 paired with QCN9274 this requests
++a second UserPD stop after the first one has been acknowledged.
++
++Mark a successfully created group and consume the flag on the first
++teardown. Serialize destroy calls against each other before either caller
++can unassign a device. Avoid holding the per-group mutex while draining
++QMI work. Partial creation already unwinds the initialized SoCs locally.
++
++Signed-off-by: ViKing <viking.yfy@qq.com>
++
++--- a/drivers/net/wireless/ath/ath12k/core.h
+++++ b/drivers/net/wireless/ath/ath12k/core.h
++@@ -269,6 +269,7 @@
++ 	ATH12K_GROUP_FLAG_UNREGISTER,
++ 	ATH12K_GROUP_FLAG_DS_QUARANTINED,
++ 	ATH12K_GROUP_FLAG_SHUTDOWN,
+++	ATH12K_GROUP_FLAG_SOC_CREATED,
++ };
++ 
++ enum ath12k_dev_flags {
++--- a/drivers/net/wireless/ath/ath12k/core.c
+++++ b/drivers/net/wireless/ath/ath12k/core.c
++@@ -2296,6 +2296,14 @@
++ 	if (WARN_ON(!ag))
++ 		return;
++ 
+++	/* Bus removal calls deinit once per member. Serialize the entire
+++	 * group teardown so a second remove cannot unassign a live member.
+++	 * QMI work may take ag->mutex while we drain it.
+++	 */
+++	guard(mutex)(&ath12k_hw_group_mutex);
+++	if (!test_and_clear_bit(ATH12K_GROUP_FLAG_SOC_CREATED, &ag->flags))
+++		return;
+++
++ 	for (i = 0; i < ag->num_devices; i++) {
++ 		ab = ag->ab[i];
++ 		if (!ab)
++@@ -2361,6 +2369,7 @@
++ 		mutex_unlock(&ab->core_lock);
++ 	}
++ 
+++	set_bit(ATH12K_GROUP_FLAG_SOC_CREATED, &ag->flags);
++ 	return 0;
++ 
++ destroy:

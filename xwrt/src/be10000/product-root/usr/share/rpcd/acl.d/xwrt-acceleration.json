@@ -1,0 +1,8 @@
+{
+	"xwrt-acceleration": {
+		"description": "Read the XWRT traffic acceleration status",
+		"read": {
+			"ubus": { "xwrt.acceleration": [ "status" ] }
+		}
+	}
+}

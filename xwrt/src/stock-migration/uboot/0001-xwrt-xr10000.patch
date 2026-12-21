@@ -1,0 +1,244 @@
+diff --git a/Makefile b/Makefile
+index a7ab627..09e51fa 100644
+--- a/Makefile
++++ b/Makefile
+@@ -1397,7 +1397,7 @@ $(version_h): include/config/uboot.release FORCE
+ $(timestamp_h): $(srctree)/Makefile FORCE
+ 	$(call filechk,timestamp.h)
+ #ifdef CONFIG_LWIP_HTTPD
+-	cd $(srctree)/failsafe; ./html/makefsdatac; cd -
++	cd $(srctree)/failsafe; ./html/makefsdatac $(if $(CONFIG_IPQ9574_XWRT_XR10000),xwrt); cd -
+ #endif
+ 
+ # ---------------------------------------------------------------------------
+diff --git a/arch/arm/config.mk b/arch/arm/config.mk
+index 75f82f5..28cd6e3 100644
+--- a/arch/arm/config.mk
++++ b/arch/arm/config.mk
+@@ -80,7 +80,11 @@ endif
+ 
+ # needed for relocation
+ ifneq ($(CONFIG_ARCH_IPQ40xx)$(CONFIG_ARCH_IPQ5018)$(CONFIG_ARCH_IPQ5332)$(CONFIG_ARCH_IPQ6018)$(CONFIG_ARCH_IPQ806x)$(CONFIG_ARCH_IPQ807x)$(CONFIG_ARCH_IPQ9574),)
++ifeq ($(CONFIG_IPQ9574_XWRT_XR10000),y)
++LDFLAGS_u-boot += -pie --gc-sections -z max-page-size=0x10000
++else
+ LDFLAGS_u-boot += -pie --gc-sections -s -x --nmagic
++endif
+ else
+ LDFLAGS_u-boot += -pie
+ endif
+diff --git a/arch/arm/dts/Makefile b/arch/arm/dts/Makefile
+index 591bafa..673a99a 100644
+--- a/arch/arm/dts/Makefile
++++ b/arch/arm/dts/Makefile
+@@ -213,7 +213,9 @@ dtb-$(CONFIG_ARCH_IPQ6018) += ipq6018-cp01-c1.dtb \
+ 			ipq6018-db-cp02.dtb
+ endif
+ 
+-ifeq ($(CONFIG_IPQ9574_XIAOMI_BE7000),y)
++ifeq ($(CONFIG_IPQ9574_XWRT_XR10000),y)
++dtb-$(CONFIG_ARCH_IPQ9574) += ipq9574-xwrt-xr10000.dtb
++else ifeq ($(CONFIG_IPQ9574_XIAOMI_BE7000),y)
+ dtb-$(CONFIG_ARCH_IPQ9574) += ipq9574-xiaomi-be7000.dtb
+ else
+ dtb-$(CONFIG_ARCH_IPQ9574) += ipq9574-al01-c1.dtb \
+diff --git a/board/ipq9574/Kconfig b/board/ipq9574/Kconfig
+index e56742b..014faa5 100644
+--- a/board/ipq9574/Kconfig
++++ b/board/ipq9574/Kconfig
+@@ -45,4 +45,8 @@ config IPQ9574_XIAOMI_BE7000
+ 	default n
+ 	help
+ 		Enable support for IPQ9574 Xiaomi BE7000 support
++config IPQ9574_XWRT_XR10000
++	bool "XWRT Xiaomi Router 10000 (RC01)"
++	default n
++
+ endif
+diff --git a/board/qca/arm/common/board_init.c b/board/qca/arm/common/board_init.c
+index d175df7..8be76db 100644
+--- a/board/qca/arm/common/board_init.c
++++ b/board/qca/arm/common/board_init.c
+@@ -597,6 +597,15 @@ int board_late_init(void)
+ 	board_flash_protect();
+ #endif
+ 	set_ethmac_addr();
++#ifdef CONFIG_IPQ9574_XWRT_XR10000
++	/* XWRT owns the boot path. Stock variables cannot redirect it to another slot. */
++	setenv("bootcmd", "bootipq");
++	setenv("bootdelay", "3");
++	setenv("bootargs", "console=ttyMSM0,115200n8");
++	setenv("fsbootargs", "ubi.mtd=rootfs root=mtd:ubi_rootfs rootfstype=squashfs cnss2.enable_mlo_support=1");
++	setenv("config_name", NULL);
++	setenv("reset_key", NULL);
++#endif
+ 
+ 	/*
+ 	 * set fdt_high parameter so that u-boot will not
+diff --git a/failsafe/failsafe_httpd.c b/failsafe/failsafe_httpd.c
+index 0faa405..3817f9a 100644
+--- a/failsafe/failsafe_httpd.c
++++ b/failsafe/failsafe_httpd.c
+@@ -214,6 +214,7 @@ typedef u64 (*get_max_size_fn)(void);
+ 
+ static const struct { const char *name; int type; const char *label; get_max_size_fn get_max_size; } upload_types[] = {
+ 	{"name=\"firmware\"",	WEBFAILSAFE_UPGRADE_TYPE_FIRMWARE,	"FIRMWARE",	get_firmware_upgrade_max_size},
++#ifndef CONFIG_IPQ9574_XWRT_XR10000
+ 	{"name=\"uboot\"",		WEBFAILSAFE_UPGRADE_TYPE_UBOOT,		"U-Boot",	get_uboot_size},
+ 	{"name=\"art\"",		WEBFAILSAFE_UPGRADE_TYPE_ART,		"ART",		get_art_size},
+ 	{"name=\"img\"",		WEBFAILSAFE_UPGRADE_TYPE_IMG,		"IMG",		NULL},
+@@ -221,6 +222,7 @@ static const struct { const char *name; int type; const char *label; get_max_siz
+ 	{"name=\"mibib\"",		WEBFAILSAFE_UPGRADE_TYPE_MIBIB,		"MIBIB",	get_mibib_size},
+ 	{"name=\"ptable\"",		WEBFAILSAFE_UPGRADE_TYPE_PTABLE,	"PTABLE",	NULL},
+ 	{"name=\"initramfs\"",	WEBFAILSAFE_UPGRADE_TYPE_INITRAMFS,	"INITRAMFS",get_initramfs_max_size},
++#endif
+ };
+ 
+ static int httpd_findandstore_firstchunk(struct failsafe_httpd_state *hs, char *data, int data_len) {
+@@ -1565,6 +1567,12 @@ static err_t httpd_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t er
+ 	switch (hs->state) {
+ 	case STATE_NONE:
+ 		if (strncmp(data, "GET", 3) == 0 && is_http_method_separator(data[3])) {
++#ifdef CONFIG_IPQ9574_XWRT_XR10000
++			if (strncmp(&data[4], "/ ", 2) &&
++			    strncmp(&data[4], "/index.html ", 12) &&
++			    strncmp(&data[4], "/upgrade_status ", 16))
++				return httpd_recv_abort(hs, pcb, data, need_free, p);
++#endif
+ 			if (strncmp(&data[4], "/webterm", 8) == 0) {
+ 				webterm_http_handler(hs, data, data_len);
+ 				break;
+@@ -1600,6 +1608,11 @@ static err_t httpd_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t er
+ 			}
+ 			httpd_handle_file_request(hs, data, data_len);
+ 		} else if (strncmp(data, "POST", 4) == 0 && is_http_method_separator(data[4])) {
++#ifdef CONFIG_IPQ9574_XWRT_XR10000
++			if (strncmp(&data[5], "/ ", 2) || hs_global || webfailsafe_ready_for_upgrade ||
++			    (upgrade_status > 0 && upgrade_status < 3))
++				return httpd_recv_abort(hs, pcb, data, need_free, p);
++#endif
+ 			if (strncmp(&data[5], "/webterm", 8) == 0) {
+ 				webterm_http_handler(hs, data, data_len);
+ 				break;
+diff --git a/include/configs/ipq9574.h b/include/configs/ipq9574.h
+index 08b983c..67db375 100644
+--- a/include/configs/ipq9574.h
++++ b/include/configs/ipq9574.h
+@@ -372,7 +372,7 @@ extern loff_t board_env_size;
+ /*
+  * MMC configs
+  */
+-#ifndef CONFIG_IPQ9574_XIAOMI_BE7000
++#if !defined(CONFIG_IPQ9574_XIAOMI_BE7000) && !defined(CONFIG_IPQ9574_XWRT_XR10000)
+ #define CONFIG_QCA_MMC
+ #endif
+ 
+diff --git a/include/image.h b/include/image.h
+index cf60f9f..d7353cd 100644
+--- a/include/image.h
++++ b/include/image.h
+@@ -66,7 +66,9 @@ struct lmb;
+ #  define CONFIG_CRC32		/* FIT images need CRC32 support */
+ #  define CONFIG_MD5		/* and MD5 */
+ #  define CONFIG_SHA1		/* and SHA1 */
++#  ifndef CONFIG_SHA256
+ #  define CONFIG_SHA256		/* and SHA256 */
++#  endif
+ #  define IMAGE_ENABLE_CRC32	1
+ #  define IMAGE_ENABLE_MD5	1
+ #  define IMAGE_ENABLE_SHA1	1
+diff --git a/include/linux/compiler-gcc.h b/include/linux/compiler-gcc.h
+index 22ab246..783b3de 100644
+--- a/include/linux/compiler-gcc.h
++++ b/include/linux/compiler-gcc.h
+@@ -196,7 +196,9 @@
+  * this in the preprocessor, but we can live with this because they're
+  * unreleased.  Really, we need to have autoconf for the kernel.
+  */
++#ifndef unreachable
+ #define unreachable() __builtin_unreachable()
++#endif
+ 
+ /* Mark a function definition as prohibited from being cloned. */
+ #define __noclone	__attribute__((__noclone__))
+diff --git a/net/httpd.c b/net/httpd.c
+index c2df22e..938ce81 100644
+--- a/net/httpd.c
++++ b/net/httpd.c
+@@ -29,6 +29,11 @@
+ #include "dhcpd.h"
+ #endif
+ 
++#ifdef CONFIG_IPQ9574_XWRT_XR10000
++#include <u-boot/sha256.h>
++#include <xwrt_factory.h>
++#endif
++
+ static int do_firmware_upgrade(const ulong size);
+ static int do_uboot_upgrade(const ulong size);
+ static int do_art_upgrade(const ulong size);
+@@ -134,7 +139,51 @@ static const char *fw_type_to_string(int fw_type) {
+ 	}
+ }
+ 
++#ifdef CONFIG_IPQ9574_XWRT_XR10000
++static int xwrt_factory_upgrade(ulong size, int upgrade_type)
++{
++	unsigned char digest[SHA256_SUM_LEN];
++	uint32_t flash_type;
++	char cmd[96];
++
++	if (upgrade_type != WEBFAILSAFE_UPGRADE_TYPE_FIRMWARE ||
++	    size != XWRT_FACTORY_BYTES ||
++	    smem_get_board_platform_type() != XWRT_MACHID ||
++	    get_current_flash_type(&flash_type) ||
++	    (flash_type != SMEM_BOOT_NAND_FLASH && flash_type != SMEM_BOOT_QSPI_NAND_FLASH) ||
++	    get_smem_table_offset("rootfs") != XWRT_NAND_OFFSET ||
++	    get_smem_table_size_bytes("rootfs") != XWRT_NAND_SIZE ||
++	    get_smem_table_offset("0:BOOTCONFIG") != 0x400000 ||
++	    get_smem_table_offset("0:BOOTCONFIG1") != 0x480000 ||
++	    get_smem_table_size_bytes("0:BOOTCONFIG") != 0x80000 ||
++	    get_smem_table_size_bytes("0:BOOTCONFIG1") != 0x80000) {
++		printf("XWRT: wrong image, device or NAND layout\n");
++		return -1;
++	}
++
++	sha256_csum_wd((const unsigned char *)UPLOAD_ADDR, size, digest, CHUNKSZ_SHA256);
++	if (memcmp(digest, xwrt_factory_sha256, sizeof(digest))) {
++		printf("XWRT: factory SHA-256 mismatch\n");
++		return -1;
++	}
++
++	printf("XWRT: verified factory. Writing expanded rootfs.\n");
++	snprintf(cmd, sizeof(cmd), "flash rootfs 0x%lx 0x%lx", UPLOAD_ADDR, size);
++	if (execute_command(cmd))
++		return -1;
++	/* The converted layout has one rootfs. Clear obsolete A/B boot selection. */
++	if (execute_command("flasherase 0:BOOTCONFIG") ||
++	    execute_command("flasherase 0:BOOTCONFIG1"))
++		return -1;
++
++	return 0;
++}
++#endif
++
+ int do_http_upgrade(const ulong size, const int upgrade_type) {
++#ifdef CONFIG_IPQ9574_XWRT_XR10000
++	return xwrt_factory_upgrade(size, upgrade_type);
++#endif
+ 	printChecksumMd5(UPLOAD_ADDR, size);
+ 	do_http_progress(WEBFAILSAFE_PROGRESS_UPGRADING);
+ 	switch (upgrade_type) {
+diff --git a/tools/mbn_tools_py3.py b/tools/mbn_tools_py3.py
+index 40fb27d..bc2a00f 100644
+--- a/tools/mbn_tools_py3.py
++++ b/tools/mbn_tools_py3.py
+@@ -89,7 +89,7 @@ ELFINFO_CLASS_32          = b'\x01'
+ ELFINFO_CLASS_64          = b'\x02'
+ ELFINFO_VERSION_INDEX     = 6
+ ELFINFO_VERSION_CURRENT   = b'\x01'
+-ELF_BLOCK_ALIGN           = 0x100
++ELF_BLOCK_ALIGN           = 0x1000
+ ALIGNVALUE_1MB             = 0x100000
+ ALIGNVALUE_4MB             = 0x400000
+ 

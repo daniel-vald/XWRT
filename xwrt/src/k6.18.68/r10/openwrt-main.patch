@@ -1,0 +1,4544 @@
+diff --git a/package/kernel/mac80211/patches/subsys/597-wifi-cfg80211-mac80211-run-the-CAC-of-a-DFS-channel-a.patch b/package/kernel/mac80211/patches/subsys/597-wifi-cfg80211-mac80211-run-the-CAC-of-a-DFS-channel-a.patch
+index 0729f74..f078184 100644
+--- a/package/kernel/mac80211/patches/subsys/597-wifi-cfg80211-mac80211-run-the-CAC-of-a-DFS-channel-a.patch
++++ b/package/kernel/mac80211/patches/subsys/597-wifi-cfg80211-mac80211-run-the-CAC-of-a-DFS-channel-a.patch
+@@ -36,6 +36,13 @@ removal of another link does not hold this switch, as the quiet link
+ sends no beacon. The regulatory check keeps such a link while its CAC
+ runs.
+ 
++Where several BSSs share the channel, user space moves them one after
++the other. Where no other channel context is free, the immediate switch
++of the first one then fails, as the others have not reserved the new
++channel context yet. Let such a switch wait for them, for a bounded
++time, as one of them may never switch. Another channel context of the
++device can switch in the meantime.
++
+ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
+ --- a/include/net/cfg80211.h
+@@ -132,11 +139,12 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	NUM_NL80211_EXT_FEATURES,
+ --- a/net/mac80211/cfg.c
+ +++ b/net/mac80211/cfg.c
+-@@ -2502,6 +2502,11 @@ static int ieee80211_stop_ap(struct wiph
++@@ -2502,6 +2502,12 @@ static int ieee80211_stop_ap(struct wiph
+  	/* abort any running channel switch or color change */
+  	link_conf->csa_active = false;
+  	link_conf->color_change_active = false;
+ +	link->csa.cac = false;
+++	wiphy_delayed_work_cancel(wiphy, &link->csa.finalize_work);
+ +	if (link_conf->tx_blocked) {
+ +		link_conf->tx_blocked = false;
+ +		changes |= BSS_CHANGED_TX_BLOCKED;
+@@ -144,7 +152,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	ieee80211_vif_unblock_queues_csa(sdata);
+  
+  	ieee80211_free_next_beacon(link);
+-@@ -4685,8 +4690,9 @@ static int ieee80211_start_radar_detecti
++@@ -4685,8 +4691,9 @@ static int ieee80211_start_radar_detecti
+  static void ieee80211_end_cac(struct wiphy *wiphy,
+  			      struct net_device *dev, unsigned int link_id)
+  {
+@@ -156,7 +164,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	struct ieee80211_link_data *link_data;
+  
+  	lockdep_assert_wiphy(local->hw.wiphy);
+-@@ -4696,6 +4702,21 @@ static void ieee80211_end_cac(struct wip
++@@ -4696,6 +4703,21 @@ static void ieee80211_end_cac(struct wip
+  		if (!link_data)
+  			continue;
+  
+@@ -178,7 +186,24 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		wiphy_hrtimer_work_cancel(wiphy,
+  					  &link_data->dfs_cac_timer_work);
+  
+-@@ -4933,12 +4954,64 @@ static int ieee80211_set_after_csa_beaco
++@@ -4872,12 +4894,13 @@ void ieee80211_csa_finish(struct ieee802
++ 			    rcu_access_pointer(iter->conf->tx_bss_conf) != tx_bss_conf)
++ 				continue;
++ 
++-			wiphy_work_queue(iter->sdata->local->hw.wiphy,
++-					 &iter->csa.finalize_work);
+++			wiphy_delayed_work_queue(iter->sdata->local->hw.wiphy,
+++						 &iter->csa.finalize_work, 0);
++ 		}
++ 	}
++ 
++-	wiphy_work_queue(local->hw.wiphy, &link_data->csa.finalize_work);
+++	wiphy_delayed_work_queue(local->hw.wiphy,
+++				 &link_data->csa.finalize_work, 0);
++ 
++ 	rcu_read_unlock();
++ }
++@@ -4933,12 +4956,64 @@ static int ieee80211_set_after_csa_beaco
+  	return 0;
+  }
+  
+@@ -243,7 +268,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	int err;
+  
+  	lockdep_assert_wiphy(local->hw.wiphy);
+-@@ -4959,6 +5032,18 @@ static int __ieee80211_csa_finalize(stru
++@@ -4959,6 +5034,18 @@ static int __ieee80211_csa_finalize(stru
+  		if (link_data->reserved_ready)
+  			return 0;
+  
+@@ -262,7 +287,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		return ieee80211_link_use_reserved_context(link_data);
+  	}
+  
+-@@ -4972,6 +5057,15 @@ static int __ieee80211_csa_finalize(stru
++@@ -4972,6 +5059,15 @@ static int __ieee80211_csa_finalize(stru
+  	if (err)
+  		return err;
+  
+@@ -278,7 +303,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	ieee80211_link_info_change_notify(sdata, link_data, changed);
+  
+  	if (sdata->vif.type == NL80211_IFTYPE_AP)
+-@@ -4979,35 +5073,40 @@ static int __ieee80211_csa_finalize(stru
++@@ -4979,41 +5075,47 @@ static int __ieee80211_csa_finalize(stru
+  
+  	ieee80211_vif_unblock_queues_csa(sdata);
+  
+@@ -341,7 +366,15 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  }
+  
+  void ieee80211_csa_finalize_work(struct wiphy *wiphy, struct wiphy_work *work)
+-@@ -5210,6 +5309,21 @@ static int ieee80211_set_csa_beacon(stru
++ {
++ 	struct ieee80211_link_data *link =
++-		container_of(work, struct ieee80211_link_data, csa.finalize_work);
+++		container_of(work, struct ieee80211_link_data,
+++			     csa.finalize_work.work);
++ 	struct ieee80211_sub_if_data *sdata = link->sdata;
++ 	struct ieee80211_local *local = sdata->local;
++ 
++@@ -5210,6 +5312,21 @@ static int ieee80211_set_csa_beacon(stru
+  	return 0;
+  }
+  
+@@ -363,7 +396,20 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  static void ieee80211_color_change_abort(struct ieee80211_link_data *link)
+  {
+  	link->conf->color_change_active = false;
+-@@ -5245,9 +5359,6 @@ __ieee80211_channel_switch(struct wiphy
++@@ -5219,6 +5336,12 @@ static void ieee80211_color_change_abort
++ 	cfg80211_color_change_aborted_notify(link->sdata->dev, link->link_id);
++ }
++ 
+++static unsigned long ieee80211_csa_hold_time(struct ieee80211_link_data *link)
+++{
+++	return max_t(unsigned long, HZ,
+++		     usecs_to_jiffies(ieee80211_tu_to_usec(2 * link->conf->beacon_int)));
+++}
+++
++ static int
++ __ieee80211_channel_switch(struct wiphy *wiphy, struct net_device *dev,
++ 			   struct cfg80211_csa_settings *params)
++@@ -5245,9 +5368,6 @@ __ieee80211_channel_switch(struct wiphy
+  	if (ieee80211_is_scan_ongoing(wiphy, local, &params->chandef))
+  		return -EBUSY;
+  
+@@ -373,7 +419,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	if (WARN_ON(link_id >= IEEE80211_MLD_MAX_NUM_LINKS))
+  		return -EINVAL;
+  
+-@@ -5255,6 +5366,13 @@ __ieee80211_channel_switch(struct wiphy
++@@ -5255,6 +5375,13 @@ __ieee80211_channel_switch(struct wiphy
+  	if (!link_data)
+  		return -ENOLINK;
+  
+@@ -387,7 +433,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	link_conf = link_data->conf;
+  
+  	if (chanreq.oper.punctured && !link_conf->eht_support)
+-@@ -5277,7 +5395,9 @@ __ieee80211_channel_switch(struct wiphy
++@@ -5277,7 +5404,9 @@ __ieee80211_channel_switch(struct wiphy
+  	}
+  
+  	chanctx = container_of(conf, struct ieee80211_chanctx, conf);
+@@ -398,7 +444,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		err = -EBUSY;
+  		goto out;
+  	}
+-@@ -5326,6 +5446,9 @@ __ieee80211_channel_switch(struct wiphy
++@@ -5326,6 +5455,9 @@ __ieee80211_channel_switch(struct wiphy
+  		goto out;
+  	}
+  
+@@ -408,7 +454,25 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	link_data->csa.chanreq = chanreq;
+  	link_conf->csa_active = true;
+  
+-@@ -6510,7 +6633,8 @@ ieee80211_color_change(struct wiphy *wip
++@@ -5336,9 +5468,17 @@ __ieee80211_channel_switch(struct wiphy
++ 					  &link_data->csa.chanreq.oper, link_id,
++ 					  params->count, params->block_tx);
++ 
+++	ieee80211_chanctx_finalize_waiting(local, link_data->reserved_chanctx);
+++
++ 	if (changed) {
++ 		ieee80211_link_info_change_notify(sdata, link_data, changed);
++ 		drv_channel_switch_beacon(sdata, &link_data->csa.chanreq.oper);
+++	} else if (link_data->csa.cac &&
+++		   ieee80211_link_reservation_held(link_data)) {
+++		/* user space moves the other links on the channel next */
+++		wiphy_delayed_work_queue(local->hw.wiphy,
+++					 &link_data->csa.finalize_work,
+++					 ieee80211_csa_hold_time(link_data));
++ 	} else {
++ 		/* if the beacon didn't change, we can finalize immediately */
++ 		ieee80211_csa_finalize(link_data);
++@@ -6510,7 +6650,8 @@ ieee80211_color_change(struct wiphy *wip
+  	/* don't allow another color change if one is already active or if csa
+  	 * is active
+  	 */
+@@ -418,11 +482,222 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		err = -EBUSY;
+  		goto out;
+  	}
++--- a/net/mac80211/chan.c
+++++ b/net/mac80211/chan.c
++@@ -1615,8 +1615,8 @@ ieee80211_link_chanctx_reservation_compl
++ 	case NL80211_IFTYPE_AP:
++ 	case NL80211_IFTYPE_MESH_POINT:
++ 	case NL80211_IFTYPE_OCB:
++-		wiphy_work_queue(sdata->local->hw.wiphy,
++-				 &link->csa.finalize_work);
+++		wiphy_delayed_work_queue(sdata->local->hw.wiphy,
+++					 &link->csa.finalize_work, 0);
++ 		break;
++ 	case NL80211_IFTYPE_STATION:
++ 		wiphy_hrtimer_work_queue(sdata->local->hw.wiphy,
++@@ -1836,6 +1836,91 @@ ieee80211_link_has_in_place_reservation(
++ 	return true;
++ }
++ 
+++/* links that use the context which @ctx replaces have not reserved @ctx */
+++static bool ieee80211_chanctx_links_stay(struct ieee80211_local *local,
+++					 struct ieee80211_chanctx *ctx)
+++{
+++	struct ieee80211_chanctx_user_iter iter;
+++
+++	if (ctx->replace_state != IEEE80211_CHANCTX_REPLACES_OTHER ||
+++	    !ctx->replace_ctx)
+++		return false;
+++
+++	for_each_chanctx_user_assigned(local, ctx->replace_ctx, &iter) {
+++		if (iter.link &&
+++		    !ieee80211_link_has_in_place_reservation(iter.link, ctx))
+++			return true;
+++	}
+++
+++	return false;
+++}
+++
+++bool ieee80211_link_reservation_held(struct ieee80211_link_data *link)
+++{
+++	lockdep_assert_wiphy(link->sdata->local->hw.wiphy);
+++
+++	return link->reserved_chanctx &&
+++	       ieee80211_chanctx_links_stay(link->sdata->local,
+++					    link->reserved_chanctx);
+++}
+++
+++static bool ieee80211_link_reservation_can_wait(struct ieee80211_link_data *link)
+++{
+++	return link->csa.cac && link->conf->csa_active && !link->reserved_ready;
+++}
+++
+++/* every reservation of @ctx can wait for the links that have none yet */
+++static bool ieee80211_chanctx_waits(struct ieee80211_local *local,
+++				    struct ieee80211_chanctx *ctx)
+++{
+++	struct ieee80211_chanctx_user_iter iter;
+++	bool waits = false;
+++
+++	if (!ieee80211_chanctx_links_stay(local, ctx))
+++		return false;
+++
+++	for_each_chanctx_user_assigned(local, ctx->replace_ctx, &iter) {
+++		if (!iter.link)
+++			return false;
+++
+++		if (!ieee80211_link_has_in_place_reservation(iter.link, ctx))
+++			continue;
+++
+++		if (!ieee80211_link_reservation_can_wait(iter.link))
+++			return false;
+++
+++		waits = true;
+++	}
+++
+++	return waits;
+++}
+++
+++/* a context whose links wait leaves the others free to switch */
+++static bool ieee80211_chanctx_switches(struct ieee80211_local *local,
+++				       struct ieee80211_chanctx *ctx)
+++{
+++	return ctx->replace_state == IEEE80211_CHANCTX_REPLACES_OTHER &&
+++	       !ieee80211_chanctx_waits(local, ctx);
+++}
+++
+++void ieee80211_chanctx_finalize_waiting(struct ieee80211_local *local,
+++					struct ieee80211_chanctx *ctx)
+++{
+++	struct ieee80211_chanctx_user_iter iter;
+++
+++	lockdep_assert_wiphy(local->hw.wiphy);
+++
+++	if (ieee80211_chanctx_links_stay(local, ctx))
+++		return;
+++
+++	for_each_chanctx_user_reserved(local, ctx, &iter) {
+++		if (iter.link->csa.cac && iter.link->conf->csa_active)
+++			wiphy_delayed_work_queue(local->hw.wiphy,
+++						 &iter.link->csa.finalize_work,
+++						 0);
+++	}
+++}
+++
++ static int ieee80211_chsw_switch_vifs(struct ieee80211_local *local,
++ 				      int n_vifs)
++ {
++@@ -1853,7 +1938,7 @@ static int ieee80211_chsw_switch_vifs(st
++ 	list_for_each_entry(ctx, &local->chanctx_list, list) {
++ 		struct ieee80211_chanctx_user_iter iter;
++ 
++-		if (ctx->replace_state != IEEE80211_CHANCTX_REPLACES_OTHER)
+++		if (!ieee80211_chanctx_switches(local, ctx))
++ 			continue;
++ 
++ 		if (WARN_ON(!ctx->replace_ctx)) {
++@@ -1892,7 +1977,7 @@ static int ieee80211_chsw_switch_ctxs(st
++ 	lockdep_assert_wiphy(local->hw.wiphy);
++ 
++ 	list_for_each_entry(ctx, &local->chanctx_list, list) {
++-		if (ctx->replace_state != IEEE80211_CHANCTX_REPLACES_OTHER)
+++		if (!ieee80211_chanctx_switches(local, ctx))
++ 			continue;
++ 
++ 		if (ieee80211_chanctx_num_assigned(local, ctx) != 0)
++@@ -1909,7 +1994,7 @@ static int ieee80211_chsw_switch_ctxs(st
++ err:
++ 	WARN_ON(ieee80211_add_chanctx(local, ctx));
++ 	list_for_each_entry_continue_reverse(ctx, &local->chanctx_list, list) {
++-		if (ctx->replace_state != IEEE80211_CHANCTX_REPLACES_OTHER)
+++		if (!ieee80211_chanctx_switches(local, ctx))
++ 			continue;
++ 
++ 		if (ieee80211_chanctx_num_assigned(local, ctx) != 0)
++@@ -1927,6 +2012,7 @@ static int ieee80211_vif_use_reserved_sw
++ 	struct ieee80211_chanctx *ctx, *ctx_tmp, *old_ctx;
++ 	int err, n_assigned, n_reserved, n_ready;
++ 	int n_ctx = 0, n_vifs_switch = 0, n_vifs_assign = 0, n_vifs_ctxless = 0;
+++	bool waits = false;
++ 
++ 	lockdep_assert_wiphy(local->hw.wiphy);
++ 
++@@ -1957,6 +2043,11 @@ static int ieee80211_vif_use_reserved_sw
++ 			goto err;
++ 		}
++ 
+++		if (ieee80211_chanctx_waits(local, ctx)) {
+++			waits = true;
+++			continue;
+++		}
+++
++ 		n_ctx++;
++ 
++ 		n_assigned = 0;
++@@ -2013,6 +2104,9 @@ use_reserved:
++ 		}
++ 	}
++ 
+++	if (n_ctx == 0 && waits)
+++		return -EAGAIN;
+++
++ 	if (WARN_ON(n_ctx == 0) ||
++ 	    WARN_ON(n_vifs_switch == 0 &&
++ 		    n_vifs_assign == 0 &&
++@@ -2025,7 +2119,7 @@ use_reserved:
++ 	list_for_each_entry(ctx, &local->chanctx_list, list) {
++ 		struct ieee80211_chanctx_user_iter iter;
++ 
++-		if (ctx->replace_state != IEEE80211_CHANCTX_REPLACES_OTHER)
+++		if (!ieee80211_chanctx_switches(local, ctx))
++ 			continue;
++ 
++ 		if (WARN_ON(!ctx->replace_ctx)) {
++@@ -2070,7 +2164,7 @@ use_reserved:
++ 	list_for_each_entry(ctx, &local->chanctx_list, list) {
++ 		struct ieee80211_chanctx_user_iter iter;
++ 
++-		if (ctx->replace_state != IEEE80211_CHANCTX_REPLACES_OTHER)
+++		if (!ieee80211_chanctx_switches(local, ctx))
++ 			continue;
++ 
++ 		if (WARN_ON(!ctx->replace_ctx)) {
++@@ -2164,7 +2258,8 @@ use_reserved:
++ 	 */
++ 
++ 	list_for_each_entry_safe(ctx, ctx_tmp, &local->chanctx_list, list) {
++-		if (ctx->replace_state != IEEE80211_CHANCTX_WILL_BE_REPLACED)
+++		if (ctx->replace_state != IEEE80211_CHANCTX_WILL_BE_REPLACED ||
+++		    ieee80211_chanctx_waits(local, ctx->replace_ctx))
++ 			continue;
++ 
++ 		ctx->replace_ctx->replace_ctx = NULL;
++@@ -2181,7 +2276,7 @@ err:
++ 	list_for_each_entry(ctx, &local->chanctx_list, list) {
++ 		struct ieee80211_chanctx_user_iter iter;
++ 
++-		if (ctx->replace_state != IEEE80211_CHANCTX_REPLACES_OTHER)
+++		if (!ieee80211_chanctx_switches(local, ctx))
++ 			continue;
++ 
++ 		for_each_chanctx_user_reserved(local, ctx, &iter) {
++@@ -2224,6 +2319,8 @@ void __ieee80211_link_release_channel(st
++ 	if (ieee80211_chanctx_refcount(local, ctx) == 0 &&
++ 	    !ieee80211_chanctx_has_replace_partner(ctx))
++ 		ieee80211_free_chanctx(local, ctx, skip_idle_recalc);
+++	else if (ieee80211_chanctx_has_replace_partner(ctx))
+++		ieee80211_chanctx_finalize_waiting(local, ctx->replace_ctx);
++ 
++ 	link->radar_required = false;
++ 
+ --- a/net/mac80211/ieee80211_i.h
+ +++ b/net/mac80211/ieee80211_i.h
+-@@ -1305,6 +1305,8 @@ struct ieee80211_link_data {
++@@ -1303,8 +1303,10 @@ struct ieee80211_link_data {
++ 	bool operating_11g_mode;
++ 
+  	struct {
+- 		struct wiphy_work finalize_work;
++-		struct wiphy_work finalize_work;
+++		struct wiphy_delayed_work finalize_work;
+  		struct ieee80211_chan_req chanreq;
+ +		/* silent on the new channel until its CAC ends */
+ +		bool cac;
+@@ -438,6 +713,52 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  int ieee80211_channel_switch(struct wiphy *wiphy, struct net_device *dev,
+  			     struct cfg80211_csa_settings *params);
+  
++@@ -3125,6 +3129,9 @@ void ieee80211_link_release_channel(stru
++ void ieee80211_link_vlan_copy_chanctx(struct ieee80211_link_data *link);
++ void ieee80211_link_copy_chanctx_to_vlans(struct ieee80211_link_data *link,
++ 					  bool clear);
+++bool ieee80211_link_reservation_held(struct ieee80211_link_data *link);
+++void ieee80211_chanctx_finalize_waiting(struct ieee80211_local *local,
+++					struct ieee80211_chanctx *ctx);
++ int ieee80211_chanctx_refcount(struct ieee80211_local *local,
++ 			       struct ieee80211_chanctx *ctx);
++ 
++--- a/net/mac80211/iface.c
+++++ b/net/mac80211/iface.c
++@@ -573,7 +573,8 @@ static void ieee80211_do_stop(struct iee
++ 		sdata->deflink.u.mgd.csa.waiting_bcn = false;
++ 	ieee80211_vif_unblock_queues_csa(sdata);
++ 
++-	wiphy_work_cancel(local->hw.wiphy, &sdata->deflink.csa.finalize_work);
+++	wiphy_delayed_work_cancel(local->hw.wiphy,
+++				  &sdata->deflink.csa.finalize_work);
++ 	wiphy_work_cancel(local->hw.wiphy,
++ 			  &sdata->deflink.color_change_finalize_work);
++ 	wiphy_work_cancel(local->hw.wiphy,
++--- a/net/mac80211/link.c
+++++ b/net/mac80211/link.c
++@@ -164,8 +164,8 @@ void ieee80211_link_init(struct ieee8021
++ 	link->user_power_level = sdata->local->user_power_level;
++ 	link_conf->txpower = INT_MIN;
++ 
++-	wiphy_work_init(&link->csa.finalize_work,
++-			ieee80211_csa_finalize_work);
+++	wiphy_delayed_work_init(&link->csa.finalize_work,
+++				ieee80211_csa_finalize_work);
++ 	wiphy_work_init(&link->color_change_finalize_work,
++ 			ieee80211_color_change_finalize_work);
++ 	wiphy_delayed_work_init(&link->color_collision_detect_work,
++@@ -219,8 +219,8 @@ void ieee80211_link_stop(struct ieee8021
++ 				  &link->color_collision_detect_work);
++ 	wiphy_work_cancel(link->sdata->local->hw.wiphy,
++ 			  &link->color_change_finalize_work);
++-	wiphy_work_cancel(link->sdata->local->hw.wiphy,
++-			  &link->csa.finalize_work);
+++	wiphy_delayed_work_cancel(link->sdata->local->hw.wiphy,
+++				  &link->csa.finalize_work);
++ 	wiphy_work_cancel(link->sdata->local->hw.wiphy,
++ 			  &link->crit_update_done_work);
++ 	wiphy_hrtimer_work_cancel(link->sdata->local->hw.wiphy,
+ --- a/net/mac80211/mlme.c
+ +++ b/net/mac80211/mlme.c
+ @@ -4035,12 +4035,17 @@ void ieee80211_dfs_cac_timer_work(struct
+diff --git a/package/kernel/mac80211/patches/subsys/598-wifi-mac80211-stop-only-the-switching-link-of-a-stati.patch b/package/kernel/mac80211/patches/subsys/598-wifi-mac80211-stop-only-the-switching-link-of-a-stati.patch
+index d3c02a5..b7a097f 100644
+--- a/package/kernel/mac80211/patches/subsys/598-wifi-mac80211-stop-only-the-switching-link-of-a-stati.patch
++++ b/package/kernel/mac80211/patches/subsys/598-wifi-mac80211-stop-only-the-switching-link-of-a-stati.patch
+@@ -42,10 +42,10 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	old_active = sdata->vif.active_links;
+ --- a/net/mac80211/mlme.c
+ +++ b/net/mac80211/mlme.c
+-@@ -3050,6 +3050,53 @@ static void ieee80211_csa_switch_work(st
+- 	ieee80211_sta_reset_conn_monitor(sdata);
++@@ -2910,6 +2910,25 @@ void ieee80211_send_4addr_nullfunc(struc
+  }
+  
++ /* spectrum management related things */
+ +static bool ieee80211_sta_csa_block_link(struct ieee80211_link_data *link)
+ +{
+ +	struct ieee80211_sub_if_data *sdata = link->sdata;
+@@ -65,6 +65,13 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ +	return false;
+ +}
+ +
++ static void ieee80211_csa_switch_work(struct wiphy *wiphy,
++ 				      struct wiphy_work *work)
++ {
++@@ -3050,6 +3069,34 @@ static void ieee80211_csa_switch_work(st
++ 	ieee80211_sta_reset_conn_monitor(sdata);
++ }
++ 
+ +/*
+ + * Another link that still waits under Channel Switch Mode 1 keeps the
+ + * interface TX block, or takes the block of its own link where it can.
+diff --git a/package/kernel/mac80211/patches/subsys/599-wifi-mac80211-follow-a-link-of-the-AP-MLD-that-is-not.patch b/package/kernel/mac80211/patches/subsys/599-wifi-mac80211-follow-a-link-of-the-AP-MLD-that-is-not.patch
+index b43d0de..9818c14 100644
+--- a/package/kernel/mac80211/patches/subsys/599-wifi-mac80211-follow-a-link-of-the-AP-MLD-that-is-not.patch
++++ b/package/kernel/mac80211/patches/subsys/599-wifi-mac80211-follow-a-link-of-the-AP-MLD-that-is-not.patch
+@@ -21,10 +21,11 @@ is announced. An announced switch moves the link at its switch time,
+ with its Channel Switch Mode. A new channel in the Reduced Neighbor
+ Report moves the link at once, with the width of the operating class
+ where the link had at least that width, else 20 MHz, as the beacon on
+-the new channel gives the width. The bound then counts from the move if
+-the per-STA profile carries a Max Channel Switch Time, else the bound of
+-the first switch stays. The driver sees the abort of the first switch
+-and the preparation of a new one. mac80211 times the new switch itself:
++the new channel gives the width. The bound then counts from the move
++where the per-STA profile announces it or carries a Max Channel Switch
++Time, else the bound of the first switch stays. The driver sees the
++abort of the first switch and the preparation of a new one. mac80211
++times the new switch itself:
+ a driver that times a switch by the beacons of its link might never end
+ one that they do not announce. A driver with .channel_switch and no
+ .abort_channel_switch cannot end the first switch, so its link does not
+@@ -42,8 +43,57 @@ work, so that a removal of another link that the AP MLD announced still
+ waits for its AP Removal Timer. Without a Max Channel Switch Time the
+ link waits as before.
+ 
++The AP of a repeater shares the channel context of the link and starts
++its own switch only when the link starts. A switch with no countdown
++thus finds the AP without a reservation of the new channel, and the
++station and the AP both stop. Where only such interfaces hold up the
++switch of a link with a known Max Channel Switch Time, let the link wait
++for them with its TX blocked, for at most that time. Then remove the
++link; a station that is not an MLD disconnects. Another channel context
++of the device can switch in the meantime.
++
+ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
++--- a/net/mac80211/chan.c
+++++ b/net/mac80211/chan.c
++@@ -1866,6 +1866,10 @@ bool ieee80211_link_reservation_held(str
++ 
++ static bool ieee80211_link_reservation_can_wait(struct ieee80211_link_data *link)
++ {
+++	/* a station link is ready, and its wait is bounded */
+++	if (link->sdata->vif.type == NL80211_IFTYPE_STATION)
+++		return link->reserved_ready && ieee80211_sta_csa_bound(link);
+++
++ 	return link->csa.cac && link->conf->csa_active && !link->reserved_ready;
++ }
++ 
++@@ -1895,6 +1899,15 @@ static bool ieee80211_chanctx_waits(stru
++ 	return waits;
++ }
++ 
+++bool ieee80211_link_reservation_waits(struct ieee80211_link_data *link)
+++{
+++	lockdep_assert_wiphy(link->sdata->local->hw.wiphy);
+++
+++	return link->reserved_chanctx && link->reserved_ready &&
+++	       ieee80211_chanctx_waits(link->sdata->local,
+++				       link->reserved_chanctx);
+++}
+++
++ /* a context whose links wait leaves the others free to switch */
++ static bool ieee80211_chanctx_switches(struct ieee80211_local *local,
++ 				       struct ieee80211_chanctx *ctx)
++@@ -2315,6 +2328,10 @@ void __ieee80211_link_release_channel(st
++ 		ieee80211_link_unreserve_chanctx(link);
++ 	}
++ 
+++	if (ctx->replace_state == IEEE80211_CHANCTX_WILL_BE_REPLACED &&
+++	    ieee80211_chanctx_waits(local, ctx->replace_ctx))
+++		use_reserved_switch = true;
+++
++ 	ieee80211_assign_link_chanctx(link, NULL, false);
++ 	if (ieee80211_chanctx_refcount(local, ctx) == 0 &&
++ 	    !ieee80211_chanctx_has_replace_partner(ctx))
+ --- a/net/mac80211/ieee80211_i.h
+ +++ b/net/mac80211/ieee80211_i.h
+ @@ -674,6 +674,9 @@ struct ieee80211_if_managed {
+@@ -65,16 +115,24 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		bool waiting_bcn;
+  		bool ignored_same_chan;
+  		bool blocked_tx;
++@@ -3118,6 +3123,8 @@ ieee80211_link_reserve_chanctx(struct ie
++ int __must_check
++ ieee80211_link_use_reserved_context(struct ieee80211_link_data *link);
++ void ieee80211_link_unreserve_chanctx(struct ieee80211_link_data *link);
+++bool ieee80211_link_reservation_waits(struct ieee80211_link_data *link);
+++ktime_t ieee80211_sta_csa_bound(struct ieee80211_link_data *link);
++ 
++ int __must_check
++ ieee80211_link_change_chanreq(struct ieee80211_link_data *link,
+ --- a/net/mac80211/mlme.c
+ +++ b/net/mac80211/mlme.c
+-@@ -2910,6 +2910,42 @@ void ieee80211_send_4addr_nullfunc(struc
++@@ -2910,6 +2910,51 @@ void ieee80211_send_4addr_nullfunc(struc
+  }
+  
+  /* spectrum management related things */
+-+static ktime_t ieee80211_sta_csa_deadline(struct ieee80211_link_data *link)
+++ktime_t ieee80211_sta_csa_bound(struct ieee80211_link_data *link)
+ +{
+-+	if (!ieee80211_vif_is_mld(&link->sdata->vif) ||
+-+	    !link->conf->csa_active || !link->u.mgd.csa.waiting_bcn)
+++	if (!link->conf->csa_active)
+ +		return 0;
+ +
+ +	if (link->u.mgd.csa.max_switch_end)
+@@ -87,6 +145,16 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ +			 ieee80211_tu_to_ktime(link->u.mgd.csa.max_switch_tu));
+ +}
+ +
+++static ktime_t ieee80211_sta_csa_deadline(struct ieee80211_link_data *link)
+++{
+++	if (ieee80211_link_reservation_waits(link) ||
+++	    (ieee80211_vif_is_mld(&link->sdata->vif) &&
+++	     link->u.mgd.csa.waiting_bcn))
+++		return ieee80211_sta_csa_bound(link);
+++
+++	return 0;
+++}
+++
+ +static void ieee80211_sta_csa_remove_arm(struct ieee80211_sub_if_data *sdata)
+ +{
+ +	struct ieee80211_link_data *link;
+@@ -106,11 +174,93 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ +				 &sdata->u.mgd.csa_remove_work,
+ +				 ktime_after(next, now) ? ktime_sub(next, now) : 0);
+ +}
+++
++ static bool ieee80211_sta_csa_block_link(struct ieee80211_link_data *link)
++ {
++ 	struct ieee80211_sub_if_data *sdata = link->sdata;
++@@ -2922,6 +2967,7 @@ static bool ieee80211_sta_csa_block_link
++ 
++ 	for_each_link_data(sdata, other) {
++ 		if (other != link && !other->conf->csa_active &&
+++		    !other->conf->tx_blocked &&
++ 		    ieee80211_vif_link_active(&sdata->vif, other->link_id))
++ 			return true;
++ 	}
++@@ -2929,6 +2975,48 @@ static bool ieee80211_sta_csa_block_link
++ 	return false;
++ }
++ 
+++static void ieee80211_sta_csa_block(struct ieee80211_link_data *link)
+++{
+++	link->u.mgd.csa.blocked_tx = true;
+++
+++	if (link->conf->tx_blocked || ieee80211_sta_csa_block_link(link))
+++		ieee80211_link_set_tx_blocked(link, true);
+++	else
+++		ieee80211_vif_block_queues_csa(link->sdata);
+++}
+++
+++/*
+++ * The AP left the channel, which other interfaces (the AP of a repeater)
+++ * share and which they can leave only with this link.
+++ */
+++static void ieee80211_sta_csa_wait_chanctx(struct ieee80211_link_data *link)
+++{
+++	if (!ieee80211_link_reservation_waits(link))
+++		return;
+++
+++	ieee80211_sta_csa_block(link);
+++	ieee80211_sta_csa_remove_arm(link->sdata);
+++}
+++
+++static void ieee80211_sta_csa_links_gone(struct ieee80211_sub_if_data *sdata,
+++					 u16 links)
+++{
+++	sdata->u.mgd.csa_removed_links |= links;
+++	wiphy_hrtimer_work_queue(sdata->local->hw.wiphy,
+++				 &sdata->u.mgd.csa_remove_work, 0);
+++}
+++
+++static void ieee80211_sta_csa_failed(struct ieee80211_link_data *link)
+++{
+++	struct ieee80211_sub_if_data *sdata = link->sdata;
+++
+++	if (ieee80211_vif_is_mld(&sdata->vif) && ieee80211_sta_csa_bound(link))
+++		ieee80211_sta_csa_links_gone(sdata, BIT(link->link_id));
+++	else
+++		wiphy_work_queue(sdata->local->hw.wiphy,
+++				 &sdata->u.mgd.csa_connection_drop_work);
+++}
+ +
+  static void ieee80211_csa_switch_work(struct wiphy *wiphy,
+  				      struct wiphy_work *work)
+  {
+-@@ -3006,6 +3042,7 @@ static void ieee80211_csa_switch_work(st
++@@ -3007,24 +3095,26 @@ static void ieee80211_csa_switch_work(st
++ 		ret = ieee80211_link_use_reserved_context(link);
++ 		if (ret) {
++ 			link_info(link,
++-				  "failed to use reserved channel context, disconnecting (err=%d)\n",
+++				  "failed to use reserved channel context (err=%d)\n",
++ 				  ret);
++-			wiphy_work_queue(sdata->local->hw.wiphy,
++-					 &ifmgd->csa_connection_drop_work);
+++			ieee80211_sta_csa_failed(link);
+++			return;
++ 		}
+++
+++		ieee80211_sta_csa_wait_chanctx(link);
++ 		return;
++ 	}
++ 
++ 	if (!ieee80211_chanreq_identical(&link->conf->chanreq,
++ 					 &link->csa.chanreq)) {
++ 		link_info(link,
++-			  "failed to finalize channel switch, disconnecting\n");
++-		wiphy_work_queue(sdata->local->hw.wiphy,
++-				 &ifmgd->csa_connection_drop_work);
+++			  "failed to finalize channel switch\n");
+++		ieee80211_sta_csa_failed(link);
++ 		return;
+  	}
+  
+  	link->u.mgd.csa.waiting_bcn = true;
+@@ -118,15 +268,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  
+  	/*
+  	 * The next beacon really should always be different, so this should
+-@@ -3062,6 +3099,7 @@ static bool ieee80211_sta_csa_block_link
+- 
+- 	for_each_link_data(sdata, other) {
+- 		if (other != link && !other->conf->csa_active &&
+-+		    !other->conf->tx_blocked &&
+- 		    ieee80211_vif_link_active(&sdata->vif, other->link_id))
+- 			return true;
+- 	}
+-@@ -3070,21 +3108,19 @@ static bool ieee80211_sta_csa_block_link
++@@ -3070,21 +3160,19 @@ static void ieee80211_csa_switch_work(st
+  }
+  
+  /*
+@@ -155,7 +297,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  			continue;
+  
+  		if (ieee80211_sta_csa_block_link(other))
+-@@ -3093,10 +3129,19 @@ static void ieee80211_sta_csa_unblock(st
++@@ -3093,10 +3181,19 @@ static void ieee80211_sta_csa_unblock(st
+  			vif_blocked = true;
+  	}
+  
+@@ -176,7 +318,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  static void ieee80211_chswitch_post_beacon(struct ieee80211_link_data *link)
+  {
+  	struct ieee80211_sub_if_data *sdata = link->sdata;
+-@@ -3177,7 +3222,8 @@ void ieee80211_chswitch_done(struct ieee
++@@ -3177,7 +3274,8 @@ void ieee80211_chswitch_done(struct ieee
+  EXPORT_SYMBOL(ieee80211_chswitch_done);
+  
+  static void
+@@ -186,7 +328,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  {
+  	struct ieee80211_sub_if_data *sdata = link->sdata;
+  	struct ieee80211_local *local = sdata->local;
+-@@ -3187,11 +3233,12 @@ ieee80211_sta_abort_chanswitch(struct ie
++@@ -3187,11 +3285,12 @@ ieee80211_sta_abort_chanswitch(struct ie
+  	if (!local->ops->abort_channel_switch)
+  		return;
+  
+@@ -201,7 +343,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  
+  	drv_abort_channel_switch(link);
+  }
+-@@ -3207,6 +3254,7 @@ static u8 ieee80211_mgd_ap_mld_id(const
++@@ -3207,6 +3306,7 @@ static u8 ieee80211_mgd_ap_mld_id(const
+  struct sta_csa_rnr_iter_data {
+  	struct ieee80211_link_data *link;
+  	struct ieee80211_channel *chan;
+@@ -209,7 +351,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	u8 mld_id;
+  };
+  
+-@@ -3253,6 +3301,7 @@ ieee80211_sta_csa_rnr_iter(void *_data,
++@@ -3253,6 +3353,7 @@ ieee80211_sta_csa_rnr_iter(void *_data,
+  
+  	center_freq = ieee80211_channel_to_frequency(info->channel, band);
+  	data->chan = ieee80211_get_channel(sdata->local->hw.wiphy, center_freq);
+@@ -217,7 +359,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  
+  	return RNR_ITER_BREAK;
+  }
+-@@ -3305,7 +3354,220 @@ ieee80211_sta_other_link_csa_disappeared
++@@ -3305,7 +3406,220 @@ ieee80211_sta_other_link_csa_disappeared
+  	 * detect that.
+  	 */
+  	if (data.chan != link->csa.chanreq.oper.chan)
+@@ -282,17 +424,18 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ +	}
+ +
+ +	link->conf->csa_active = true;
+++	if (chanctx)
+++		ieee80211_chanctx_finalize_waiting(local,
+++						   link->reserved_chanctx);
+++
+ +	link->u.mgd.csa.ignored_same_chan = false;
+ +	link->u.mgd.beacon_crc_valid = false;
+ +	link->u.mgd.csa.blocked_tx = csa_ie->mode;
+ +	link->u.mgd.csa.max_switch_tu = csa_ie->max_switch_time;
+ +	link->u.mgd.csa.max_switch_end = 0;
+ +
+-+	if (csa_ie->mode &&
+-+	    (link->conf->tx_blocked || ieee80211_sta_csa_block_link(link)))
+-+		ieee80211_link_set_tx_blocked(link, true);
+-+	else if (csa_ie->mode)
+-+		ieee80211_vif_block_queues_csa(sdata);
+++	if (csa_ie->mode)
+++		ieee80211_sta_csa_block(link);
+ +
+ +	cfg80211_ch_switch_started_notify(sdata->dev, &csa_ie->chanreq.oper,
+ +					  link->link_id, csa_ie->count,
+@@ -422,15 +565,14 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ +	if (target.chanreq.oper.chan != link->conf->chanreq.oper.chan) {
+ +		target.max_switch_time = link->u.mgd.csa.max_switch_tu;
+ +		if (!ieee80211_sta_csa_retarget(link, &target, ch_switch)) {
+-+			link->u.mgd.csa.max_switch_end = end;
+++			if (!announced)
+++				link->u.mgd.csa.max_switch_end = end;
+ +			return;
+ +		}
+ +
+ +		link_info(link, "cannot follow the link to %d MHz, removing it\n",
+ +			  target.chanreq.oper.chan->center_freq);
+-+		sdata->u.mgd.csa_removed_links |= BIT(link->link_id);
+-+		wiphy_hrtimer_work_queue(sdata->local->hw.wiphy,
+-+					 &sdata->u.mgd.csa_remove_work, 0);
+++		ieee80211_sta_csa_links_gone(sdata, BIT(link->link_id));
+ +		return;
+ +	}
+ +
+@@ -439,7 +581,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  }
+  
+  enum ieee80211_csa_source {
+-@@ -3333,8 +3595,6 @@ ieee80211_sta_process_chanswitch(struct
++@@ -3333,8 +3647,6 @@ ieee80211_sta_process_chanswitch(struct
+  		.timestamp = timestamp,
+  		.device_timestamp = device_timestamp,
+  	};
+@@ -448,7 +590,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	int res;
+  
+  	lockdep_assert_wiphy(local->hw.wiphy);
+-@@ -3398,7 +3658,7 @@ ieee80211_sta_process_chanswitch(struct
++@@ -3398,7 +3710,7 @@ ieee80211_sta_process_chanswitch(struct
+  				 * so we'll get to the check below.
+  				 */
+  			} else if (res) {
+@@ -457,7 +599,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  				return;
+  			} else {
+  				drv_channel_switch_rx_beacon(sdata, &ch_switch);
+-@@ -3408,8 +3668,16 @@ ieee80211_sta_process_chanswitch(struct
++@@ -3408,8 +3720,16 @@ ieee80211_sta_process_chanswitch(struct
+  		case IEEE80211_CSA_SOURCE_OTHER_LINK:
+  			/* active link: we want to see the beacon to continue */
+  			if (ieee80211_vif_link_active(&sdata->vif,
+@@ -475,7 +617,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  
+  			/* switch work ran, so just complete the process */
+  			if (link->u.mgd.csa.waiting_bcn) {
+-@@ -3526,65 +3794,9 @@ ieee80211_sta_process_chanswitch(struct
++@@ -3526,65 +3846,9 @@ ieee80211_sta_process_chanswitch(struct
+  		goto drop_connection;
+  	}
+  
+@@ -542,7 +684,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+   drop_connection:
+  	/*
+  	 * This is just so that the disconnect flow will know that
+-@@ -4741,7 +4953,7 @@ static void ieee80211_set_disassoc(struc
++@@ -4741,7 +5005,7 @@ static void ieee80211_set_disassoc(struc
+  			if (WARN_ON_ONCE(!link))
+  				continue;
+  
+@@ -551,7 +693,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  				continue;
+  
+  			tx_link_found = true;
+-@@ -4930,6 +5142,10 @@ static void ieee80211_set_disassoc(struc
++@@ -4930,6 +5194,10 @@ static void ieee80211_set_disassoc(struc
+  	wiphy_hrtimer_work_cancel(sdata->local->hw.wiphy,
+  				  &sdata->u.mgd.ml_reconf_work);
+  
+@@ -562,7 +704,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	wiphy_work_cancel(sdata->local->hw.wiphy,
+  			  &ifmgd->teardown_ttlm_work);
+  
+-@@ -7943,6 +8159,83 @@ out:
++@@ -7943,6 +8211,95 @@ out:
+  		__ieee80211_disconnect(sdata);
+  }
+  
+@@ -582,6 +724,8 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ +
+ +		/* the link did not hear its AP on the new channel: no TX there */
+ +		ieee80211_link_set_tx_blocked(link, true);
+++		if (link->reserved_chanctx)
+++			ieee80211_link_unreserve_chanctx(link);
+ +		link->conf->csa_active = false;
+ +		link->u.mgd.csa.blocked_tx = false;
+ +	}
+@@ -630,7 +774,17 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ +		if (!deadline || ktime_before(now, deadline))
+ +			continue;
+ +
+-+		link_info(link, "no beacon on the new channel, removing the link\n");
+++		if (!ieee80211_vif_is_mld(&sdata->vif)) {
+++			link_info(link,
+++				  "other interfaces stay on the old channel, disconnecting\n");
+++			__ieee80211_disconnect(sdata);
+++			return;
+++		}
+++
+++		link_info(link, "%s, removing the link\n",
+++			  link->u.mgd.csa.waiting_bcn ?
+++			  "no beacon on the new channel" :
+++			  "other interfaces stay on the old channel");
+ +		removed_links |= BIT(link->link_id);
+ +	}
+ +
+@@ -646,7 +800,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  static void ieee80211_ml_reconfiguration(struct ieee80211_sub_if_data *sdata,
+  					 struct ieee802_11_elems *elems)
+  {
+-@@ -9924,6 +10217,8 @@ void ieee80211_sta_setup_sdata(struct ie
++@@ -9924,6 +10281,8 @@ void ieee80211_sta_setup_sdata(struct ie
+  				ieee80211_tdls_peer_del_work);
+  	wiphy_hrtimer_work_init(&ifmgd->ml_reconf_work,
+  				ieee80211_ml_reconf_work);
+diff --git a/package/kernel/mac80211/patches/subsys/601-wifi-mac80211-accept-a-TBTT-information-field-without.patch b/package/kernel/mac80211/patches/subsys/601-wifi-mac80211-accept-a-TBTT-information-field-without.patch
+index da6316f..3a7042c 100644
+--- a/package/kernel/mac80211/patches/subsys/601-wifi-mac80211-accept-a-TBTT-information-field-without.patch
++++ b/package/kernel/mac80211/patches/subsys/601-wifi-mac80211-accept-a-TBTT-information-field-without.patch
+@@ -21,7 +21,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
+ --- a/net/mac80211/mlme.c
+ +++ b/net/mac80211/mlme.c
+-@@ -3275,7 +3275,8 @@ ieee80211_sta_csa_rnr_iter(void *_data,
++@@ -3327,7 +3327,8 @@ ieee80211_sta_csa_rnr_iter(void *_data,
+  	if (type != IEEE80211_TBTT_INFO_TYPE_TBTT)
+  		return RNR_ITER_CONTINUE;
+  
+@@ -31,7 +31,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		return RNR_ITER_CONTINUE;
+  
+  	ti = (const void *)tbtt_info;
+-@@ -3832,7 +3833,8 @@ ieee80211_sta_bss_param_ch_cnt_iter(void
++@@ -3884,7 +3885,8 @@ ieee80211_sta_bss_param_ch_cnt_iter(void
+  	if (type != IEEE80211_TBTT_INFO_TYPE_TBTT)
+  		return RNR_ITER_CONTINUE;
+  
+diff --git a/package/kernel/mac80211/patches/subsys/603-wifi-mac80211-abort-the-driver-s-channel-switch-where.patch b/package/kernel/mac80211/patches/subsys/603-wifi-mac80211-abort-the-driver-s-channel-switch-where.patch
+index a0f5d09..5d5e103 100644
+--- a/package/kernel/mac80211/patches/subsys/603-wifi-mac80211-abort-the-driver-s-channel-switch-where.patch
++++ b/package/kernel/mac80211/patches/subsys/603-wifi-mac80211-abort-the-driver-s-channel-switch-where.patch
+@@ -39,7 +39,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+   *	CSA IE was received, allowing driver to track changes in count.
+ --- a/net/mac80211/cfg.c
+ +++ b/net/mac80211/cfg.c
+-@@ -5427,24 +5427,20 @@ __ieee80211_channel_switch(struct wiphy
++@@ -5436,24 +5436,20 @@ __ieee80211_channel_switch(struct wiphy
+  					     chanctx->mode,
+  					     params->radar_required);
+  	if (err)
+@@ -69,7 +69,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  
+  	if (link_data->csa.cac)
+  		ieee80211_csa_cac_abort(link_data);
+-@@ -5467,6 +5463,12 @@ __ieee80211_channel_switch(struct wiphy
++@@ -5484,6 +5480,12 @@ __ieee80211_channel_switch(struct wiphy
+  		ieee80211_csa_finalize(link_data);
+  	}
+  
+diff --git a/package/kernel/mac80211/patches/subsys/608-wifi-mac80211-drop-a-pending-TTLM-that-the-AP-MLD-wit.patch b/package/kernel/mac80211/patches/subsys/608-wifi-mac80211-drop-a-pending-TTLM-that-the-AP-MLD-wit.patch
+index 43bf0ee..a0b6b17 100644
+--- a/package/kernel/mac80211/patches/subsys/608-wifi-mac80211-drop-a-pending-TTLM-that-the-AP-MLD-wit.patch
++++ b/package/kernel/mac80211/patches/subsys/608-wifi-mac80211-drop-a-pending-TTLM-that-the-AP-MLD-wit.patch
+@@ -19,7 +19,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
+ --- a/net/mac80211/mlme.c
+ +++ b/net/mac80211/mlme.c
+-@@ -8525,6 +8525,19 @@ static bool ieee80211_process_adv_ttlm(s
++@@ -8589,6 +8589,19 @@ static bool ieee80211_process_adv_ttlm(s
+  		if (!ttlm_info.switch_time)
+  			ieee80211_adv_ttlm_end_set(&ttlm_info, now);
+  
+diff --git a/package/kernel/mac80211/patches/subsys/609-wifi-mac80211-keep-a-negotiated-TTLM-inside-a-new-adv.patch b/package/kernel/mac80211/patches/subsys/609-wifi-mac80211-keep-a-negotiated-TTLM-inside-a-new-adv.patch
+index 57206e9..2c5f8c7 100644
+--- a/package/kernel/mac80211/patches/subsys/609-wifi-mac80211-keep-a-negotiated-TTLM-inside-a-new-adv.patch
++++ b/package/kernel/mac80211/patches/subsys/609-wifi-mac80211-keep-a-negotiated-TTLM-inside-a-new-adv.patch
+@@ -25,7 +25,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
+ --- a/net/mac80211/mlme.c
+ +++ b/net/mac80211/mlme.c
+-@@ -8326,7 +8326,7 @@ static void ieee80211_ml_reconfiguration
++@@ -8390,7 +8390,7 @@ static void ieee80211_ml_reconfiguration
+  
+  static int ieee80211_ttlm_set_links(struct ieee80211_sub_if_data *sdata,
+  				    u16 active_links, u16 dormant_links,
+@@ -34,7 +34,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  {
+  	u64 changed = 0;
+  	int ret;
+-@@ -8337,9 +8337,9 @@ static int ieee80211_ttlm_set_links(stru
++@@ -8401,9 +8401,9 @@ static int ieee80211_ttlm_set_links(stru
+  	}
+  
+  	/* If there is an active negotiated TTLM, it should be discarded by
+@@ -46,7 +46,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		memset(&sdata->vif.neg_ttlm, 0, sizeof(sdata->vif.neg_ttlm));
+  		sdata->vif.suspended_links = 0;
+  		changed = BSS_CHANGED_MLD_TTLM;
+-@@ -8428,11 +8428,13 @@ static void ieee80211_adv_ttlm_restore(s
++@@ -8492,11 +8492,13 @@ static void ieee80211_adv_ttlm_restore(s
+  static void ieee80211_tid_to_link_map_work(struct wiphy *wiphy,
+  					   struct wiphy_work *work)
+  {
+@@ -61,7 +61,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  
+  	if (!sdata->u.mgd.ttlm_info.switch_time) {
+  		sdata_info(sdata, "advertised TTLM ended\n");
+-@@ -8456,9 +8458,23 @@ static void ieee80211_tid_to_link_map_wo
++@@ -8520,9 +8522,23 @@ static void ieee80211_tid_to_link_map_wo
+  	new_dormant_links = ~sdata->u.mgd.ttlm_info.map &
+  			    sdata->vif.valid_links;
+  
+@@ -86,7 +86,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		return;
+  
+  	sdata->u.mgd.ttlm_info.active = true;
+-@@ -9184,7 +9200,8 @@ static int ieee80211_apply_neg_ttlm(stru
++@@ -9248,7 +9264,8 @@ static int ieee80211_apply_neg_ttlm(stru
+  		(~map & sdata->vif.valid_links) & ~sdata->vif.dormant_links;
+  	new_dormant_links = sdata->vif.dormant_links | new_suspended_links;
+  	ret = ieee80211_ttlm_set_links(sdata, new_active_links,
+diff --git a/package/kernel/mac80211/patches/subsys/610-wifi-mac80211-set-the-negotiated-TTLM-before-the-driv.patch b/package/kernel/mac80211/patches/subsys/610-wifi-mac80211-set-the-negotiated-TTLM-before-the-driv.patch
+index 6e7368b..2d006b7 100644
+--- a/package/kernel/mac80211/patches/subsys/610-wifi-mac80211-set-the-negotiated-TTLM-before-the-driv.patch
++++ b/package/kernel/mac80211/patches/subsys/610-wifi-mac80211-set-the-negotiated-TTLM-before-the-driv.patch
+@@ -20,7 +20,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
+ --- a/net/mac80211/mlme.c
+ +++ b/net/mac80211/mlme.c
+-@@ -8337,7 +8337,8 @@ static int ieee80211_ttlm_set_links(stru
++@@ -8401,7 +8401,8 @@ static int ieee80211_ttlm_set_links(stru
+  	}
+  
+  	/* If there is an active negotiated TTLM, it should be discarded by
+@@ -30,7 +30,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	 */
+  	if (sdata->vif.neg_ttlm.valid && !keep_neg) {
+  		memset(&sdata->vif.neg_ttlm, 0, sizeof(sdata->vif.neg_ttlm));
+-@@ -8370,7 +8371,7 @@ static int ieee80211_ttlm_set_links(stru
++@@ -8434,7 +8435,7 @@ static int ieee80211_ttlm_set_links(stru
+  	}
+  
+  	sdata->vif.suspended_links = suspended_links;
+@@ -39,7 +39,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		changed |= BSS_CHANGED_MLD_TTLM;
+  
+  	ieee80211_vif_cfg_change_notify(sdata, changed);
+-@@ -9186,6 +9187,7 @@ static int ieee80211_apply_neg_ttlm(stru
++@@ -9250,6 +9251,7 @@ static int ieee80211_apply_neg_ttlm(stru
+  				    struct ieee80211_neg_ttlm neg_ttlm)
+  {
+  	u16 new_active_links, new_dormant_links, new_suspended_links;
+@@ -47,7 +47,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	u16 map = ieee80211_neg_ttlm_links(&neg_ttlm);
+  	int ret;
+  
+-@@ -9199,15 +9201,17 @@ static int ieee80211_apply_neg_ttlm(stru
++@@ -9263,15 +9265,17 @@ static int ieee80211_apply_neg_ttlm(stru
+  	new_suspended_links =
+  		(~map & sdata->vif.valid_links) & ~sdata->vif.dormant_links;
+  	new_dormant_links = sdata->vif.dormant_links | new_suspended_links;
+diff --git a/package/libs/uclient/Makefile b/package/libs/uclient/Makefile
+index 45304e7..0ab27f2 100644
+--- a/package/libs/uclient/Makefile
++++ b/package/libs/uclient/Makefile
+@@ -1,13 +1,13 @@
+ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=uclient
+-PKG_RELEASE=1
++PKG_RELEASE=2
+ 
+ PKG_SOURCE_PROTO:=git
+ PKG_SOURCE_URL=$(PROJECT_GIT)/project/uclient.git
+-PKG_MIRROR_HASH:=97449239dfd31eb26ff73287bdd699bd9abdd7331d989ec8f04bf2831b9fe866
+-PKG_SOURCE_DATE:=2026-11-27
+-PKG_SOURCE_VERSION:=bdfafcd6f3004b8654575a0a06718904f6ae52b1
++PKG_MIRROR_HASH:=52465ea70db920c1010eae0e4f528e10356e22867cecce464d263ad41ee5be30
++PKG_SOURCE_DATE:=2026-12-14
++PKG_SOURCE_VERSION:=33d346a888bd55b785b55722373b8ba1708e74f2
+ CMAKE_INSTALL:=1
+ 
+ PKG_BUILD_DEPENDS:=ustream-ssl
+diff --git a/package/network/config/netifd/files/lib/netifd/utils.uc b/package/network/config/netifd/files/lib/netifd/utils.uc
+index 8cfd326..46c5f52 100644
+--- a/package/network/config/netifd/files/lib/netifd/utils.uc
++++ b/package/network/config/netifd/files/lib/netifd/utils.uc
+@@ -58,8 +58,9 @@ export function handler_load(path, cb)
+ 		system(`./${script} "" "dump" >&${f.fileno()}`);
+ 		chdir(prev_dir);
+ 		f.seek();
+-		while (!f.error()) {
+-			let data = trim(f.read("line"));
++		let line;
++		while ((line = f.read("line")) != null) {
++			let data = trim(line);
+ 			try {
+ 				data = json(data);
+ 			} catch (e) {
+diff --git a/package/network/services/hostapd/Makefile b/package/network/services/hostapd/Makefile
+index b44cdc0..37cdf5a 100644
+--- a/package/network/services/hostapd/Makefile
++++ b/package/network/services/hostapd/Makefile
+@@ -5,7 +5,7 @@
+ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=hostapd
+-PKG_RELEASE:=4
++PKG_RELEASE:=5
+ 
+ PKG_SOURCE_URL:=https://w1.fi/hostap.git
+ PKG_SOURCE_PROTO:=git
+diff --git a/package/network/services/hostapd/README.md b/package/network/services/hostapd/README.md
+index be37685..34c1d9e 100644
+--- a/package/network/services/hostapd/README.md
++++ b/package/network/services/hostapd/README.md
+@@ -373,10 +373,10 @@ Initiate a channel switch.
+ | vht | bool | no | enable 802.11ac |
+ | he | bool | no | enable 802.11ax |
+ | block_tx | bool | no | block transmission during CSA period |
+-| csa_force | bool | no | restart the interface in case the CSA fails |
++| force | bool | no | restart the interface in case the CSA fails |
+ 
+ ## example
+-`ubus call hostapd.wl5-fb switch_chan '{ "freq": 5180, "bcn_count": 10, "center_freq1": 5210, "bandwidth": 80, "he": 1, "block_tx": 1, "csa_force": 0 }'`
++`ubus call hostapd.wl5-fb switch_chan '{ "freq": 5180, "bcn_count": 10, "center_freq1": 5210, "bandwidth": 80, "he": 1, "block_tx": 1, "force": 0 }'`
+ 
+ 
+ ## update_airtime
+diff --git a/package/network/services/hostapd/files/hostapd.uc b/package/network/services/hostapd/files/hostapd.uc
+index 4146a71..ed9de14 100644
+--- a/package/network/services/hostapd/files/hostapd.uc
++++ b/package/network/services/hostapd/files/hostapd.uc
+@@ -113,6 +113,9 @@ start_disabled=1
+ const CHWIDTH_FREQ_INFO_WIDTH = { "0": 0, "1": 1, "2": 2, "9": 3 };
+ const OP_CLASS_FREQ_INFO_WIDTH = { "128": 1, "129": 2, "133": 1, "134": 2, "137": 3 };
+ const OP_CLASS_80P80 = [ "130", "135" ];
++// The width argument of hostapd.freq_info() for the width in MHz of a station
++// link
++const LINK_FREQ_INFO_WIDTH = { "20": 0, "40": 0, "80": 1, "160": 2, "320": 3 };
+ 
+ const radio_op_class_re = /^op_class=([0-9]+)$/;
+ const radio_oper_chwidth_re = /^(vht|he|eht)_oper_chwidth=([0-9]+)$/;
+@@ -156,11 +159,19 @@ function iface_freq_info(iface, config, params)
+ 	if (width == null)
+ 		return null;
+ 
++	// mac80211 takes no station link chandef that holds a channel disabled on
++	// this wiphy, so an AP channel within it holds none either.
++	let link_width = LINK_FREQ_INFO_WIDTH[params.ch_width];
++	if (link_width != null && link_width < width)
++		width = link_width;
++
+ 	let sec_offset = params.sec_chan_offset;
+ 	if (sec_offset != -1 && sec_offset != 1)
+ 		sec_offset = 0;
+ 
+ 	for (let line in config.radio.data) {
++		if (params.ch_width == 20)
++			break;
+ 		if (!sec_offset && match(line, /^ht_capab=.*HT40/)) {
+ 			sec_offset = null; // auto-detect
+ 			break;
+@@ -978,16 +989,62 @@ function radio_line_is_chan(line)
+ 	return index(radio_chan_fields, split(line, "=", 2)[0]) >= 0;
+ }
+ 
++// The capabilities in vht_capab that wifi-scripts sets at 160 MHz only, with
++// their bits. A channel switch hands them to hostapd, which applies them at the
++// end of the switch.
++const radio_vht_width_capab = {
++	"[SHORT-GI-160]": 0x40,
++	"[VHT160]": 0x4,
++	"[VHT160-80PLUS80]": 0x8,
++};
++
+ // The HT40+/- direction in ht_capab is channel-derived and re-applied through
+-// the CSA secondary-channel offset, so strip it when comparing the base config;
+-// the remaining ht_capab bits are device capabilities that require a restart.
+-function radio_base(radio)
++// the CSA secondary-channel offset, so strip it and the 160 MHz capabilities
++// when comparing the base config; the remaining ht_capab and vht_capab bits are
++// device capabilities that require a restart.
++function radio_line_base(line)
+ {
+-	return map(filter(radio.data, (line) => !radio_line_is_chan(line)), (line) => {
+-		if (substr(line, 0, 9) != "ht_capab=")
+-			return line;
++	let key = split(line, "=", 2)[0];
++
++	if (key == "ht_capab")
+ 		return replace(replace(line, "[HT40+]", "[HT40]"), "[HT40-]", "[HT40]");
+-	});
++
++	if (key == "vht_capab")
++		for (let capab in radio_vht_width_capab)
++			line = replace(line, capab, "");
++
++	return line;
++}
++
++function radio_base(radio)
++{
++	return map(filter(radio.data, (line) => !radio_line_is_chan(line)), radio_line_base);
++}
++
++function radio_lines(radio, key)
++{
++	return filter(radio.data, (line) => split(line, "=", 2)[0] == key);
++}
++
++function radio_vht_capab_160(radio)
++{
++	let bits = 0;
++
++	for (let line in radio_lines(radio, "vht_capab"))
++		for (let capab, bit in radio_vht_width_capab)
++			if (index(line, capab) >= 0)
++				bits |= bit;
++
++	return bits;
++}
++
++// On the same channel at the same width no channel switch applies the 160 MHz capabilities.
++function radio_vht_capab_change(old_radio, new_radio)
++{
++	let lines_equal = (key) => is_equal(radio_lines(old_radio, key), radio_lines(new_radio, key));
++
++	return old_radio.channel == new_radio.channel &&
++	       lines_equal("vht_oper_chwidth") && !lines_equal("vht_capab");
+ }
+ 
+ // The Spatial Reuse Parameter Set of the radio. A running AP takes it with SET
+@@ -1039,6 +1096,9 @@ function radio_reload_class(old_radio, new_radio)
+ 	if ((!old_radio.channel_follow) != (!new_radio.channel_follow))
+ 		return "restart";
+ 
++	if (radio_vht_capab_change(old_radio, new_radio))
++		return "restart";
++
+ 	if (radio_sr_change(old_radio, new_radio))
+ 		return "spatial_reuse";
+ 
+@@ -1091,6 +1151,11 @@ function iface_csa_check(name)
+ 		iface_restart(phydev, config, config);
+ }
+ 
++function iface_follows_station(name, radio)
++{
++	return !!(radio.channel_follow && hostapd.data.apsta_freq[name]);
++}
++
+ function iface_channel_switch(name, config)
+ {
+ 	let radio = config.radio;
+@@ -1106,7 +1171,7 @@ function iface_channel_switch(name, config)
+ 	 * without a link have no channel to follow, so let them apply their own
+ 	 * configuration instead of deferring to a station that never reports one.
+ 	 */
+-	if (radio.channel_follow && hostapd.data.apsta_freq[name])
++	if (iface_follows_station(name, radio))
+ 		return true;
+ 
+ 	if (!radio.frequency)
+@@ -1125,6 +1190,7 @@ function iface_channel_switch(name, config)
+ 		return false;
+ 
+ 	freq_info.csa_count = 10;
++	freq_info.vht_capab_160 = radio_vht_capab_160(radio);
+ 	if (!iface.switch_channel(freq_info))
+ 		return false;
+ 
+@@ -1324,8 +1390,15 @@ function iface_reload_config(name, phydev, config, old_config)
+ 			return false;
+ 		break;
+ 	case "channel":
+-		if (iface_runs_channel(name, config))
++		// Only a channel switch hands hostapd new 160 MHz capabilities.
++		let vht_capab_160_same = radio_vht_capab_160(old_config.radio) == radio_vht_capab_160(config.radio);
++		if (iface_runs_channel(name, config)) {
++			if (!vht_capab_160_same)
++				return false;
+ 			break;
++		}
++		if (iface_follows_station(name, config.radio) && !vht_capab_160_same)
++			return false;
+ 		// A BSS reload stops and starts the BSS, which ends its part of the
+ 		// channel switch in mac80211 while hostapd still holds it in a CSA.
+ 		if (!bss_same || !iface_channel_switch(name, config))
+@@ -2542,6 +2615,7 @@ let main_obj = {
+ 			up: true,
+ 			frequency: 0,
+ 			sec_chan_offset: 0,
++			ch_width: 0,
+ 			csa: true,
+ 			csa_count: 0,
+ 			no_link: true,
+diff --git a/package/network/services/hostapd/files/wpa_supplicant.uc b/package/network/services/hostapd/files/wpa_supplicant.uc
+index 26a29af..e7e51a9 100644
+--- a/package/network/services/hostapd/files/wpa_supplicant.uc
++++ b/package/network/services/hostapd/files/wpa_supplicant.uc
+@@ -640,6 +640,8 @@ function iface_status_fill_radio_link(mld, radio, msg, link)
+ 
+ 	msg.frequency = link.frequency;
+ 	msg.sec_chan_offset = link.sec_chan_offset;
++	if (link.ch_width != null)
++		msg.ch_width = link.ch_width;
+ }
+ 
+ function iface_status_fill_radio(mld, radio, msg, status)
+@@ -892,7 +894,7 @@ let main_obj = {
+ 					if (!iface)
+ 						continue;
+ 
+-					let status = iface.status();
++					let status = iface.status(true);
+ 					if (!status)
+ 						continue;
+ 
+@@ -1144,7 +1146,7 @@ function iface_hostapd_notify(ifname, iface, state)
+ 	if (wpas.data.wired[ifname])
+ 		return;
+ 
+-	let status = iface.status();
++	let status = iface.status(true);
+ 	let ubus = wpas.data.ubus;
+ 	let msg = {};
+ 
+@@ -1164,6 +1166,8 @@ function iface_hostapd_notify(ifname, iface, state)
+ 		if (!mld) {
+ 			msg.frequency = status.frequency;
+ 			msg.sec_chan_offset = status.sec_chan_offset;
++			if (status.ch_width != null)
++				msg.ch_width = status.ch_width;
+ 		}
+ 		break;
+ 	default:
+@@ -1216,6 +1220,7 @@ function iface_channel_switch(ifname, iface, info)
+ 		csa_count: info.csa_count ? info.csa_count - 1 : 0,
+ 		frequency: info.frequency,
+ 		sec_chan_offset: info.sec_chan_offset,
++		ch_width: info.ch_width,
+ 	};
+ 
+ 	let mld = wpas.data.mld[ifname];
+diff --git a/package/network/services/hostapd/patches/050-Fix-OpenWrt-13156.patch b/package/network/services/hostapd/patches/050-Fix-OpenWrt-13156.patch
+deleted file mode 100644
+index e283739..0000000
+--- a/package/network/services/hostapd/patches/050-Fix-OpenWrt-13156.patch
++++ /dev/null
+@@ -1,80 +0,0 @@
+-From 26cd9bafc1d25e602952ee86cd2a5b8c3a995490 Mon Sep 17 00:00:00 2001
+-From: Stijn Tintel <stijn@linux-ipv6.be>
+-Date: Fri, 28 Jul 2023 16:27:47 +0300
+-Subject: [PATCH] Revert "Do prune_association only after the STA is
+- authorized"
+-
+-Commit e978072baaca ("Do prune_association only after the STA is
+-authorized") causes issues when an STA roams from one interface to
+-another interface on the same PHY. The mt7915 driver is not able to
+-handle this properly. While the commits fixes a DoS, there are other
+-devices and drivers with the same limitation, so revert to the orginal
+-behavior for now, until we have a better solution in place.
+-
+-Ref: https://github.com/openwrt/openwrt/issues/13156
+-Signed-off-by: Stijn Tintel <stijn@linux-ipv6.be>
+----
+- src/ap/hostapd.c  | 14 +++++++++++---
+- src/ap/sta_info.c |  3 ---
+- 2 files changed, 11 insertions(+), 6 deletions(-)
+-
+---- a/src/ap/hostapd.c
+-+++ b/src/ap/hostapd.c
+-@@ -4185,6 +4185,8 @@ int hostapd_remove_iface(struct hapd_int
+- void hostapd_new_assoc_sta(struct hostapd_data *hapd, struct sta_info *sta,
+- 			   int reassoc)
+- {
+-+	int mld_assoc_link_id = -1;
+-+
+- 	if (hapd->tkip_countermeasures) {
+- 		hostapd_drv_sta_deauth(hapd, sta->addr,
+- 				       WLAN_REASON_MICHAEL_MIC_FAILURE);
+-@@ -4192,10 +4194,16 @@ void hostapd_new_assoc_sta(struct hostap
+- 	}
+- 
+- #ifdef CONFIG_IEEE80211BE
+--	if (ap_sta_is_mld(hapd, sta) &&
+--	    sta->mld_assoc_link_id != hapd->mld_link_id)
+--		return;
+-+	if (ap_sta_is_mld(hapd, sta)) {
+-+		if (sta->mld_assoc_link_id == hapd->mld_link_id) {
+-+			mld_assoc_link_id = sta->mld_assoc_link_id;
+-+		} else {
+-+			return;
+-+		}
+-+	}
+- #endif /* CONFIG_IEEE80211BE */
+-+        if (mld_assoc_link_id != -2)
+-+		hostapd_prune_associations(hapd, sta->addr, mld_assoc_link_id);
+- 
+- 	ap_sta_clear_disconnect_timeouts(hapd, sta);
+- 	ap_sta_clear_assoc_timeout(hapd, sta);
+---- a/src/ap/sta_info.c
+-+++ b/src/ap/sta_info.c
+-@@ -1781,24 +1781,10 @@ bool ap_sta_set_authorized_flag(struct h
+- 	if (!!authorized == !!(sta->flags & WLAN_STA_AUTHORIZED))
+- 		return false;
+- 
+--	if (authorized) {
+--		int mld_assoc_link_id = -1;
+--
+--#ifdef CONFIG_IEEE80211BE
+--		if (ap_sta_is_mld(hapd, sta)) {
+--			if (sta->mld_assoc_link_id == hapd->mld_link_id)
+--				mld_assoc_link_id = sta->mld_assoc_link_id;
+--			else
+--				mld_assoc_link_id = -2;
+--		}
+--#endif /* CONFIG_IEEE80211BE */
+--		if (mld_assoc_link_id != -2)
+--			hostapd_prune_associations(hapd, sta->addr,
+--						   mld_assoc_link_id);
+-+	if (authorized)
+- 		sta->flags |= WLAN_STA_AUTHORIZED;
+--	} else {
+-+	else
+- 		sta->flags &= ~WLAN_STA_AUTHORIZED;
+--	}
+- 
+- 	return true;
+- }
+diff --git a/package/network/services/hostapd/patches/156-AP-MLD-announce-2-seconds-for-a-channel-switch.patch b/package/network/services/hostapd/patches/156-AP-MLD-announce-2-seconds-for-a-channel-switch.patch
+new file mode 100644
+index 0000000..3a61102
+--- /dev/null
++++ b/package/network/services/hostapd/patches/156-AP-MLD-announce-2-seconds-for-a-channel-switch.patch
+@@ -0,0 +1,31 @@
++From: Felix Fietkau <nbd@nbd.name>
++Date: Thu, 10 Dec 2026 16:00:00 +0100
++Subject: [PATCH] AP MLD: Announce 2 seconds for a channel switch
++
++The Max Channel Switch Time element allows one second between the last
++Beacon frame on the old channel and the first one on the new channel,
++plus two Beacon intervals. A radio can need longer at the first use of
++a channel, which it then calibrates. The first Beacon frame comes after
++the announced time, and a non-AP MLD removes the link.
++
++Announce two seconds.
++
++Signed-off-by: Felix Fietkau <nbd@nbd.name>
++---
++
++--- a/src/ap/beacon.c
+++++ b/src/ap/beacon.c
++@@ -555,10 +555,10 @@ static u8 * hostapd_eid_max_cs_time(stru
++ 	/* Switch time is basically time between CSA count 1 and CSA count
++ 	 * 0 (1 beacon interval) + time for interface restart + time to
++ 	 * send a Beacon frame in the new channel (1 beacon interval).
++-	 *
++-	 * TODO: Use dynamic interface restart time. For now, assume 1 sec.
+++	 * TODO: Use dynamic interface restart time. For now, assume 2 sec,
+++	 * since a radio can calibrate the channel at its first use.
++ 	 */
++-	switch_time = USEC_TO_TU(1000 * 1000) + 2 * hapd->iconf->beacon_int;
+++	switch_time = USEC_TO_TU(2 * 1000 * 1000) + 2 * hapd->iconf->beacon_int;
++ 
++ 	*eid++ = WLAN_EID_EXTENSION;
++ 	*eid++ = 4;
+diff --git a/package/network/services/hostapd/patches/157-AP-apply-the-160-MHz-VHT-capabilities-at-the-end-of-a-channel-switch.patch b/package/network/services/hostapd/patches/157-AP-apply-the-160-MHz-VHT-capabilities-at-the-end-of-a-channel-switch.patch
+new file mode 100644
+index 0000000..27fc505
+--- /dev/null
++++ b/package/network/services/hostapd/patches/157-AP-apply-the-160-MHz-VHT-capabilities-at-the-end-of-a-channel-switch.patch
+@@ -0,0 +1,139 @@
++From: Felix Fietkau <nbd@nbd.name>
++Date: Sat, 12 Dec 2026 10:00:00 +0100
++Subject: [PATCH] AP: Apply the 160 MHz VHT capabilities at the end of a
++ channel switch
++
++At the end of a channel switch, hostapd_event_ch_switch() sets the
++Supported Channel Width Set of vht_capab from the new channel width
++alone and leaves Short GI for 160 and 80+80 MHz as it was. A switch from
++160 MHz to 80 MHz keeps advertising Short GI for 160 MHz, and a switch
++to 160 MHz advertises the 160 MHz width set also where the configuration
++gives 160 and 80+80 MHz. hostapd_switch_channel_fallback() only adds the
++width set of the new width: after a fallback to 80 MHz the 160 MHz
++capabilities stay, and a fallback to 80+80 MHz on a 160 MHz width set
++gives the reserved value 3.
++
++Keep the 160 MHz capabilities of the configuration and apply them at an
++operating channel width of 160 or 80+80 MHz, at the end of a channel
++switch and in the fallback; clear them at a narrower width. The AP,
++P2P GO and mesh of wpa_supplicant take them from the VHT capabilities
++of the driver, as they take vht_capab.
++
++Signed-off-by: Felix Fietkau <nbd@nbd.name>
++---
++
++--- a/hostapd/config_file.c
+++++ b/hostapd/config_file.c
++@@ -1181,6 +1181,7 @@ static int hostapd_config_vht_capab(stru
++ 		conf->vht_capab |= VHT_CAP_SHORT_GI_80;
++ 	if (os_strstr(capab, "[SHORT-GI-160]"))
++ 		conf->vht_capab |= VHT_CAP_SHORT_GI_160;
+++	conf->vht_capab_160 = conf->vht_capab & VHT_CAP_160MHZ;
++ 	if (os_strstr(capab, "[TX-STBC-2BY1]"))
++ 		conf->vht_capab |= VHT_CAP_TXSTBC;
++ 	if (os_strstr(capab, "[RX-STBC-1]"))
++--- a/src/ap/ap_config.h
+++++ b/src/ap/ap_config.h
++@@ -63,6 +63,8 @@ struct mesh_conf {
++ #define MAX_STA_COUNT 2007
++ #define MAX_VLAN_ID 4094
++ 
+++#define VHT_CAP_160MHZ (VHT_CAP_SUPP_CHAN_WIDTH_MASK | VHT_CAP_SHORT_GI_160)
+++
++ typedef u8 macaddr[ETH_ALEN];
++ 
++ struct mac_acl_entry {
++@@ -1164,6 +1166,9 @@ struct hostapd_config {
++ 	int require_ht;
++ 	int obss_interval;
++ 	u32 vht_capab;
+++	/* The VHT_CAP_160MHZ bits of the configuration, which a channel switch
+++	 * applies at an operating channel width of 160 or 80+80 MHz */
+++	u32 vht_capab_160;
++ 	int ieee80211ac;
++ 	int require_vht;
++ 	enum oper_chan_width vht_oper_chwidth;
++@@ -1379,6 +1384,22 @@ hostapd_set_oper_chwidth(struct hostapd_
++ 	conf->vht_oper_chwidth = oper_chwidth;
++ }
++ 
+++static inline void
+++hostapd_set_vht_capab_160(struct hostapd_config *conf,
+++			  enum oper_chan_width oper_chwidth)
+++{
+++	u32 width_set = conf->vht_capab_160 & VHT_CAP_SUPP_CHAN_WIDTH_MASK;
+++	u32 short_gi = conf->vht_capab_160 & VHT_CAP_SHORT_GI_160;
+++
+++	conf->vht_capab &= ~VHT_CAP_160MHZ;
+++	if (oper_chwidth == CONF_OPER_CHWIDTH_160MHZ)
+++		conf->vht_capab |= short_gi | (width_set ? width_set :
+++					       VHT_CAP_SUPP_CHAN_WIDTH_160MHZ);
+++	else if (oper_chwidth == CONF_OPER_CHWIDTH_80P80MHZ)
+++		conf->vht_capab |= short_gi |
+++			VHT_CAP_SUPP_CHAN_WIDTH_160_80PLUS80MHZ;
+++}
+++
++ static inline u8
++ hostapd_get_oper_centr_freq_seg0_idx(struct hostapd_config *conf)
++ {
++--- a/src/ap/drv_callbacks.c
+++++ b/src/ap/drv_callbacks.c
++@@ -1406,15 +1406,8 @@ void hostapd_event_ch_switch(struct host
++ #ifdef CONFIG_IEEE80211BE
++ 	hapd->iconf->punct_bitmap = punct_bitmap;
++ #endif /* CONFIG_IEEE80211BE */
++-	if (hapd->iconf->ieee80211ac) {
++-		hapd->iconf->vht_capab &= ~VHT_CAP_SUPP_CHAN_WIDTH_MASK;
++-		if (chwidth == CONF_OPER_CHWIDTH_160MHZ)
++-			hapd->iconf->vht_capab |=
++-				VHT_CAP_SUPP_CHAN_WIDTH_160MHZ;
++-		else if (chwidth == CONF_OPER_CHWIDTH_80P80MHZ)
++-			hapd->iconf->vht_capab |=
++-				VHT_CAP_SUPP_CHAN_WIDTH_160_80PLUS80MHZ;
++-	}
+++	if (hapd->iconf->ieee80211ac)
+++		hostapd_set_vht_capab_160(hapd->iconf, chwidth);
++ 
++ 	is_dfs = ieee80211_is_dfs(freq, hapd->iface->hw_features,
++ 				  hapd->iface->num_hw_features);
++--- a/src/ap/hostapd.c
+++++ b/src/ap/hostapd.c
++@@ -4999,17 +4999,13 @@ hostapd_switch_channel_fallback(struct h
++ 		bw = CONF_OPER_CHWIDTH_USE_HT;
++ 		break;
++ 	case 80:
++-		if (freq_params->center_freq2) {
+++		if (freq_params->center_freq2)
++ 			bw = CONF_OPER_CHWIDTH_80P80MHZ;
++-			iface->conf->vht_capab |=
++-				VHT_CAP_SUPP_CHAN_WIDTH_160_80PLUS80MHZ;
++-		} else {
+++		else
++ 			bw = CONF_OPER_CHWIDTH_80MHZ;
++-		}
++ 		break;
++ 	case 160:
++ 		bw = CONF_OPER_CHWIDTH_160MHZ;
++-		iface->conf->vht_capab |= VHT_CAP_SUPP_CHAN_WIDTH_160MHZ;
++ 		break;
++ 	case 320:
++ 		bw = CONF_OPER_CHWIDTH_320MHZ;
++@@ -5035,6 +5031,7 @@ hostapd_switch_channel_fallback(struct h
++ 	hostapd_set_oper_centr_freq_seg0_idx(iface->conf, seg0_idx);
++ 	hostapd_set_oper_centr_freq_seg1_idx(iface->conf, seg1_idx);
++ 	hostapd_set_oper_chwidth(iface->conf, bw);
+++	hostapd_set_vht_capab_160(iface->conf, bw);
++ 	iface->conf->ieee80211n = freq_params->ht_enabled;
++ 	iface->conf->ieee80211ac = freq_params->vht_enabled;
++ 	iface->conf->ieee80211ax = freq_params->he_enabled;
++--- a/wpa_supplicant/ap.c
+++++ b/wpa_supplicant/ap.c
++@@ -439,6 +439,8 @@ int wpa_supplicant_conf_ap_ht(struct wpa
++ 			if (mode->vht_capab && ssid->vht) {
++ 				conf->ieee80211ac = 1;
++ 				conf->vht_capab |= mode->vht_capab;
+++				conf->vht_capab_160 =
+++					conf->vht_capab & VHT_CAP_160MHZ;
++ 				wpas_conf_ap_vht(wpa_s, ssid, conf, mode);
++ 			}
++ 		}
+diff --git a/package/network/services/hostapd/patches/170-hostapd-update-cfs0-and-cfs1-for-160MHz.patch b/package/network/services/hostapd/patches/170-hostapd-update-cfs0-and-cfs1-for-160MHz.patch
+index 9704faf..da001a7 100644
+--- a/package/network/services/hostapd/patches/170-hostapd-update-cfs0-and-cfs1-for-160MHz.patch
++++ b/package/network/services/hostapd/patches/170-hostapd-update-cfs0-and-cfs1-for-160MHz.patch
+@@ -29,7 +29,7 @@ Signed-off-by: P Praneesh <ppranees@codeaurora.org>
+ 
+ --- a/hostapd/config_file.c
+ +++ b/hostapd/config_file.c
+-@@ -1243,6 +1243,8 @@ static int hostapd_config_vht_capab(stru
++@@ -1244,6 +1244,8 @@ static int hostapd_config_vht_capab(stru
+  		conf->vht_capab |= VHT_CAP_RX_ANTENNA_PATTERN;
+  	if (os_strstr(capab, "[TX-ANTENNA-PATTERN]"))
+  		conf->vht_capab |= VHT_CAP_TX_ANTENNA_PATTERN;
+diff --git a/package/network/services/hostapd/patches/172-acs-scan-for-all-links-of-an-ap-mld-with-one-request.patch b/package/network/services/hostapd/patches/172-acs-scan-for-all-links-of-an-ap-mld-with-one-request.patch
+index 7cbc29a..0711aea 100644
+--- a/package/network/services/hostapd/patches/172-acs-scan-for-all-links-of-an-ap-mld-with-one-request.patch
++++ b/package/network/services/hostapd/patches/172-acs-scan-for-all-links-of-an-ap-mld-with-one-request.patch
+@@ -300,7 +300,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -2275,22 +2275,13 @@ static void hostapd_single_channel_get_s
++@@ -2268,22 +2268,13 @@ static void hostapd_single_channel_get_s
+  }
+  
+  
+@@ -327,7 +327,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	dl_list_for_each_safe(survey, tmp, &survey_results->survey_list,
+  			      struct freq_survey, list) {
+  		chan = hostapd_get_mode_channel(iface, survey->freq);
+-@@ -2301,17 +2292,68 @@ void hostapd_event_get_survey(struct hos
++@@ -2294,17 +2285,68 @@ void hostapd_event_get_survey(struct hos
+  		if (!(chan->flag & HOSTAPD_CHAN_SURVEY_LIST_INITIALIZED))
+  			continue;
+  
+@@ -399,7 +399,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  #ifdef NEED_AP_MLME
+  
+  static void hostapd_event_iface_unavailable(struct hostapd_data *hapd)
+-@@ -2888,6 +2930,8 @@ void wpa_supplicant_event(void *ctx, enu
++@@ -2881,6 +2923,8 @@ void wpa_supplicant_event(void *ctx, enu
+  			data->connect_failed_reason.code);
+  		break;
+  	case EVENT_SURVEY:
+diff --git a/package/network/services/hostapd/patches/174-ap-keep-the-obss-colors-of-a-radio.patch b/package/network/services/hostapd/patches/174-ap-keep-the-obss-colors-of-a-radio.patch
+index 67ba65a..3123724 100644
+--- a/package/network/services/hostapd/patches/174-ap-keep-the-obss-colors-of-a-radio.patch
++++ b/package/network/services/hostapd/patches/174-ap-keep-the-obss-colors-of-a-radio.patch
+@@ -67,7 +67,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		struct hostapd_data *bss = iface->bss[i];
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -2595,7 +2595,7 @@ static void hostapd_event_color_change(s
++@@ -2588,7 +2588,7 @@ static void hostapd_event_color_change(s
+  			 * subsequent beacon rebuilds advertise the new color
+  			 * as enabled.
+  			 */
+@@ -76,7 +76,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		}
+  
+  		bss->cca_in_progress = 0;
+-@@ -3039,6 +3039,8 @@ void wpa_supplicant_event(void *ctx, enu
++@@ -3032,6 +3032,8 @@ void wpa_supplicant_event(void *ctx, enu
+  					data->bss_color_collision.link_id);
+  		wpa_printf(MSG_DEBUG, "BSS color collision on %s",
+  			   hapd->conf->iface);
+@@ -108,7 +108,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  
+  	hostapd_cleanup_iface_partial(iface);
+  	hostapd_config_free(iface->conf);
+-@@ -5124,6 +5131,7 @@ void hostapd_switch_color_timeout_handle
++@@ -5113,6 +5120,7 @@ void hostapd_switch_color_timeout_handle
+  	struct hostapd_data *hapd = (struct hostapd_data *) eloop_data;
+  	os_time_t delta_t;
+  	unsigned int b;
+@@ -116,7 +116,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	int i, r;
+  
+  	 /* CCA can be triggered once the handler constantly receives
+-@@ -5140,11 +5148,12 @@ void hostapd_switch_color_timeout_handle
++@@ -5129,11 +5137,12 @@ void hostapd_switch_color_timeout_handle
+  	 * hostapd_fill_cca_settings()) and any incidental beacon rebuild
+  	 * during the CCA countdown carry the correct Disabled=1 state.
+  	 */
+@@ -131,7 +131,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  			break;
+  
+  		r = (r + 1) % HE_OPERATION_BSS_COLOR_MAX;
+-@@ -5154,7 +5163,7 @@ void hostapd_switch_color_timeout_handle
++@@ -5143,7 +5152,7 @@ void hostapd_switch_color_timeout_handle
+  		/* There are no free colors so turn BSS coloring off */
+  		wpa_printf(MSG_INFO,
+  			   "No free colors left, turning off BSS coloring");
+@@ -140,7 +140,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		hapd->iface->conf->he_op.he_bss_color = os_random() % 63 + 1;
+  		for (b = 0; b < hapd->iface->num_bss; b++)
+  			ieee802_11_set_beacon(hapd->iface->bss[b]);
+-@@ -5187,6 +5196,132 @@ void hostapd_switch_color_timeout_handle
++@@ -5176,6 +5185,132 @@ void hostapd_switch_color_timeout_handle
+  }
+  
+  
+@@ -273,7 +273,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  bool hostapd_is_cca_in_progress(struct hostapd_iface *iface)
+  {
+  	size_t i;
+-@@ -5210,7 +5345,6 @@ void hostapd_switch_color(struct hostapd
++@@ -5199,7 +5334,6 @@ void hostapd_switch_color(struct hostapd
+  	if (os_get_reltime(&now))
+  		return;
+  
+diff --git a/package/network/services/hostapd/patches/175-AP-handle-a-BSS-colour-change-that-does-not-start.patch b/package/network/services/hostapd/patches/175-AP-handle-a-BSS-colour-change-that-does-not-start.patch
+index aa527fb..ba2f7b0 100644
+--- a/package/network/services/hostapd/patches/175-AP-handle-a-BSS-colour-change-that-does-not-start.patch
++++ b/package/network/services/hostapd/patches/175-AP-handle-a-BSS-colour-change-that-does-not-start.patch
+@@ -137,7 +137,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	return -1;
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -2584,6 +2584,10 @@ static void hostapd_event_color_change(s
++@@ -2577,6 +2577,10 @@ static void hostapd_event_color_change(s
+  	struct hostapd_data *bss;
+  	size_t i;
+  
+@@ -161,7 +161,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	if (iface->current_mode)
+  		acs_cleanup(iface);
+  	hostapd_free_hw_features(iface->hw_features, iface->num_hw_features);
+-@@ -5126,58 +5130,37 @@ int hostapd_fill_cca_settings(struct hos
++@@ -5115,58 +5119,37 @@ int hostapd_fill_cca_settings(struct hos
+  }
+  
+  
+@@ -241,7 +241,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		bss->cca_count = 10;
+  
+  		if (hostapd_fill_cca_settings(bss, &settings)) {
+-@@ -5188,11 +5171,37 @@ void hostapd_switch_color_timeout_handle
++@@ -5177,11 +5160,37 @@ void hostapd_switch_color_timeout_handle
+  		ret = hostapd_drv_switch_color(bss, &settings);
+  		if (ret)
+  			hostapd_cleanup_cca_params(bss);
+@@ -279,7 +279,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  }
+  
+  
+-@@ -5210,7 +5219,10 @@ void hostapd_switch_color_timeout_handle
++@@ -5199,7 +5208,10 @@ void hostapd_switch_color_timeout_handle
+   * Stations stop reporting while the AP disables BSS Color (26.17.3.5.2), and
+   * mac80211 compares no OBSS colour then, so the ageing pauses while BSS Color
+   * is disabled: its clock stays at the start of the pause, and the length of
+@@ -291,7 +291,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  #define BSS_COLOR_EVENT_AGE (DOT11BSS_COLOR_COLLISION_AP_PERIOD + 10)
+  #define BSS_COLOR_REPORT_AGE (120 + 10)
+  
+-@@ -5228,7 +5240,8 @@ static void hostapd_bss_colors_in_use_ag
++@@ -5217,7 +5229,8 @@ static void hostapd_bss_colors_in_use_ag
+  
+  	eloop_cancel_timeout(hostapd_bss_colors_in_use_timeout, iface, NULL);
+  
+@@ -301,7 +301,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	if (paused && !iface->bss_color_aging_paused) {
+  		iface->bss_color_aging_paused = true;
+  		iface->bss_color_paused_at = now;
+-@@ -5276,10 +5289,13 @@ void hostapd_bss_colors_in_use_timeout(v
++@@ -5265,10 +5278,13 @@ void hostapd_bss_colors_in_use_timeout(v
+  
+  
+  /* BSS Color Disabled pauses and resumes the ageing, so each runtime change of
+@@ -316,7 +316,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	hostapd_bss_colors_in_use_age(iface, 0, 0);
+  }
+  
+-@@ -5322,6 +5338,108 @@ u64 hostapd_bss_colors_avoided(struct ho
++@@ -5311,6 +5327,108 @@ u64 hostapd_bss_colors_avoided(struct ho
+  }
+  
+  
+diff --git a/package/network/services/hostapd/patches/176-AP-keep-the-BSS-colour-when-no-free-colour-is-left.patch b/package/network/services/hostapd/patches/176-AP-keep-the-BSS-colour-when-no-free-colour-is-left.patch
+index fed6d4b..4c6a418 100644
+--- a/package/network/services/hostapd/patches/176-AP-keep-the-BSS-colour-when-no-free-colour-is-left.patch
++++ b/package/network/services/hostapd/patches/176-AP-keep-the-BSS-colour-when-no-free-colour-is-left.patch
+@@ -19,7 +19,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ 
+ --- a/src/ap/hostapd.c
+ +++ b/src/ap/hostapd.c
+-@@ -5374,10 +5374,11 @@ void hostapd_bss_color_collision_change(
++@@ -5363,10 +5363,11 @@ void hostapd_bss_color_collision_change(
+  	}
+  
+  	if (i == HE_OPERATION_BSS_COLOR_MAX) {
+diff --git a/package/network/services/hostapd/patches/177-AP-end-the-BSS-colour-change-where-the-Beacon-update-fails.patch b/package/network/services/hostapd/patches/177-AP-end-the-BSS-colour-change-where-the-Beacon-update-fails.patch
+index 2ccf0a5..67d82fc 100644
+--- a/package/network/services/hostapd/patches/177-AP-end-the-BSS-colour-change-where-the-Beacon-update-fails.patch
++++ b/package/network/services/hostapd/patches/177-AP-end-the-BSS-colour-change-where-the-Beacon-update-fails.patch
+@@ -28,7 +28,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ 
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -2603,12 +2603,11 @@ static void hostapd_event_color_change(s
++@@ -2596,12 +2596,11 @@ static void hostapd_event_color_change(s
+  		}
+  
+  		bss->cca_in_progress = 0;
+diff --git a/package/network/services/hostapd/patches/178-AP-end-the-BSS-colour-change-of-a-BSS-that-stops.patch b/package/network/services/hostapd/patches/178-AP-end-the-BSS-colour-change-of-a-BSS-that-stops.patch
+index d81884a..d8630ce 100644
+--- a/package/network/services/hostapd/patches/178-AP-end-the-BSS-colour-change-of-a-BSS-that-stops.patch
++++ b/package/network/services/hostapd/patches/178-AP-end-the-BSS-colour-change-of-a-BSS-that-stops.patch
+@@ -31,7 +31,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ 
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -2368,6 +2368,14 @@ static void hostapd_event_iface_unavaila
++@@ -2361,6 +2361,14 @@ static void hostapd_event_iface_unavaila
+  						&hapd->cs_freq_params);
+  	}
+  
+@@ -58,7 +58,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	hapd->started = 0;
+  	hapd->beacon_set_done = 0;
+  	hapd->beacon_started = 0;
+-@@ -5412,6 +5415,18 @@ void hostapd_cca_failed(struct hostapd_i
++@@ -5401,6 +5404,18 @@ void hostapd_cca_failed(struct hostapd_i
+  }
+  
+  
+diff --git a/package/network/services/hostapd/patches/182-ap-mld-remove-a-link-only-when-it-is-on-the-list.patch b/package/network/services/hostapd/patches/182-ap-mld-remove-a-link-only-when-it-is-on-the-list.patch
+index 934d377..abde6ef 100644
+--- a/package/network/services/hostapd/patches/182-ap-mld-remove-a-link-only-when-it-is-on-the-list.patch
++++ b/package/network/services/hostapd/patches/182-ap-mld-remove-a-link-only-when-it-is-on-the-list.patch
+@@ -19,7 +19,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ 
+ --- a/src/ap/hostapd.c
+ +++ b/src/ap/hostapd.c
+-@@ -5715,6 +5715,11 @@ int hostapd_mld_remove_link(struct hosta
++@@ -5704,6 +5704,11 @@ int hostapd_mld_remove_link(struct hosta
+  	if (!mld)
+  		return -1;
+  
+diff --git a/package/network/services/hostapd/patches/185-ap-mld-answer-a-frame-from-an-unknown-station-on-its-own-link.patch b/package/network/services/hostapd/patches/185-ap-mld-answer-a-frame-from-an-unknown-station-on-its-own-link.patch
+index f0cdf16..4f62ed0 100644
+--- a/package/network/services/hostapd/patches/185-ap-mld-answer-a-frame-from-an-unknown-station-on-its-own-link.patch
++++ b/package/network/services/hostapd/patches/185-ap-mld-answer-a-frame-from-an-unknown-station-on-its-own-link.patch
+@@ -20,7 +20,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -1963,9 +1963,9 @@ static struct hostapd_data * get_hapd_bs
++@@ -1956,9 +1956,9 @@ static struct hostapd_data * get_hapd_bs
+  
+  static void hostapd_rx_from_unknown_sta(struct hostapd_data *hapd,
+  					const u8 *bssid, const u8 *addr,
+@@ -32,7 +32,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	if (hapd == NULL || hapd == HAPD_BROADCAST)
+  		return;
+  
+-@@ -2806,7 +2806,8 @@ void wpa_supplicant_event(void *ctx, enu
++@@ -2799,7 +2799,8 @@ void wpa_supplicant_event(void *ctx, enu
+  		hapd = switch_link_hapd(hapd, data->rx_from_unknown.link_id);
+  		hostapd_rx_from_unknown_sta(hapd, data->rx_from_unknown.bssid,
+  					    data->rx_from_unknown.addr,
+diff --git a/package/network/services/hostapd/patches/188-ap-mld-free-a-link-station-of-a-removed-link-without-a-disconnection.patch b/package/network/services/hostapd/patches/188-ap-mld-free-a-link-station-of-a-removed-link-without-a-disconnection.patch
+index 5f476e9..71f4d46 100644
+--- a/package/network/services/hostapd/patches/188-ap-mld-free-a-link-station-of-a-removed-link-without-a-disconnection.patch
++++ b/package/network/services/hostapd/patches/188-ap-mld-free-a-link-station-of-a-removed-link-without-a-disconnection.patch
+@@ -34,7 +34,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		ap_free_sta(hapd, prev);
+  	}
+  }
+-@@ -2128,6 +2133,14 @@ int ap_sta_pending_delayed_1x_auth_fail_
++@@ -2142,6 +2147,14 @@ int ap_sta_pending_delayed_1x_auth_fail_
+  
+  
+  #ifdef CONFIG_IEEE80211BE
+diff --git a/package/network/services/hostapd/patches/189-ap-mld-free-the-partner-link-stations-of-a-torn-down-bss.patch b/package/network/services/hostapd/patches/189-ap-mld-free-the-partner-link-stations-of-a-torn-down-bss.patch
+index 2f5ec6d..5ebcbdb 100644
+--- a/package/network/services/hostapd/patches/189-ap-mld-free-the-partner-link-stations-of-a-torn-down-bss.patch
++++ b/package/network/services/hostapd/patches/189-ap-mld-free-the-partner-link-stations-of-a-torn-down-bss.patch
+@@ -30,7 +30,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	sta = hapd->sta_list;
+  
+  	while (sta) {
+-@@ -2163,6 +2167,22 @@ static void ap_sta_remove_link_sta(struc
++@@ -2177,6 +2181,22 @@ static void ap_sta_remove_link_sta(struc
+  		}
+  	}
+  }
+diff --git a/package/network/services/hostapd/patches/190-OWE-take-the-transition-mode-information-only-from-a-beaconing-BSS.patch b/package/network/services/hostapd/patches/190-OWE-take-the-transition-mode-information-only-from-a-beaconing-BSS.patch
+index c342347..8b1d613 100644
+--- a/package/network/services/hostapd/patches/190-OWE-take-the-transition-mode-information-only-from-a-beaconing-BSS.patch
++++ b/package/network/services/hostapd/patches/190-OWE-take-the-transition-mode-information-only-from-a-beaconing-BSS.patch
+@@ -65,7 +65,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  int ieee802_11_build_ap_params(struct hostapd_data *hapd,
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -2636,6 +2636,7 @@ static void hostapd_iface_enable(struct
++@@ -2629,6 +2629,7 @@ static void hostapd_iface_enable(struct
+  			hostapd_reconfig_encryption(hapd);
+  		hapd->reenable_beacon = 1;
+  		ieee802_11_set_beacon(hapd);
+@@ -73,7 +73,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  #ifdef NEED_AP_MLME
+  	} else if (hapd->disabled && hapd->iface->cac_started) {
+  		wpa_printf(MSG_DEBUG, "DFS: restarting pending CAC");
+-@@ -2650,6 +2651,7 @@ static void hostapd_iface_disable(struct
++@@ -2643,6 +2644,7 @@ static void hostapd_iface_disable(struct
+  	hostapd_free_stas(hapd);
+  	wpa_msg(hapd->msg_ctx, MSG_INFO, INTERFACE_DISABLED);
+  	hapd->disabled = 1;
+diff --git a/package/network/services/hostapd/patches/191-hostapd-add-support-for-specifying-the-link-id-in-th.patch b/package/network/services/hostapd/patches/191-hostapd-add-support-for-specifying-the-link-id-in-th.patch
+index d29f91a..8fa9ea8 100644
+--- a/package/network/services/hostapd/patches/191-hostapd-add-support-for-specifying-the-link-id-in-th.patch
++++ b/package/network/services/hostapd/patches/191-hostapd-add-support-for-specifying-the-link-id-in-th.patch
+@@ -17,7 +17,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ 
+ --- a/hostapd/config_file.c
+ +++ b/hostapd/config_file.c
+-@@ -5255,6 +5255,16 @@ static int hostapd_config_fill(struct ho
++@@ -5256,6 +5256,16 @@ static int hostapd_config_fill(struct ho
+  		conf->punct_acs_threshold = val;
+  	} else if (os_strcmp(buf, "mld_ap") == 0) {
+  		bss->mld_ap = !!atoi(pos);
+@@ -63,7 +63,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	bss->pmksa_caching_privacy = 0;
+ --- a/src/ap/ap_config.h
+ +++ b/src/ap/ap_config.h
+-@@ -1020,6 +1020,9 @@ struct hostapd_bss_config {
++@@ -1022,6 +1022,9 @@ struct hostapd_bss_config {
+  	/* The AP's MLD MAC address within the AP MLD */
+  	u8 mld_addr[ETH_ALEN];
+  
+diff --git a/package/network/services/hostapd/patches/200-multicall.patch b/package/network/services/hostapd/patches/200-multicall.patch
+index 9bc5273..67e6d17 100644
+--- a/package/network/services/hostapd/patches/200-multicall.patch
++++ b/package/network/services/hostapd/patches/200-multicall.patch
+@@ -94,7 +94,7 @@ This allows building both hostapd and wpa_supplicant as a single binary
+  		if (c < 0)
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -2705,8 +2705,8 @@ static void hostapd_mld_iface_disable(st
++@@ -2698,8 +2698,8 @@ static void hostapd_mld_iface_disable(st
+  #endif /* CONFIG_IEEE80211BE */
+  
+  
+@@ -105,7 +105,7 @@ This allows building both hostapd and wpa_supplicant as a single binary
+  {
+  	struct hostapd_data *hapd = ctx;
+  	struct sta_info *sta;
+-@@ -3093,7 +3093,7 @@ void wpa_supplicant_event(void *ctx, enu
++@@ -3086,7 +3086,7 @@ void wpa_supplicant_event(void *ctx, enu
+  }
+  
+  
+diff --git a/package/network/services/hostapd/patches/252-disable_ctrl_iface_mib.patch b/package/network/services/hostapd/patches/252-disable_ctrl_iface_mib.patch
+index 5c35481..26bff08 100644
+--- a/package/network/services/hostapd/patches/252-disable_ctrl_iface_mib.patch
++++ b/package/network/services/hostapd/patches/252-disable_ctrl_iface_mib.patch
+@@ -210,7 +210,7 @@ Subject: [PATCH] Remove some unnecessary control interface functionality
+  ifdef CONFIG_ROBUST_AV
+ --- a/wpa_supplicant/ap.c
+ +++ b/wpa_supplicant/ap.c
+-@@ -1558,7 +1558,7 @@ int wpas_ap_wps_nfc_report_handover(stru
++@@ -1560,7 +1560,7 @@ int wpas_ap_wps_nfc_report_handover(stru
+  #endif /* CONFIG_WPS */
+  
+  
+@@ -219,7 +219,7 @@ Subject: [PATCH] Remove some unnecessary control interface functionality
+  
+  int ap_ctrl_iface_sta_first(struct wpa_supplicant *wpa_s,
+  			    char *buf, size_t buflen)
+-@@ -1604,6 +1604,10 @@ int ap_ctrl_iface_sta_next(struct wpa_su
++@@ -1606,6 +1606,10 @@ int ap_ctrl_iface_sta_next(struct wpa_su
+  	return hostapd_ctrl_iface_sta_next(hapd, txtaddr, buf, buflen);
+  }
+  
+diff --git a/package/network/services/hostapd/patches/300-noscan.patch b/package/network/services/hostapd/patches/300-noscan.patch
+index ee7f393..77f103e 100644
+--- a/package/network/services/hostapd/patches/300-noscan.patch
++++ b/package/network/services/hostapd/patches/300-noscan.patch
+@@ -5,7 +5,7 @@ Subject: [PATCH] Add noscan, no_ht_coex config options
+ 
+ --- a/hostapd/config_file.c
+ +++ b/hostapd/config_file.c
+-@@ -3694,6 +3694,10 @@ static int hostapd_config_fill(struct ho
++@@ -3695,6 +3695,10 @@ static int hostapd_config_fill(struct ho
+  		if (bss->ocv && !bss->ieee80211w)
+  			bss->ieee80211w = 1;
+  #endif /* CONFIG_OCV */
+@@ -18,7 +18,7 @@ Subject: [PATCH] Add noscan, no_ht_coex config options
+  	} else if (os_strcmp(buf, "ht_capab") == 0) {
+ --- a/src/ap/ap_config.h
+ +++ b/src/ap/ap_config.h
+-@@ -1161,6 +1161,8 @@ struct hostapd_config {
++@@ -1163,6 +1163,8 @@ struct hostapd_config {
+  
+  	int ht_op_mode_fixed;
+  	u16 ht_capab;
+diff --git a/package/network/services/hostapd/patches/465-hostapd-config-support-random-BSS-color.patch b/package/network/services/hostapd/patches/465-hostapd-config-support-random-BSS-color.patch
+index f781cf0..22bb6bb 100644
+--- a/package/network/services/hostapd/patches/465-hostapd-config-support-random-BSS-color.patch
++++ b/package/network/services/hostapd/patches/465-hostapd-config-support-random-BSS-color.patch
+@@ -13,7 +13,7 @@ Signed-off-by: David Bauer <mail@david-bauer.net>
+ 
+ --- a/hostapd/config_file.c
+ +++ b/hostapd/config_file.c
+-@@ -3748,6 +3748,8 @@ static int hostapd_config_fill(struct ho
++@@ -3749,6 +3749,8 @@ static int hostapd_config_fill(struct ho
+  	} else if (os_strcmp(buf, "he_bss_color") == 0) {
+  		conf->he_op.he_bss_color = atoi(pos) & 0x3f;
+  		conf->he_op.he_bss_color_disabled = 0;
+diff --git a/package/network/services/hostapd/patches/600-ubus_support.patch b/package/network/services/hostapd/patches/600-ubus_support.patch
+index 1e91e44..89ffe25 100644
+--- a/package/network/services/hostapd/patches/600-ubus_support.patch
++++ b/package/network/services/hostapd/patches/600-ubus_support.patch
+@@ -151,7 +151,7 @@ probe/assoc/auth requests via object subscribe.
+  #ifdef CONFIG_P2P
+  	if (elems.p2p) {
+  		wpabuf_free(sta->p2p_ie);
+-@@ -1435,6 +1445,7 @@ void hostapd_event_ch_switch(struct host
++@@ -1428,6 +1438,7 @@ void hostapd_event_ch_switch(struct host
+  
+  		wpa_msg(hapd->msg_ctx, MSG_INFO, AP_CSA_FINISHED
+  			"freq=%d dfs=%d", freq, is_dfs);
+@@ -435,7 +435,7 @@ probe/assoc/auth requests via object subscribe.
+  		ap_free_sta(hapd, sta);
+  		break;
+  	}
+-@@ -1877,6 +1881,26 @@ bool ap_sta_set_authorized_flag(struct h
++@@ -1891,6 +1895,26 @@ bool ap_sta_set_authorized_flag(struct h
+  }
+  
+  
+@@ -462,7 +462,7 @@ probe/assoc/auth requests via object subscribe.
+  void ap_sta_set_authorized_event(struct hostapd_data *hapd,
+  				 struct sta_info *sta, int authorized)
+  {
+-@@ -1904,17 +1928,20 @@ void ap_sta_set_authorized_event(struct
++@@ -1918,17 +1942,20 @@ void ap_sta_set_authorized_event(struct
+  		os_snprintf(buf, sizeof(buf), MACSTR, MAC2STR(sta->addr));
+  
+  	if (authorized) {
+@@ -483,7 +483,7 @@ probe/assoc/auth requests via object subscribe.
+  
+  #ifdef CONFIG_P2P
+  		if (wpa_auth_get_ip_addr(sta->wpa_sm, ip_addr_buf) == 0) {
+-@@ -1926,6 +1953,12 @@ void ap_sta_set_authorized_event(struct
++@@ -1940,6 +1967,12 @@ void ap_sta_set_authorized_event(struct
+  		}
+  #endif /* CONFIG_P2P */
+  
+@@ -496,7 +496,7 @@ probe/assoc/auth requests via object subscribe.
+  		keyid = ap_sta_wpa_get_keyid(hapd, sta);
+  		if (keyid) {
+  			os_snprintf(keyid_buf, sizeof(keyid_buf),
+-@@ -1950,17 +1983,19 @@ void ap_sta_set_authorized_event(struct
++@@ -1964,17 +1997,19 @@ void ap_sta_set_authorized_event(struct
+  				    " vlanid=%u", sta->vlan_id);
+  #endif /* CONFIG_NO_VLAN */
+  
+diff --git a/package/network/services/hostapd/patches/601-ucode_support.patch b/package/network/services/hostapd/patches/601-ucode_support.patch
+index 4407d61..c6c9143 100644
+--- a/package/network/services/hostapd/patches/601-ucode_support.patch
++++ b/package/network/services/hostapd/patches/601-ucode_support.patch
+@@ -508,7 +508,7 @@ as adding/removing interfaces.
+  	os_free(sta);
+  }
+  
+-@@ -1912,6 +1923,8 @@ void ap_sta_set_authorized_event(struct
++@@ -1926,6 +1937,8 @@ void ap_sta_set_authorized_event(struct
+  #endif /* CONFIG_P2P */
+  	const u8 *ip_ptr = NULL;
+  
+diff --git a/package/network/services/hostapd/patches/606-ap-notify-ubus-of-a-bss-color-change.patch b/package/network/services/hostapd/patches/606-ap-notify-ubus-of-a-bss-color-change.patch
+index 5bd7b79..fc7f0b1 100644
+--- a/package/network/services/hostapd/patches/606-ap-notify-ubus-of-a-bss-color-change.patch
++++ b/package/network/services/hostapd/patches/606-ap-notify-ubus-of-a-bss-color-change.patch
+@@ -28,7 +28,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -2628,6 +2628,8 @@ static void hostapd_event_color_change(s
++@@ -2621,6 +2621,8 @@ static void hostapd_event_color_change(s
+  			wpa_printf(MSG_ERROR, "Failed to remove BCCA element");
+  		hostapd_cleanup_cca_params(bss);
+  	}
+@@ -39,7 +39,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  
+ --- a/src/ap/hostapd.c
+ +++ b/src/ap/hostapd.c
+-@@ -5687,7 +5687,11 @@ static void hostapd_bss_colors_in_use_ag
++@@ -5676,7 +5676,11 @@ static void hostapd_bss_colors_in_use_ag
+  				       hostapd_bss_colors_in_use_timeout,
+  				       iface, NULL);
+  
+@@ -51,7 +51,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  }
+  
+  
+-@@ -5789,6 +5793,7 @@ void hostapd_bss_color_collision_change(
++@@ -5778,6 +5782,7 @@ void hostapd_bss_color_collision_change(
+  		wpa_printf(MSG_INFO,
+  			   "No free colors left, turning off BSS coloring");
+  		hostapd_bss_color_collision_disable(iface);
+@@ -59,7 +59,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		return;
+  	}
+  
+-@@ -5801,6 +5806,7 @@ void hostapd_bss_color_collision_change(
++@@ -5790,6 +5795,7 @@ void hostapd_bss_color_collision_change(
+  		hostapd_cca_failed(iface, ret == -EOPNOTSUPP);
+  		ieee802_11_update_beacons(iface);
+  	}
+diff --git a/package/network/services/hostapd/patches/608-AP-MLD-end-the-Critical-Update-flag-at-the-DTIM-Beac.patch b/package/network/services/hostapd/patches/608-AP-MLD-end-the-Critical-Update-flag-at-the-DTIM-Beac.patch
+index 770902a..0bd07bc 100644
+--- a/package/network/services/hostapd/patches/608-AP-MLD-end-the-Critical-Update-flag-at-the-DTIM-Beac.patch
++++ b/package/network/services/hostapd/patches/608-AP-MLD-end-the-Critical-Update-flag-at-the-DTIM-Beac.patch
+@@ -42,7 +42,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	info = (struct hostapd_channel_info) {
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -3098,6 +3098,10 @@ void hostapd_wpa_event(void *ctx, enum w
++@@ -3091,6 +3091,10 @@ void hostapd_wpa_event(void *ctx, enum w
+  			   hapd->conf->iface);
+  		hostapd_mld_interface_freed(hapd);
+  		break;
+diff --git a/package/network/services/hostapd/patches/609-AP-MLD-advertise-a-TID-to-link-mapping.patch b/package/network/services/hostapd/patches/609-AP-MLD-advertise-a-TID-to-link-mapping.patch
+index 8c9d012..1a55b9c 100644
+--- a/package/network/services/hostapd/patches/609-AP-MLD-advertise-a-TID-to-link-mapping.patch
++++ b/package/network/services/hostapd/patches/609-AP-MLD-advertise-a-TID-to-link-mapping.patch
+@@ -115,7 +115,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -3102,6 +3102,9 @@ void hostapd_wpa_event(void *ctx, enum w
++@@ -3095,6 +3095,9 @@ void hostapd_wpa_event(void *ctx, enum w
+  		hostapd_crit_update_done(hapd, data->crit_update_done.link_id,
+  					 data->crit_update_done.id);
+  		break;
+diff --git a/package/network/services/hostapd/patches/701-reload_config_inline.patch b/package/network/services/hostapd/patches/701-reload_config_inline.patch
+index 6c03cff..9387c99 100644
+--- a/package/network/services/hostapd/patches/701-reload_config_inline.patch
++++ b/package/network/services/hostapd/patches/701-reload_config_inline.patch
+@@ -8,7 +8,7 @@ as adding/removing interfaces.
+ 
+ --- a/hostapd/config_file.c
+ +++ b/hostapd/config_file.c
+-@@ -5336,7 +5336,14 @@ struct hostapd_config * hostapd_config_r
++@@ -5337,7 +5337,14 @@ struct hostapd_config * hostapd_config_r
+  	int errors = 0;
+  	size_t i;
+  
+diff --git a/package/network/services/hostapd/patches/710-vlan_no_bridge.patch b/package/network/services/hostapd/patches/710-vlan_no_bridge.patch
+index a37b320..0780961 100644
+--- a/package/network/services/hostapd/patches/710-vlan_no_bridge.patch
++++ b/package/network/services/hostapd/patches/710-vlan_no_bridge.patch
+@@ -8,7 +8,7 @@ was provided by the config
+ 
+ --- a/hostapd/config_file.c
+ +++ b/hostapd/config_file.c
+-@@ -3590,6 +3590,8 @@ static int hostapd_config_fill(struct ho
++@@ -3591,6 +3591,8 @@ static int hostapd_config_fill(struct ho
+  #ifndef CONFIG_NO_VLAN
+  	} else if (os_strcmp(buf, "dynamic_vlan") == 0) {
+  		bss->ssid.dynamic_vlan = atoi(pos);
+@@ -19,7 +19,7 @@ was provided by the config
+  	} else if (os_strcmp(buf, "vlan_file") == 0) {
+ --- a/src/ap/ap_config.h
+ +++ b/src/ap/ap_config.h
+-@@ -120,6 +120,7 @@ struct hostapd_ssid {
++@@ -122,6 +122,7 @@ struct hostapd_ssid {
+  #define DYNAMIC_VLAN_OPTIONAL 1
+  #define DYNAMIC_VLAN_REQUIRED 2
+  	int dynamic_vlan;
+diff --git a/package/network/services/hostapd/patches/711-wds_bridge_force.patch b/package/network/services/hostapd/patches/711-wds_bridge_force.patch
+index 45a20d4..22a3f8d 100644
+--- a/package/network/services/hostapd/patches/711-wds_bridge_force.patch
++++ b/package/network/services/hostapd/patches/711-wds_bridge_force.patch
+@@ -11,7 +11,7 @@ instead rely entirely on netifd handling this properly
+ 
+ --- a/hostapd/config_file.c
+ +++ b/hostapd/config_file.c
+-@@ -2377,6 +2377,8 @@ static int hostapd_config_fill(struct ho
++@@ -2378,6 +2378,8 @@ static int hostapd_config_fill(struct ho
+  			   sizeof(conf->bss[0]->iface));
+  	} else if (os_strcmp(buf, "bridge") == 0) {
+  		os_strlcpy(bss->bridge, pos, sizeof(bss->bridge));
+diff --git a/package/network/services/hostapd/patches/720-iface_max_num_sta.patch b/package/network/services/hostapd/patches/720-iface_max_num_sta.patch
+index b6f008c..a22290b 100644
+--- a/package/network/services/hostapd/patches/720-iface_max_num_sta.patch
++++ b/package/network/services/hostapd/patches/720-iface_max_num_sta.patch
+@@ -8,7 +8,7 @@ full device, e.g. in order to deal with hardware/driver limitations
+ 
+ --- a/hostapd/config_file.c
+ +++ b/hostapd/config_file.c
+-@@ -3015,6 +3015,14 @@ static int hostapd_config_fill(struct ho
++@@ -3016,6 +3016,14 @@ static int hostapd_config_fill(struct ho
+  				   line, bss->max_num_sta, MAX_STA_COUNT);
+  			return 1;
+  		}
+@@ -25,7 +25,7 @@ full device, e.g. in order to deal with hardware/driver limitations
+  	} else if (os_strcmp(buf, "extended_key_id") == 0) {
+ --- a/src/ap/ap_config.h
+ +++ b/src/ap/ap_config.h
+-@@ -1134,6 +1134,8 @@ struct hostapd_config {
++@@ -1136,6 +1136,8 @@ struct hostapd_config {
+  	unsigned int track_sta_max_num;
+  	unsigned int track_sta_max_age;
+  
+diff --git a/package/network/services/hostapd/patches/730-ft_iface.patch b/package/network/services/hostapd/patches/730-ft_iface.patch
+index 6c517e2..54460dd 100644
+--- a/package/network/services/hostapd/patches/730-ft_iface.patch
++++ b/package/network/services/hostapd/patches/730-ft_iface.patch
+@@ -8,7 +8,7 @@ a VLAN interface on top of the bridge, instead of using the bridge directly
+ 
+ --- a/hostapd/config_file.c
+ +++ b/hostapd/config_file.c
+-@@ -3229,6 +3229,8 @@ static int hostapd_config_fill(struct ho
++@@ -3230,6 +3230,8 @@ static int hostapd_config_fill(struct ho
+  			return 1;
+  		}
+  #ifdef CONFIG_IEEE80211R_AP
+@@ -19,7 +19,7 @@ a VLAN interface on top of the bridge, instead of using the bridge directly
+  		    hexstr2bin(pos, bss->mobility_domain,
+ --- a/src/ap/ap_config.h
+ +++ b/src/ap/ap_config.h
+-@@ -284,6 +284,7 @@ struct airtime_sta_weight {
++@@ -286,6 +286,7 @@ struct airtime_sta_weight {
+  struct hostapd_bss_config {
+  	char iface[IFNAMSIZ + 1];
+  	char bridge[IFNAMSIZ + 1];
+diff --git a/package/network/services/hostapd/patches/740-snoop_iface.patch b/package/network/services/hostapd/patches/740-snoop_iface.patch
+index 8e73e42..2ab23fa 100644
+--- a/package/network/services/hostapd/patches/740-snoop_iface.patch
++++ b/package/network/services/hostapd/patches/740-snoop_iface.patch
+@@ -8,7 +8,7 @@ untagged DHCP packets
+ 
+ --- a/hostapd/config_file.c
+ +++ b/hostapd/config_file.c
+-@@ -2381,6 +2381,8 @@ static int hostapd_config_fill(struct ho
++@@ -2382,6 +2382,8 @@ static int hostapd_config_fill(struct ho
+  			os_strlcpy(bss->wds_bridge, pos, sizeof(bss->wds_bridge));
+  	} else if (os_strcmp(buf, "bridge_hairpin") == 0) {
+  		bss->bridge_hairpin = atoi(pos);
+@@ -19,7 +19,7 @@ untagged DHCP packets
+  	} else if (os_strcmp(buf, "wds_bridge") == 0) {
+ --- a/src/ap/ap_config.h
+ +++ b/src/ap/ap_config.h
+-@@ -285,6 +285,7 @@ struct hostapd_bss_config {
++@@ -287,6 +287,7 @@ struct hostapd_bss_config {
+  	char iface[IFNAMSIZ + 1];
+  	char bridge[IFNAMSIZ + 1];
+  	char ft_iface[IFNAMSIZ + 1];
+diff --git a/package/network/services/hostapd/patches/760-dynamic_own_ip.patch b/package/network/services/hostapd/patches/760-dynamic_own_ip.patch
+index e882a8d..8cbe161 100644
+--- a/package/network/services/hostapd/patches/760-dynamic_own_ip.patch
++++ b/package/network/services/hostapd/patches/760-dynamic_own_ip.patch
+@@ -7,7 +7,7 @@ Some servers use the NAS-IP-Address attribute as a destination address
+ 
+ --- a/hostapd/config_file.c
+ +++ b/hostapd/config_file.c
+-@@ -2790,6 +2790,8 @@ static int hostapd_config_fill(struct ho
++@@ -2791,6 +2791,8 @@ static int hostapd_config_fill(struct ho
+  	} else if (os_strcmp(buf, "iapp_interface") == 0) {
+  		wpa_printf(MSG_INFO, "DEPRECATED: iapp_interface not used");
+  #endif /* CONFIG_IAPP */
+@@ -18,7 +18,7 @@ Some servers use the NAS-IP-Address attribute as a destination address
+  			wpa_printf(MSG_ERROR,
+ --- a/src/ap/ap_config.h
+ +++ b/src/ap/ap_config.h
+-@@ -314,6 +314,7 @@ struct hostapd_bss_config {
++@@ -316,6 +316,7 @@ struct hostapd_bss_config {
+  	unsigned int eap_sim_db_timeout;
+  	int eap_server_erp; /* Whether ERP is enabled on internal EAP server */
+  	struct hostapd_ip_addr own_ip_addr;
+diff --git a/package/network/services/hostapd/patches/780-Implement-APuP-Access-Point-Micro-Peering.patch b/package/network/services/hostapd/patches/780-Implement-APuP-Access-Point-Micro-Peering.patch
+index a23d653..eb8159d 100644
+--- a/package/network/services/hostapd/patches/780-Implement-APuP-Access-Point-Micro-Peering.patch
++++ b/package/network/services/hostapd/patches/780-Implement-APuP-Access-Point-Micro-Peering.patch
+@@ -53,7 +53,7 @@ Hotfix-by: Sebastian Gottschall https://github.com/mirror/dd-wrt/commit/0c3001a6
+  
+ --- a/hostapd/config_file.c
+ +++ b/hostapd/config_file.c
+-@@ -5329,6 +5329,15 @@ static int hostapd_config_fill(struct ho
++@@ -5330,6 +5330,15 @@ static int hostapd_config_fill(struct ho
+  	} else if (os_strcmp(buf, "enable_dscp_policy_capa") == 0) {
+  		bss->enable_dscp_policy_capa = atoi(pos);
+  #endif /* CONFIG_ROBUST_AV */
+@@ -71,7 +71,7 @@ Hotfix-by: Sebastian Gottschall https://github.com/mirror/dd-wrt/commit/0c3001a6
+  			   "Line %d: unknown configuration item '%s'",
+ --- a/src/ap/ap_config.h
+ +++ b/src/ap/ap_config.h
+-@@ -1052,6 +1052,35 @@ struct hostapd_bss_config {
++@@ -1054,6 +1054,35 @@ struct hostapd_bss_config {
+  	int *security_profiles; /* -1 terminated array of enabled security
+  				 * profiles */
+  	u64 rsnxe_capab_mask;
+diff --git a/package/network/services/hostapd/patches/803-hostapd-fix-80211be-build.patch b/package/network/services/hostapd/patches/803-hostapd-fix-80211be-build.patch
+index 44a52d0..f5ce492 100644
+--- a/package/network/services/hostapd/patches/803-hostapd-fix-80211be-build.patch
++++ b/package/network/services/hostapd/patches/803-hostapd-fix-80211be-build.patch
+@@ -1,6 +1,6 @@
+ --- a/src/ap/sta_info.c
+ +++ b/src/ap/sta_info.c
+-@@ -2354,3 +2354,22 @@ void ap_sta_free_ml_kem_data(struct eap_
++@@ -2368,3 +2368,22 @@ void ap_sta_free_ml_kem_data(struct eap_
+  	auth_data->ml_kem_ciphertext = NULL;
+  #endif /* CONFIG_PQC */
+  }
+diff --git a/package/network/services/hostapd/patches/810-ap-mld-move-the-shared-authenticator-to-the-new-first-link.patch b/package/network/services/hostapd/patches/810-ap-mld-move-the-shared-authenticator-to-the-new-first-link.patch
+index 52f6f59..8b2b990 100644
+--- a/package/network/services/hostapd/patches/810-ap-mld-move-the-shared-authenticator-to-the-new-first-link.patch
++++ b/package/network/services/hostapd/patches/810-ap-mld-move-the-shared-authenticator-to-the-new-first-link.patch
+@@ -261,7 +261,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  #endif /* CONFIG_NO_RADIUS */
+  
+  	ssid = &hapd->conf->ssid;
+-@@ -6378,6 +6379,28 @@ int hostapd_mld_add_link(struct hostapd_
++@@ -6367,6 +6368,28 @@ int hostapd_mld_add_link(struct hostapd_
+  }
+  
+  
+@@ -290,7 +290,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  int hostapd_mld_remove_link(struct hostapd_data *hapd)
+  {
+  	struct hostapd_mld *mld = hapd->mld;
+-@@ -6419,6 +6442,10 @@ int hostapd_mld_remove_link(struct hosta
++@@ -6408,6 +6431,10 @@ int hostapd_mld_remove_link(struct hosta
+  			hostapd_mld_move_vlan_list(hapd, next_fbss);
+  
+  		mld->fbss = next_fbss;
+diff --git a/package/network/services/hostapd/patches/811-ap-mld-accept-eapol-from-an-associated-station-without-wpa_sm.patch b/package/network/services/hostapd/patches/811-ap-mld-accept-eapol-from-an-associated-station-without-wpa_sm.patch
+index 2a4a3ff..3f5d24a 100644
+--- a/package/network/services/hostapd/patches/811-ap-mld-accept-eapol-from-an-associated-station-without-wpa_sm.patch
++++ b/package/network/services/hostapd/patches/811-ap-mld-accept-eapol-from-an-associated-station-without-wpa_sm.patch
+@@ -21,7 +21,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ 
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -2172,10 +2172,18 @@ static void hostapd_event_eapol_rx(struc
++@@ -2165,10 +2165,18 @@ static void hostapd_event_eapol_rx(struc
+  				   int link_id)
+  {
+  	struct hostapd_data *orig_hapd = hapd;
+diff --git a/package/network/services/hostapd/patches/813-ap-mld-initialise-the-shared-authenticator-of-the-first-link-once.patch b/package/network/services/hostapd/patches/813-ap-mld-initialise-the-shared-authenticator-of-the-first-link-once.patch
+index 9ab7fb2..b8d8a99 100644
+--- a/package/network/services/hostapd/patches/813-ap-mld-initialise-the-shared-authenticator-of-the-first-link-once.patch
++++ b/package/network/services/hostapd/patches/813-ap-mld-initialise-the-shared-authenticator-of-the-first-link-once.patch
+@@ -176,7 +176,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  #endif /* CONFIG_IEEE80211BE */
+  }
+  
+-@@ -6457,6 +6471,13 @@ static void hostapd_mld_move_radius(stru
++@@ -6446,6 +6460,13 @@ static void hostapd_mld_move_radius(stru
+  #ifndef CONFIG_NO_RADIUS
+  	struct hostapd_radius_servers *servers;
+  
+diff --git a/package/network/services/hostapd/patches/815-ap-learn-the-obss-colors-from-received-beacons.patch b/package/network/services/hostapd/patches/815-ap-learn-the-obss-colors-from-received-beacons.patch
+index 032979c..7ec8f3a 100644
+--- a/package/network/services/hostapd/patches/815-ap-learn-the-obss-colors-from-received-beacons.patch
++++ b/package/network/services/hostapd/patches/815-ap-learn-the-obss-colors-from-received-beacons.patch
+@@ -21,7 +21,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ 
+ --- a/src/ap/hostapd.c
+ +++ b/src/ap/hostapd.c
+-@@ -6040,9 +6040,10 @@ void hostapd_switch_color_timeout_handle
++@@ -6029,9 +6029,10 @@ void hostapd_switch_color_timeout_handle
+  
+  
+  /* The colours of the OBSSs around the radio, which the kernel's BSS colour
+@@ -35,7 +35,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+   * - the kernel repeats an event every 500 ms while it hears the colliding
+   *   OBSS, and hostapd judges a collision persistent within
+   *   DOT11BSS_COLOR_COLLISION_AP_PERIOD + 10 s;
+-@@ -6146,6 +6147,30 @@ void hostapd_bss_colors_collision_event(
++@@ -6135,6 +6136,30 @@ void hostapd_bss_colors_collision_event(
+  				      BSS_COLOR_EVENT_AGE);
+  }
+  
+diff --git a/package/network/services/hostapd/patches/821-AP-Drop-a-later-try-of-an-acknowledged-Re-Associatio.patch b/package/network/services/hostapd/patches/821-AP-Drop-a-later-try-of-an-acknowledged-Re-Associatio.patch
+index 703118f..22af1de 100644
+--- a/package/network/services/hostapd/patches/821-AP-Drop-a-later-try-of-an-acknowledged-Re-Associatio.patch
++++ b/package/network/services/hostapd/patches/821-AP-Drop-a-later-try-of-an-acknowledged-Re-Associatio.patch
+@@ -149,7 +149,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	ht40_intolerant_remove(hapd->iface, sta);
+  
+  #ifdef CONFIG_P2P
+-@@ -1925,15 +1927,25 @@ const u8 * ap_sta_wpa_get_dpp_pkhash(str
++@@ -1925,6 +1927,15 @@ const u8 * ap_sta_wpa_get_dpp_pkhash(str
+  }
+  
+  
+@@ -165,18 +165,14 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  bool ap_sta_set_authorized_flag(struct hostapd_data *hapd, struct sta_info *sta,
+  				int authorized)
+  {
+- 	if (!!authorized == !!(sta->flags & WLAN_STA_AUTHORIZED))
+- 		return false;
+- 
+--	if (authorized)
+-+	if (authorized) {
++@@ -1946,6 +1957,7 @@ bool ap_sta_set_authorized_flag(struct h
++ 			hostapd_prune_associations(hapd, sta->addr,
++ 						   mld_assoc_link_id);
+  		sta->flags |= WLAN_STA_AUTHORIZED;
+--	else
+ +		ap_sta_clear_assoc_req(sta);
+-+	} else
++ 	} else {
+  		sta->flags &= ~WLAN_STA_AUTHORIZED;
+- 
+- 	return true;
++ 	}
+ --- a/src/ap/sta_info.h
+ +++ b/src/ap/sta_info.h
+ @@ -280,6 +280,10 @@ struct sta_info {
+diff --git a/package/network/services/hostapd/patches/822-AP-MLD-let-the-driver-count-the-AP-Removal-Timer.patch b/package/network/services/hostapd/patches/822-AP-MLD-let-the-driver-count-the-AP-Removal-Timer.patch
+index 9a61ae7..6c5af8c 100644
+--- a/package/network/services/hostapd/patches/822-AP-MLD-let-the-driver-count-the-AP-Removal-Timer.patch
++++ b/package/network/services/hostapd/patches/822-AP-MLD-let-the-driver-count-the-AP-Removal-Timer.patch
+@@ -114,7 +114,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	return ret;
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -3113,6 +3113,10 @@ void hostapd_wpa_event(void *ctx, enum w
++@@ -3106,6 +3106,10 @@ void hostapd_wpa_event(void *ctx, enum w
+  	case EVENT_ADV_TTLM:
+  		hostapd_adv_ttlm_event(hapd, &data->adv_ttlm);
+  		break;
+@@ -585,7 +585,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  #endif /* CONFIG_IEEE80211BE */
+  
+  	os_free(hapd->probereq_cb);
+-@@ -5762,6 +6105,29 @@ void hostapd_chan_switch_config(struct h
++@@ -5754,6 +6097,29 @@ void hostapd_chan_switch_config(struct h
+  }
+  
+  
+@@ -615,7 +615,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  int hostapd_switch_channel(struct hostapd_data *hapd,
+  			   struct csa_settings *settings)
+  {
+-@@ -5784,6 +6150,7 @@ int hostapd_switch_channel(struct hostap
++@@ -5776,6 +6142,7 @@ int hostapd_switch_channel(struct hostap
+  #endif /* CONFIG_IEEE80211AX */
+  
+  	if (ret) {
+@@ -623,7 +623,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		/* if we failed, clean cs parameters */
+  		hostapd_cleanup_cs_params(hapd);
+  		return ret;
+-@@ -6003,10 +6370,12 @@ int hostapd_cca_start(struct hostapd_ifa
++@@ -5992,10 +6359,12 @@ int hostapd_cca_start(struct hostapd_ifa
+  		}
+  
+  		ret = hostapd_drv_switch_color(bss, &settings);
+diff --git a/package/network/services/hostapd/patches/826-AP-MLD-Keep-the-ML-information-of-a-station-whose-as.patch b/package/network/services/hostapd/patches/826-AP-MLD-Keep-the-ML-information-of-a-station-whose-as.patch
+index 45e14f7..0ab258e 100644
+--- a/package/network/services/hostapd/patches/826-AP-MLD-Keep-the-ML-information-of-a-station-whose-as.patch
++++ b/package/network/services/hostapd/patches/826-AP-MLD-Keep-the-ML-information-of-a-station-whose-as.patch
+@@ -56,7 +56,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  
+ --- a/src/ap/sta_info.c
+ +++ b/src/ap/sta_info.c
+-@@ -2398,6 +2398,19 @@ void ap_sta_free_sta_profile(struct mld_
++@@ -2412,6 +2412,19 @@ void ap_sta_free_sta_profile(struct mld_
+  		info->links[i].resp_sta_profile = NULL;
+  	}
+  }
+diff --git a/package/network/services/hostapd/patches/857-hostapd-add-the-configuration-option-robust_av_scs_d.patch b/package/network/services/hostapd/patches/857-hostapd-add-the-configuration-option-robust_av_scs_d.patch
+index 43d3e9d..e9236ba 100644
+--- a/package/network/services/hostapd/patches/857-hostapd-add-the-configuration-option-robust_av_scs_d.patch
++++ b/package/network/services/hostapd/patches/857-hostapd-add-the-configuration-option-robust_av_scs_d.patch
+@@ -19,7 +19,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
+ --- a/hostapd/config_file.c
+ +++ b/hostapd/config_file.c
+-@@ -5328,6 +5328,8 @@ static int hostapd_config_fill(struct ho
++@@ -5329,6 +5329,8 @@ static int hostapd_config_fill(struct ho
+  #ifdef CONFIG_ROBUST_AV
+  	} else if (os_strcmp(buf, "enable_dscp_policy_capa") == 0) {
+  		bss->enable_dscp_policy_capa = atoi(pos);
+@@ -46,7 +46,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  #
+ --- a/src/ap/ap_config.h
+ +++ b/src/ap/ap_config.h
+-@@ -1045,6 +1045,7 @@ struct hostapd_bss_config {
++@@ -1047,6 +1047,7 @@ struct hostapd_bss_config {
+  #endif /* CONFIG_ENC_ASSOC  */
+  #ifdef CONFIG_ROBUST_AV
+  	bool enable_dscp_policy_capa;
+diff --git a/package/network/services/hostapd/patches/864-AP-MLD-move-the-VLAN-list-also-when-one-link-remains.patch b/package/network/services/hostapd/patches/864-AP-MLD-move-the-VLAN-list-also-when-one-link-remains.patch
+index 01404c1..f719bc6 100644
+--- a/package/network/services/hostapd/patches/864-AP-MLD-move-the-VLAN-list-also-when-one-link-remains.patch
++++ b/package/network/services/hostapd/patches/864-AP-MLD-move-the-VLAN-list-also-when-one-link-remains.patch
+@@ -38,7 +38,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  
+ --- a/src/ap/ap_config.h
+ +++ b/src/ap/ap_config.h
+-@@ -1521,6 +1521,7 @@ void hostapd_config_free_eap_user(struct
++@@ -1542,6 +1542,7 @@ void hostapd_config_free_eap_user(struct
+  void hostapd_config_free_eap_users(struct hostapd_eap_user *user);
+  void hostapd_config_clear_wpa_psk(struct hostapd_wpa_psk **p);
+  void hostapd_config_clear_rxkhs(struct hostapd_bss_config *conf);
+@@ -66,7 +66,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  }
+  #endif /* CONFIG_IEEE80211BE */
+  
+-@@ -7036,16 +7037,9 @@ int hostapd_mld_remove_link(struct hosta
++@@ -7025,16 +7026,9 @@ int hostapd_mld_remove_link(struct hosta
+  	if (dl_list_empty(&mld->links)) {
+  		mld->fbss = NULL;
+  	} else {
+diff --git a/package/network/services/hostapd/patches/878-AP-add-hostapd_bss_stop_ap-for-a-stop-that-keeps-the.patch b/package/network/services/hostapd/patches/878-AP-add-hostapd_bss_stop_ap-for-a-stop-that-keeps-the.patch
+index 044c33b..e59f869 100644
+--- a/package/network/services/hostapd/patches/878-AP-add-hostapd_bss_stop_ap-for-a-stop-that-keeps-the.patch
++++ b/package/network/services/hostapd/patches/878-AP-add-hostapd_bss_stop_ap-for-a-stop-that-keeps-the.patch
+@@ -72,7 +72,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  int hostapd_add_iface(struct hapd_interfaces *ifaces, char *buf);
+ --- a/src/ap/sta_info.c
+ +++ b/src/ap/sta_info.c
+-@@ -2406,6 +2406,28 @@ void hostapd_free_mld_partner_stas(struc
++@@ -2420,6 +2420,28 @@ void hostapd_free_mld_partner_stas(struc
+  		ap_sta_remove_link_sta(hapd, sta);
+  	}
+  }
+diff --git a/package/network/services/hostapd/patches/880-AP-free-a-non-AP-MLD-on-all-its-links-at-a-drop-with.patch b/package/network/services/hostapd/patches/880-AP-free-a-non-AP-MLD-on-all-its-links-at-a-drop-with.patch
+index 7e681cd..5ebde30 100644
+--- a/package/network/services/hostapd/patches/880-AP-free-a-non-AP-MLD-on-all-its-links-at-a-drop-with.patch
++++ b/package/network/services/hostapd/patches/880-AP-free-a-non-AP-MLD-on-all-its-links-at-a-drop-with.patch
+@@ -42,7 +42,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		if (sta)
+ --- a/src/ap/sta_info.c
+ +++ b/src/ap/sta_info.c
+-@@ -2412,23 +2412,33 @@ void hostapd_free_mld_partner_stas(struc
++@@ -2426,23 +2426,33 @@ void hostapd_free_mld_partner_stas(struc
+   * its links, so free the non-AP MLDs whose association link is another one. */
+  void hostapd_free_link_sta_mlds(struct hostapd_data *hapd)
+  {
+diff --git a/package/network/services/hostapd/patches/883-AP-free-a-non-AP-MLD-on-all-its-links-at-a-group-add.patch b/package/network/services/hostapd/patches/883-AP-free-a-non-AP-MLD-on-all-its-links-at-a-group-add.patch
+index 933e957..ddebf6e 100644
+--- a/package/network/services/hostapd/patches/883-AP-free-a-non-AP-MLD-on-all-its-links-at-a-group-add.patch
++++ b/package/network/services/hostapd/patches/883-AP-free-a-non-AP-MLD-on-all-its-links-at-a-group-add.patch
+@@ -57,7 +57,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  
+ --- a/src/ap/sta_info.c
+ +++ b/src/ap/sta_info.c
+-@@ -2445,6 +2445,15 @@ void hostapd_free_link_sta_mlds(struct h
++@@ -2459,6 +2459,15 @@ void hostapd_free_link_sta_mlds(struct h
+  #endif /* CONFIG_IEEE80211BE */
+  
+  
+diff --git a/package/network/services/hostapd/patches/887-AP-MLD-suggest-a-preferred-TID-to-link-mapping.patch b/package/network/services/hostapd/patches/887-AP-MLD-suggest-a-preferred-TID-to-link-mapping.patch
+index 2c2be8c..18d5f88 100644
+--- a/package/network/services/hostapd/patches/887-AP-MLD-suggest-a-preferred-TID-to-link-mapping.patch
++++ b/package/network/services/hostapd/patches/887-AP-MLD-suggest-a-preferred-TID-to-link-mapping.patch
+@@ -521,7 +521,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  {
+ --- a/src/ap/sta_info.c
+ +++ b/src/ap/sta_info.c
+-@@ -2086,6 +2086,10 @@ void ap_sta_set_authorized_event(struct
++@@ -2100,6 +2100,10 @@ void ap_sta_set_authorized_event(struct
+  
+  	if (authorized)
+  		hostapd_ucode_sta_connected(hapd, sta);
+diff --git a/package/network/services/hostapd/patches/893-AP-MLD-put-the-OCI-of-the-sending-link-into-an-EAPOL.patch b/package/network/services/hostapd/patches/893-AP-MLD-put-the-OCI-of-the-sending-link-into-an-EAPOL.patch
+index dbdf4da..27b38e4 100644
+--- a/package/network/services/hostapd/patches/893-AP-MLD-put-the-OCI-of-the-sending-link-into-an-EAPOL.patch
++++ b/package/network/services/hostapd/patches/893-AP-MLD-put-the-OCI-of-the-sending-link-into-an-EAPOL.patch
+@@ -46,7 +46,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	return 0;
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -2199,7 +2199,7 @@ static void hostapd_event_eapol_rx(struc
++@@ -2192,7 +2192,7 @@ static void hostapd_event_eapol_rx(struc
+  		hapd = orig_hapd;
+  	}
+  
+@@ -590,7 +590,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		wpa_printf(MSG_DEBUG,
+ --- a/wpa_supplicant/ap.c
+ +++ b/wpa_supplicant/ap.c
+-@@ -1319,7 +1319,7 @@ void wpa_supplicant_ap_rx_eapol(struct w
++@@ -1321,7 +1321,7 @@ void wpa_supplicant_ap_rx_eapol(struct w
+  				enum frame_encryption encrypted)
+  {
+  	ieee802_1x_receive(wpa_s->ap_iface->bss[0], src_addr, buf, len,
+diff --git a/package/network/services/hostapd/patches/922-AP-MLD-add-mld_emlsr-and-mld_emlmr.patch b/package/network/services/hostapd/patches/922-AP-MLD-add-mld_emlsr-and-mld_emlmr.patch
+index 1b3bc1f..c8637f8 100644
+--- a/package/network/services/hostapd/patches/922-AP-MLD-add-mld_emlsr-and-mld_emlmr.patch
++++ b/package/network/services/hostapd/patches/922-AP-MLD-add-mld_emlsr-and-mld_emlmr.patch
+@@ -21,7 +21,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
+ --- a/hostapd/config_file.c
+ +++ b/hostapd/config_file.c
+-@@ -5289,6 +5289,10 @@ static int hostapd_config_fill(struct ho
++@@ -5290,6 +5290,10 @@ static int hostapd_config_fill(struct ho
+  			return 1;
+  		}
+  		bss->mld_link_id = val;
+@@ -64,7 +64,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	bss->assoc_frame_encryption = 0;
+ --- a/src/ap/ap_config.h
+ +++ b/src/ap/ap_config.h
+-@@ -1027,6 +1027,10 @@ struct hostapd_bss_config {
++@@ -1029,6 +1029,10 @@ struct hostapd_bss_config {
+  	/* The link ID of the AP within the AP MLD, -1 to assign one */
+  	int mld_link_id;
+  
+diff --git a/package/network/services/hostapd/patches/924-AP-MLD-drop-Management-frames-on-a-link-that-the-TTL.patch b/package/network/services/hostapd/patches/924-AP-MLD-drop-Management-frames-on-a-link-that-the-TTL.patch
+index cc0c0b4..c7ba235 100644
+--- a/package/network/services/hostapd/patches/924-AP-MLD-drop-Management-frames-on-a-link-that-the-TTL.patch
++++ b/package/network/services/hostapd/patches/924-AP-MLD-drop-Management-frames-on-a-link-that-the-TTL.patch
+@@ -34,7 +34,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
+ --- a/hostapd/config_file.c
+ +++ b/hostapd/config_file.c
+-@@ -5307,6 +5307,8 @@ static int hostapd_config_fill(struct ho
++@@ -5308,6 +5308,8 @@ static int hostapd_config_fill(struct ho
+  			return 1;
+  	} else if (os_strcmp(buf, "mld_indicate_disabled") == 0) {
+  		bss->mld_indicate_disabled = atoi(pos);
+@@ -45,7 +45,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  #endif /* CONFIG_TESTING_OPTIONS */
+ --- a/src/ap/ap_config.h
+ +++ b/src/ap/ap_config.h
+-@@ -1037,6 +1037,12 @@ struct hostapd_bss_config {
++@@ -1039,6 +1039,12 @@ struct hostapd_bss_config {
+  	 * other APs in the AP MLD.
+  	 */
+  	bool mld_indicate_disabled;
+diff --git a/package/network/services/hostapd/patches/926-AP-MLD-add-mld_emlsr_one_link.patch b/package/network/services/hostapd/patches/926-AP-MLD-add-mld_emlsr_one_link.patch
+index 54418ed..c2ddbb4 100644
+--- a/package/network/services/hostapd/patches/926-AP-MLD-add-mld_emlsr_one_link.patch
++++ b/package/network/services/hostapd/patches/926-AP-MLD-add-mld_emlsr_one_link.patch
+@@ -25,7 +25,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
+ --- a/hostapd/config_file.c
+ +++ b/hostapd/config_file.c
+-@@ -5293,6 +5293,8 @@ static int hostapd_config_fill(struct ho
++@@ -5294,6 +5294,8 @@ static int hostapd_config_fill(struct ho
+  		bss->mld_emlsr = !!atoi(pos);
+  	} else if (os_strcmp(buf, "mld_emlmr") == 0) {
+  		bss->mld_emlmr = !!atoi(pos);
+@@ -55,7 +55,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  # to 1, disabling EHT-MCS 15. If set to 0, the subfield is set to 0, enabling
+ --- a/src/ap/ap_config.h
+ +++ b/src/ap/ap_config.h
+-@@ -1030,6 +1030,7 @@ struct hostapd_bss_config {
++@@ -1032,6 +1032,7 @@ struct hostapd_bss_config {
+  	/* Advertise the EMLSR and the EMLMR support of the driver */
+  	bool mld_emlsr;
+  	bool mld_emlmr;
+diff --git a/package/network/services/hostapd/patches/928-AP-MLD-expect-the-post-CSA-SA-Query-of-a-non-AP-MLD-on-i.patch b/package/network/services/hostapd/patches/928-AP-MLD-expect-the-post-CSA-SA-Query-of-a-non-AP-MLD-on-i.patch
+index 9bdbd81..06b2754 100644
+--- a/package/network/services/hostapd/patches/928-AP-MLD-expect-the-post-CSA-SA-Query-of-a-non-AP-MLD-on-i.patch
++++ b/package/network/services/hostapd/patches/928-AP-MLD-expect-the-post-CSA-SA-Query-of-a-non-AP-MLD-on-i.patch
+@@ -15,7 +15,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -1489,6 +1489,11 @@ void hostapd_event_ch_switch(struct host
++@@ -1482,6 +1482,11 @@ void hostapd_event_ch_switch(struct host
+  		bool check_sa_query = false;
+  
+  		for (sta = hapd->sta_list; sta; sta = sta->next) {
+diff --git a/package/network/services/hostapd/patches/931-AP-ignore-a-Deauth-Disassoc-TX-status-after-its-call.patch b/package/network/services/hostapd/patches/931-AP-ignore-a-Deauth-Disassoc-TX-status-after-its-call.patch
+index 62561b7..b485305 100644
+--- a/package/network/services/hostapd/patches/931-AP-ignore-a-Deauth-Disassoc-TX-status-after-its-call.patch
++++ b/package/network/services/hostapd/patches/931-AP-ignore-a-Deauth-Disassoc-TX-status-after-its-call.patch
+@@ -40,7 +40,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	ap_sta_remove(hapd, sta);
+  	mlme_deauthenticate_indication(hapd, sta, sta->deauth_reason);
+  }
+-@@ -2260,7 +2262,6 @@ void ap_sta_deauth_cb(struct hostapd_dat
++@@ -2274,7 +2276,6 @@ void ap_sta_deauth_cb(struct hostapd_dat
+  		wpa_printf(MSG_DEBUG, "Ignore deauth cb for test frame");
+  		return;
+  	}
+@@ -48,7 +48,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	eloop_cancel_timeout(ap_sta_deauth_cb_timeout, hapd, sta);
+  	ap_sta_deauth_cb_timeout(hapd, sta);
+  }
+-@@ -2272,7 +2273,6 @@ void ap_sta_disassoc_cb(struct hostapd_d
++@@ -2286,7 +2287,6 @@ void ap_sta_disassoc_cb(struct hostapd_d
+  		wpa_printf(MSG_DEBUG, "Ignore disassoc cb for test frame");
+  		return;
+  	}
+@@ -56,7 +56,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	eloop_cancel_timeout(ap_sta_disassoc_cb_timeout, hapd, sta);
+  	ap_sta_disassoc_cb_timeout(hapd, sta);
+  }
+-@@ -2291,6 +2291,8 @@ void ap_sta_clear_disconnect_timeouts(st
++@@ -2305,6 +2305,8 @@ void ap_sta_clear_disconnect_timeouts(st
+  			   "%s: Removed ap_sta_disassoc_cb_timeout timeout for "
+  			   MACSTR,
+  			   hapd->conf->iface, MAC2STR(sta->addr));
+diff --git a/package/network/services/hostapd/patches/932-AP-optionally-keep-a-STA-whose-Disassociation-was-no.patch b/package/network/services/hostapd/patches/932-AP-optionally-keep-a-STA-whose-Disassociation-was-no.patch
+index 4b303f5..b5d24b5 100644
+--- a/package/network/services/hostapd/patches/932-AP-optionally-keep-a-STA-whose-Disassociation-was-no.patch
++++ b/package/network/services/hostapd/patches/932-AP-optionally-keep-a-STA-whose-Disassociation-was-no.patch
+@@ -69,7 +69,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  static void ap_sta_disconnect_common(struct hostapd_data *hapd,
+  				     struct sta_info *sta, unsigned int timeout,
+  				     bool free_1x)
+-@@ -2267,14 +2278,15 @@ void ap_sta_deauth_cb(struct hostapd_dat
++@@ -2281,14 +2292,15 @@ void ap_sta_deauth_cb(struct hostapd_dat
+  }
+  
+  
+@@ -87,7 +87,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  }
+  
+  
+-@@ -2293,6 +2305,7 @@ void ap_sta_clear_disconnect_timeouts(st
++@@ -2307,6 +2319,7 @@ void ap_sta_clear_disconnect_timeouts(st
+  			   hapd->conf->iface, MAC2STR(sta->addr));
+  	sta->flags &= ~(WLAN_STA_PENDING_DEAUTH_CB |
+  			WLAN_STA_PENDING_DISASSOC_CB);
+diff --git a/package/network/services/hostapd/patches/935-AP-MLD-treat-a-non-MLO-STA-with-the-MLD-address-as-t.patch b/package/network/services/hostapd/patches/935-AP-MLD-treat-a-non-MLO-STA-with-the-MLD-address-as-t.patch
+index 2cc1b73..4edcb38 100644
+--- a/package/network/services/hostapd/patches/935-AP-MLD-treat-a-non-MLO-STA-with-the-MLD-address-as-t.patch
++++ b/package/network/services/hostapd/patches/935-AP-MLD-treat-a-non-MLO-STA-with-the-MLD-address-as-t.patch
+@@ -483,7 +483,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	wpa_printf(MSG_DEBUG, "%s: Removing STA " MACSTR " from kernel driver",
+  		   hapd->conf->iface, MAC2STR(sta->addr));
+  	if (hostapd_drv_sta_remove(hapd, sta->addr) &&
+-@@ -2419,8 +2427,8 @@ void ap_sta_link_event(struct hostapd_da
++@@ -2433,8 +2441,8 @@ void ap_sta_link_event(struct hostapd_da
+  }
+  
+  
+@@ -494,7 +494,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  {
+  	struct hostapd_data *tmp_hapd;
+  
+-@@ -2603,6 +2611,24 @@ bool ap_sta_is_mld(struct hostapd_data *
++@@ -2617,6 +2625,24 @@ bool ap_sta_is_mld(struct hostapd_data *
+  #else /* CONFIG_IEEE80211BE */
+  	return false;
+  #endif /* CONFIG_IEEE80211BE */
+diff --git a/package/network/services/hostapd/patches/942-AP-MLD-match-the-own-address-of-an-affiliated-AP-on-.patch b/package/network/services/hostapd/patches/942-AP-MLD-match-the-own-address-of-an-affiliated-AP-on-.patch
+index a5a7b4f..c5b71aa 100644
+--- a/package/network/services/hostapd/patches/942-AP-MLD-match-the-own-address-of-an-affiliated-AP-on-.patch
++++ b/package/network/services/hostapd/patches/942-AP-MLD-match-the-own-address-of-an-affiliated-AP-on-.patch
+@@ -41,7 +41,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -1938,6 +1938,21 @@ switch_link_scan(struct hostapd_data *ha
++@@ -1931,6 +1931,21 @@ switch_link_scan(struct hostapd_data *ha
+  
+  #define HAPD_BROADCAST ((struct hostapd_data *) -1)
+  
+@@ -63,7 +63,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  static struct hostapd_data * get_hapd_bssid(struct hostapd_iface *iface,
+  					    const u8 *bssid, int link_id)
+  {
+-@@ -1961,14 +1976,13 @@ static struct hostapd_data * get_hapd_bs
++@@ -1954,14 +1969,13 @@ static struct hostapd_data * get_hapd_bs
+  #endif /* CONFIG_IEEE80211BE */
+  
+  		hapd = iface->bss[i];
+@@ -82,7 +82,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  			return hapd;
+  
+  		if (!hapd->conf->mld_ap)
+-@@ -1978,7 +1992,7 @@ static struct hostapd_data * get_hapd_bs
++@@ -1971,7 +1985,7 @@ static struct hostapd_data * get_hapd_bs
+  			if (p_hapd == hapd)
+  				continue;
+  
+@@ -91,7 +91,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  			    (ether_addr_equal(bssid, p_hapd->mld->mld_addr) &&
+  			     link_id == p_hapd->mld_link_id))
+  				return p_hapd;
+-@@ -1990,11 +2004,38 @@ static struct hostapd_data * get_hapd_bs
++@@ -1983,11 +1997,38 @@ static struct hostapd_data * get_hapd_bs
+  }
+  
+  
+@@ -131,7 +131,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	if (hapd == NULL || hapd == HAPD_BROADCAST)
+  		return;
+  
+-@@ -2057,7 +2098,7 @@ static int hostapd_mgmt_rx(struct hostap
++@@ -2050,7 +2091,7 @@ static int hostapd_mgmt_rx(struct hostap
+  	if (bssid == NULL)
+  		return 0;
+  
+diff --git a/package/network/services/hostapd/patches/944-AP-MLD-follow-the-AP-Removal-Timer-that-the-driver-a.patch b/package/network/services/hostapd/patches/944-AP-MLD-follow-the-AP-Removal-Timer-that-the-driver-a.patch
+index 83712f0..fd013d6 100644
+--- a/package/network/services/hostapd/patches/944-AP-MLD-follow-the-AP-Removal-Timer-that-the-driver-a.patch
++++ b/package/network/services/hostapd/patches/944-AP-MLD-follow-the-AP-Removal-Timer-that-the-driver-a.patch
+@@ -24,7 +24,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -3176,6 +3176,10 @@ void hostapd_wpa_event(void *ctx, enum w
++@@ -3169,6 +3169,10 @@ void hostapd_wpa_event(void *ctx, enum w
+  		hostapd_link_remove_expired(
+  			hapd, data->ap_removal_timer_expired.links);
+  		break;
+diff --git a/package/network/services/hostapd/patches/947-AP-MLD-set-the-Critical-Update-flag-when-a-link-is-added.patch b/package/network/services/hostapd/patches/947-AP-MLD-set-the-Critical-Update-flag-when-a-link-is-added.patch
+index ddbf0a7..328ad2c 100644
+--- a/package/network/services/hostapd/patches/947-AP-MLD-set-the-Critical-Update-flag-when-a-link-is-added.patch
++++ b/package/network/services/hostapd/patches/947-AP-MLD-set-the-Critical-Update-flag-when-a-link-is-added.patch
+@@ -19,7 +19,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
+ --- a/src/ap/hostapd.c
+ +++ b/src/ap/hostapd.c
+-@@ -7568,6 +7568,10 @@ int hostapd_mld_add_link(struct hostapd_
++@@ -7557,6 +7557,10 @@ int hostapd_mld_add_link(struct hostapd_
+  	if (!mld)
+  		return -1;
+  
+diff --git a/package/network/services/hostapd/patches/955-AP-MLD-announce-channel-colour-and-EDCA-changes-as-c.patch b/package/network/services/hostapd/patches/955-AP-MLD-announce-channel-colour-and-EDCA-changes-as-c.patch
+index 836961a..56b3353 100644
+--- a/package/network/services/hostapd/patches/955-AP-MLD-announce-channel-colour-and-EDCA-changes-as-c.patch
++++ b/package/network/services/hostapd/patches/955-AP-MLD-announce-channel-colour-and-EDCA-changes-as-c.patch
+@@ -261,7 +261,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	hostapd_cleanup_cs_params(hapd);
+  #endif /* NEED_AP_MLME */
+ +#if defined(NEED_AP_MLME) && defined(CONFIG_IEEE80211AX)
+-+	hostapd_postponed_switches_start(hapd->iface->interfaces);
+++	hostapd_postponed_switches_start(hapd->iface);
+ +#endif /* NEED_AP_MLME && CONFIG_IEEE80211AX */
+  }
+  
+@@ -286,12 +286,12 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	hostapd_refresh_all_iface_beacons(hapd_iface);
+  	hostapd_owe_update_trans(hapd_iface);
+ +#if defined(NEED_AP_MLME) && defined(CONFIG_IEEE80211AX)
+-+	hostapd_postponed_switches_start(hapd_iface->interfaces);
+++	hostapd_postponed_switches_start(hapd_iface);
+ +#endif /* NEED_AP_MLME && CONFIG_IEEE80211AX */
+  	return 0;
+  }
+  
+-@@ -6368,6 +6423,11 @@ int hostapd_build_beacon_data(struct hos
++@@ -6360,6 +6415,11 @@ int hostapd_build_beacon_data(struct hos
+  	if (ret < 0)
+  		return ret;
+  
+@@ -303,7 +303,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	ret = hostapd_build_ap_extra_ies(hapd, &beacon_extra,
+  					 &proberesp_extra,
+  					 &assocresp_extra);
+-@@ -6854,9 +6914,137 @@ static void hostapd_switch_refused(struc
++@@ -6846,9 +6906,137 @@ static void hostapd_switch_refused(struc
+  }
+  
+  
+@@ -378,7 +378,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ +/* Another link of the AP MLD counts down a colour change. It takes no beacon
+ + * update until the end, so a critical update of this link waits for it. */
+ +static bool hostapd_mld_partner_cca(struct hostapd_data *hapd)
+-+{
++ {
+ +#if defined(CONFIG_IEEE80211BE) && defined(CONFIG_IEEE80211AX)
+ +	struct hostapd_data *link_bss;
+ +
+@@ -415,7 +415,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ +/* The driver aborts a colour change of the radio at the start of a channel
+ + * switch, so the switch also waits for that colour change */
+ +static bool hostapd_cs_waits(struct hostapd_iface *iface)
+- {
+++{
+ +#ifdef CONFIG_IEEE80211AX
+ +	if (hostapd_is_cca_in_progress(iface))
+ +		return true;
+@@ -443,7 +443,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	int ret;
+  
+  	if (!(hapd->iface->drv_flags & WPA_DRIVER_FLAGS_AP_CSA)) {
+-@@ -6864,9 +7052,12 @@ int hostapd_switch_channel(struct hostap
++@@ -6856,9 +7044,12 @@ int hostapd_switch_channel(struct hostap
+  		return -1;
+  	}
+  
+@@ -457,7 +457,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  
+  	ret = hostapd_drv_switch_channel(hapd, settings);
+  	free_beacon_data(&settings->beacon_csa);
+-@@ -6876,6 +7067,7 @@ int hostapd_switch_channel(struct hostap
++@@ -6868,6 +7059,7 @@ int hostapd_switch_channel(struct hostap
+  #endif /* CONFIG_IEEE80211AX */
+  
+  	if (ret) {
+@@ -465,7 +465,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		hostapd_switch_refused(hapd, "channel switch", ret);
+  		/* if we failed, clean cs parameters */
+  		hostapd_cleanup_cs_params(hapd);
+-@@ -6883,10 +7075,49 @@ int hostapd_switch_channel(struct hostap
++@@ -6875,10 +7067,49 @@ int hostapd_switch_channel(struct hostap
+  	}
+  
+  	hapd->csa_in_progress = 1;
+@@ -515,7 +515,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  int hostapd_force_channel_switch(struct hostapd_iface *iface,
+  				 struct csa_settings *settings)
+  {
+-@@ -7078,10 +7309,23 @@ int hostapd_cca_start(struct hostapd_ifa
++@@ -7067,10 +7298,23 @@ int hostapd_cca_start(struct hostapd_ifa
+  	iface->cca_by_ctrl = by_ctrl;
+  	hostapd_bss_color_disabled_save(iface);
+  	iface->cca_retry_before = iface->bss_color_change_retry;
+@@ -539,7 +539,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		struct cca_settings settings;
+  		int ret;
+  
+-@@ -7090,7 +7334,10 @@ int hostapd_cca_start(struct hostapd_ifa
++@@ -7079,7 +7323,10 @@ int hostapd_cca_start(struct hostapd_ifa
+  		bss->cca_color = color;
+  		bss->cca_count = 10;
+  
+@@ -551,7 +551,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  			hostapd_cleanup_cca_params(bss);
+  			continue;
+  		}
+-@@ -7102,6 +7349,7 @@ int hostapd_cca_start(struct hostapd_ifa
++@@ -7091,6 +7338,7 @@ int hostapd_cca_start(struct hostapd_ifa
+  		} else {
+  			started++;
+  		}
+@@ -559,7 +559,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		if (ret == -EOPNOTSUPP)
+  			unsupported = true;
+  
+-@@ -7449,6 +7697,66 @@ void hostapd_switch_color(struct hostapd
++@@ -7438,6 +7686,78 @@ void hostapd_switch_color(struct hostapd
+  			       hapd, NULL);
+  }
+  
+@@ -608,19 +608,31 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ +}
+ +
+ +
+-+/* Each channel switch and colour change that waited for a colour change or a
+-+ * channel switch that ended or for a link that stopped */
+-+void hostapd_postponed_switches_start(struct hapd_interfaces *interfaces)
+++static void hostapd_iface_postponed_switches_start(struct hostapd_iface *iface)
+ +{
+-+	size_t i, j;
+++	size_t i;
+++
+++	for (i = 0; i < iface->num_bss; i++)
+++		hostapd_postponed_cs_start(iface->bss[i]);
+++	hostapd_postponed_cca_start(iface);
+++}
+ +
+-+	for (i = 0; i < interfaces->count; i++) {
+-+		struct hostapd_iface *iface = interfaces->iface[i];
+ +
+-+		for (j = 0; j < iface->num_bss; j++)
+-+			hostapd_postponed_cs_start(iface->bss[j]);
+-+		hostapd_postponed_cca_start(iface);
+++/* Each channel switch and colour change that waited for a colour change or a
+++ * channel switch that ended or for a link that stopped. wpa_supplicant keeps
+++ * its interface in no list. */
+++void hostapd_postponed_switches_start(struct hostapd_iface *iface)
+++{
+++	struct hapd_interfaces *interfaces = iface->interfaces;
+++	size_t i;
+++
+++	if (!interfaces) {
+++		hostapd_iface_postponed_switches_start(iface);
+++		return;
+ +	}
+++
+++	for (i = 0; i < interfaces->count; i++)
+++		hostapd_iface_postponed_switches_start(interfaces->iface[i]);
+ +}
+ +
+  #endif /* CONFIG_IEEE80211AX */
+@@ -682,7 +694,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  int hostapd_cca_start(struct hostapd_iface *iface, u8 color, bool by_ctrl);
+  void hostapd_cca_failed(struct hostapd_iface *iface, bool unsupported);
+  void hostapd_cca_abort(struct hostapd_data *hapd);
+-+void hostapd_postponed_switches_start(struct hapd_interfaces *interfaces);
+++void hostapd_postponed_switches_start(struct hostapd_iface *iface);
+ +void hostapd_postponed_switches_drop(struct hostapd_data *hapd);
+  void hostapd_bss_color_collision_change(struct hostapd_iface *iface);
+  void hostapd_switch_color_timeout_handler(void *eloop_data, void *user_ctx);
+@@ -764,34 +776,34 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  #ifdef CONFIG_IEEE80211AX
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -1459,6 +1459,9 @@ void hostapd_event_ch_switch(struct host
++@@ -1452,6 +1452,9 @@ void hostapd_event_ch_switch(struct host
+  		wpa_msg(hapd->msg_ctx, MSG_INFO, AP_CSA_FINISHED
+  			"freq=%d dfs=%d", freq, is_dfs);
+  		hostapd_ubus_notify_csa(hapd, freq);
+ +#ifdef CONFIG_IEEE80211AX
+-+		hostapd_postponed_switches_start(hapd->iface->interfaces);
+++		hostapd_postponed_switches_start(hapd->iface);
+ +#endif /* CONFIG_IEEE80211AX */
+  	} else if (hapd->iface->drv_flags & WPA_DRIVER_FLAGS_DFS_OFFLOAD) {
+  		/* Complete AP configuration for the first bring up. */
+  		if (is_dfs0 > 0 &&
+-@@ -2457,6 +2460,11 @@ static void hostapd_event_iface_unavaila
++@@ -2450,6 +2453,11 @@ static void hostapd_event_iface_unavaila
+  	/* Clear beacon_set_done so that the RNR and other beacon parameters
+  	 * are properly updated. */
+  	hapd->beacon_set_done = 0;
+ +
+ +	hostapd_postponed_switches_drop(hapd);
+ +#ifdef CONFIG_IEEE80211AX
+-+	hostapd_postponed_switches_start(hapd->iface->interfaces);
+++	hostapd_postponed_switches_start(hapd->iface);
+ +#endif /* CONFIG_IEEE80211AX */
+  }
+  
+  
+-@@ -2697,6 +2705,9 @@ static void hostapd_event_color_change(s
++@@ -2690,6 +2698,9 @@ static void hostapd_event_color_change(s
+  	}
+  
+  	hostapd_ubus_notify_bss_color(hapd);
+ +#ifdef NEED_AP_MLME
+-+	hostapd_postponed_switches_start(hapd->iface->interfaces);
+++	hostapd_postponed_switches_start(hapd->iface);
+ +#endif /* NEED_AP_MLME */
+  }
+  #endif  /* CONFIG_IEEE80211AX */
+diff --git a/package/network/services/hostapd/patches/956-AP-MLD-announce-the-channel-switch-of-an-affiliated.patch b/package/network/services/hostapd/patches/956-AP-MLD-announce-the-channel-switch-of-an-affiliated.patch
+index d819807..47ad298 100644
+--- a/package/network/services/hostapd/patches/956-AP-MLD-announce-the-channel-switch-of-an-affiliated.patch
++++ b/package/network/services/hostapd/patches/956-AP-MLD-announce-the-channel-switch-of-an-affiliated.patch
+@@ -571,7 +571,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  #ifdef CONFIG_SAE
+  	{
+  		struct hostapd_sae_commit_queue *q;
+-@@ -6426,6 +6491,8 @@ int hostapd_build_beacon_data(struct hos
++@@ -6418,6 +6483,8 @@ int hostapd_build_beacon_data(struct hos
+  #ifdef CONFIG_IEEE80211BE
+  	if (hapd->eht_mld_crit_update)
+  		beacon->crit_update_id = hapd->eht_mld_crit_update_id;
+@@ -580,7 +580,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  #endif /* CONFIG_IEEE80211BE */
+  
+  	ret = hostapd_build_ap_extra_ies(hapd, &beacon_extra,
+-@@ -6861,6 +6928,9 @@ void hostapd_cleanup_cs_params(struct ho
++@@ -6853,6 +6920,9 @@ void hostapd_cleanup_cs_params(struct ho
+  	hapd->csa_in_progress = 0;
+  	hapd->cs_c_off_ecsa_beacon = 0;
+  	hapd->cs_c_off_ecsa_proberesp = 0;
+@@ -590,7 +590,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  }
+  
+  
+-@@ -6918,6 +6988,7 @@ static void hostapd_switch_refused(struc
++@@ -6910,6 +6980,7 @@ static void hostapd_switch_refused(struc
+   * AP MLD before a channel switch or a colour change */
+  struct hostapd_switch_crit_update {
+  	u8 bss_param_change;
+@@ -598,7 +598,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	bool active[MAX_NUM_MLD_LINKS];
+  	u32 id[MAX_NUM_MLD_LINKS];
+  };
+-@@ -6928,7 +6999,8 @@ struct hostapd_switch_crit_update {
++@@ -6920,7 +6991,8 @@ struct hostapd_switch_crit_update {
+   * the command carry, so they start before the build */
+  static void
+  hostapd_switch_crit_update_start(struct hostapd_data *hapd,
+@@ -608,7 +608,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  {
+  #ifdef CONFIG_IEEE80211BE
+  	struct hostapd_data *link_bss;
+-@@ -6937,6 +7009,7 @@ hostapd_switch_crit_update_start(struct
++@@ -6929,6 +7001,7 @@ hostapd_switch_crit_update_start(struct
+  		return;
+  
+  	saved->bss_param_change = hapd->eht_mld_bss_param_change;
+@@ -616,7 +616,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	for_each_mld_link(link_bss, hapd) {
+  		saved->active[link_bss->mld_link_id] =
+  			link_bss->eht_mld_crit_update;
+-@@ -6944,6 +7017,7 @@ hostapd_switch_crit_update_start(struct
++@@ -6936,6 +7009,7 @@ hostapd_switch_crit_update_start(struct
+  			link_bss->eht_mld_crit_update_id;
+  	}
+  	hostapd_mld_bss_param_change(hapd);
+@@ -624,7 +624,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  #endif /* CONFIG_IEEE80211BE */
+  }
+  
+-@@ -6970,6 +7044,7 @@ hostapd_switch_crit_update_end(struct ho
++@@ -6962,6 +7036,7 @@ hostapd_switch_crit_update_end(struct ho
+  		   "MLD: No critical update of link_id=%u, BSS Parameters Change Count %u",
+  		   hapd->mld_link_id, saved->bss_param_change);
+  	hapd->eht_mld_bss_param_change = saved->bss_param_change;
+@@ -632,7 +632,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	for_each_mld_link(link_bss, hapd) {
+  		link_bss->eht_mld_crit_update =
+  			saved->active[link_bss->mld_link_id];
+-@@ -7052,7 +7127,7 @@ static int hostapd_switch_channel_start(
++@@ -7044,7 +7119,7 @@ static int hostapd_switch_channel_start(
+  		return -1;
+  	}
+  
+@@ -641,7 +641,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	ret = hostapd_fill_csa_settings(hapd, settings);
+  	if (ret) {
+  		hostapd_switch_crit_update_end(hapd, &crit_update, ret);
+-@@ -7075,6 +7150,9 @@ static int hostapd_switch_channel_start(
++@@ -7067,6 +7142,9 @@ static int hostapd_switch_channel_start(
+  	}
+  
+  	hapd->csa_in_progress = 1;
+@@ -651,7 +651,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	hostapd_switch_crit_update_end(hapd, &crit_update, 0);
+  	return 0;
+  }
+-@@ -7334,7 +7412,7 @@ int hostapd_cca_start(struct hostapd_ifa
++@@ -7323,7 +7401,7 @@ int hostapd_cca_start(struct hostapd_ifa
+  		bss->cca_color = color;
+  		bss->cca_count = 10;
+  
+diff --git a/package/network/services/hostapd/patches/957-AP-MLD-run-the-critical-update-of-a-nontransmitted-BS.patch b/package/network/services/hostapd/patches/957-AP-MLD-run-the-critical-update-of-a-nontransmitted-BS.patch
+index 5488600..854cb2f 100644
+--- a/package/network/services/hostapd/patches/957-AP-MLD-run-the-critical-update-of-a-nontransmitted-BS.patch
++++ b/package/network/services/hostapd/patches/957-AP-MLD-run-the-critical-update-of-a-nontransmitted-BS.patch
+@@ -286,7 +286,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		if (hostapd_link_remove_pending(link_bss))
+  			return -EBUSY;
+  
+-@@ -6469,6 +6496,9 @@ void free_beacon_data(struct beacon_data
++@@ -6461,6 +6488,9 @@ void free_beacon_data(struct beacon_data
+  	beacon->mbssid.rnr_elem = NULL;
+  	os_free(beacon->mbssid.rnr_elem_offset);
+  	beacon->mbssid.rnr_elem_offset = NULL;
+@@ -296,7 +296,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  }
+  
+  
+-@@ -6590,6 +6620,17 @@ int hostapd_build_beacon_data(struct hos
++@@ -6582,6 +6612,17 @@ int hostapd_build_beacon_data(struct hos
+  		}
+  	}
+  
+diff --git a/package/network/services/hostapd/patches/958-MBSSID-keep-the-profiles-in-the-Beacon-frames-of-a-c.patch b/package/network/services/hostapd/patches/958-MBSSID-keep-the-profiles-in-the-Beacon-frames-of-a-c.patch
+index d8b1c67..ae6ebe0 100644
+--- a/package/network/services/hostapd/patches/958-MBSSID-keep-the-profiles-in-the-Beacon-frames-of-a-c.patch
++++ b/package/network/services/hostapd/patches/958-MBSSID-keep-the-profiles-in-the-Beacon-frames-of-a-c.patch
+@@ -38,7 +38,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -2697,6 +2697,16 @@ static void hostapd_event_color_change(s
++@@ -2690,6 +2690,16 @@ static void hostapd_event_color_change(s
+  		}
+  
+  		bss->cca_in_progress = 0;
+@@ -57,7 +57,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		if (ieee802_11_set_beacon(bss))
+ --- a/src/ap/hostapd.c
+ +++ b/src/ap/hostapd.c
+-@@ -7415,6 +7415,74 @@ static void hostapd_bss_color_disabled_s
++@@ -7404,6 +7404,74 @@ static void hostapd_bss_color_disabled_s
+  }
+  
+  
+@@ -132,7 +132,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  /* IEEE Std 802.11-2024, 26.17.3.4: BSS Color Disabled is 1 up to the BSS
+   * color change TBTT, in beacon_cca (built inside hostapd_fill_cca_settings())
+   * and in any Beacon frame rebuilt during the countdown. -EOPNOTSUPP where no
+-@@ -7444,37 +7512,16 @@ int hostapd_cca_start(struct hostapd_ifa
++@@ -7433,37 +7501,16 @@ int hostapd_cca_start(struct hostapd_ifa
+  
+  	for (i = 0; i < iface->num_bss; i++) {
+  		struct hostapd_data *bss = iface->bss[i];
+diff --git a/package/network/services/hostapd/patches/960-AP-MLD-add-EPCS-priority-access.patch b/package/network/services/hostapd/patches/960-AP-MLD-add-EPCS-priority-access.patch
+index de9fae2..31e496d 100644
+--- a/package/network/services/hostapd/patches/960-AP-MLD-add-EPCS-priority-access.patch
++++ b/package/network/services/hostapd/patches/960-AP-MLD-add-EPCS-priority-access.patch
+@@ -165,7 +165,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  #ifdef EAP_SERVER
+  
+  static int hostapd_config_eap_user_salted(struct hostapd_eap_user *user,
+-@@ -5295,6 +5350,21 @@ static int hostapd_config_fill(struct ho
++@@ -5296,6 +5351,21 @@ static int hostapd_config_fill(struct ho
+  		bss->mld_emlmr = !!atoi(pos);
+  	} else if (os_strcmp(buf, "mld_emlsr_one_link") == 0) {
+  		bss->mld_emlsr_one_link = !!atoi(pos);
+@@ -410,7 +410,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  #ifdef CONFIG_IEEE80211BN
+ --- a/src/ap/ap_config.h
+ +++ b/src/ap/ap_config.h
+-@@ -1032,6 +1032,16 @@ struct hostapd_bss_config {
++@@ -1034,6 +1034,16 @@ struct hostapd_bss_config {
+  	bool mld_emlmr;
+  	bool mld_emlsr_one_link;
+  
+@@ -427,7 +427,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  #ifdef CONFIG_TESTING_OPTIONS
+  	/*
+  	 * If set indicate the AP as disabled in the RNR element included in the
+-@@ -1537,6 +1547,11 @@ void hostapd_config_free_bss(struct host
++@@ -1558,6 +1568,11 @@ void hostapd_config_free_bss(struct host
+  void hostapd_config_free(struct hostapd_config *conf);
+  int hostapd_maclist_found(struct mac_acl_entry *list, int num_entries,
+  			  const u8 *addr, struct vlan_description *vlan_id);
+diff --git a/package/network/services/hostapd/patches/963-AP-MLD-give-a-non-AP-MLD-its-own-EPCS-EDCA-parameters.patch b/package/network/services/hostapd/patches/963-AP-MLD-give-a-non-AP-MLD-its-own-EPCS-EDCA-parameters.patch
+index 611bf8a..9df0d92 100644
+--- a/package/network/services/hostapd/patches/963-AP-MLD-give-a-non-AP-MLD-its-own-EPCS-EDCA-parameters.patch
++++ b/package/network/services/hostapd/patches/963-AP-MLD-give-a-non-AP-MLD-its-own-EPCS-EDCA-parameters.patch
+@@ -250,7 +250,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  {
+ --- a/src/ap/ap_config.h
+ +++ b/src/ap/ap_config.h
+-@@ -70,6 +70,17 @@ struct mac_acl_entry {
++@@ -72,6 +72,17 @@ struct mac_acl_entry {
+  	struct vlan_description vlan_id;
+  };
+  
+@@ -268,7 +268,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  struct hostapd_radius_servers;
+  struct ft_remote_r0kh;
+  struct ft_remote_r1kh;
+-@@ -1035,9 +1046,10 @@ struct hostapd_bss_config {
++@@ -1037,9 +1048,10 @@ struct hostapd_bss_config {
+  	/* EPCS priority access of the AP MLD (IEEE Std 802.11be-2024, 35.16):
+  	 * the MLD addresses of the authorized non-AP MLDs, and the EPCS EDCA
+  	 * parameter set of the link in ACI order, which applies per AC where
+@@ -281,7 +281,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	int num_epcs_sta;
+  	struct hostapd_wmm_ac_params epcs_ac_params[4];
+  	u16 epcs_ac_keys;
+-@@ -1552,6 +1564,11 @@ void hostapd_epcs_ac_params(const struct
++@@ -1573,6 +1585,11 @@ void hostapd_epcs_ac_params(const struct
+  			    struct hostapd_wmm_ac_params *params);
+  bool hostapd_epcs_ac_params_higher(const struct hostapd_wmm_ac_params *epcs,
+  				   const struct hostapd_wmm_ac_params *adv);
+diff --git a/package/network/services/hostapd/patches/965-AP-run-the-CAC-of-a-DFS-channel-after-a-channel-switch.patch b/package/network/services/hostapd/patches/965-AP-run-the-CAC-of-a-DFS-channel-after-a-channel-switch.patch
+index 038f4ad..aad3482 100644
+--- a/package/network/services/hostapd/patches/965-AP-run-the-CAC-of-a-DFS-channel-after-a-channel-switch.patch
++++ b/package/network/services/hostapd/patches/965-AP-run-the-CAC-of-a-DFS-channel-after-a-channel-switch.patch
+@@ -58,7 +58,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ +++ b/src/ap/beacon.c
+ @@ -691,6 +691,12 @@ static u8 * hostapd_eid_max_cs_time(stru
+  	 */
+- 	switch_time = USEC_TO_TU(1000 * 1000) + 2 * hapd->iconf->beacon_int;
++ 	switch_time = USEC_TO_TU(2 * 1000 * 1000) + 2 * hapd->iconf->beacon_int;
+  
+ +	/* The first Beacon frame on a DFS channel follows the CAC that the
+ +	 * driver runs after the switch */
+@@ -278,14 +278,14 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  #endif /* DFS_H */
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -1459,6 +1459,8 @@ void hostapd_event_ch_switch(struct host
++@@ -1452,6 +1452,8 @@ void hostapd_event_ch_switch(struct host
+  		wpa_msg(hapd->msg_ctx, MSG_INFO, AP_CSA_FINISHED
+  			"freq=%d dfs=%d", freq, is_dfs);
+  		hostapd_ubus_notify_csa(hapd, freq);
+ +		if (!hostapd_csa_in_progress(hapd->iface))
+ +			hapd->iface->csa_cac = 0;
+  #ifdef CONFIG_IEEE80211AX
+- 		hostapd_postponed_switches_start(hapd->iface->interfaces);
++ 		hostapd_postponed_switches_start(hapd->iface);
+  #endif /* CONFIG_IEEE80211AX */
+ --- a/src/ap/hostapd.c
+ +++ b/src/ap/hostapd.c
+@@ -310,7 +310,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	ap_list_deinit(iface);
+  	sta_track_deinit(iface);
+  	airtime_policy_update_deinit(iface);
+-@@ -7172,6 +7179,15 @@ static int hostapd_switch_channel_start(
++@@ -7164,6 +7171,15 @@ static int hostapd_switch_channel_start(
+  		return -1;
+  	}
+  
+@@ -326,7 +326,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	hostapd_switch_crit_update_start(hapd, &crit_update, true);
+  	ret = hostapd_fill_csa_settings(hapd, settings);
+  	if (ret) {
+-@@ -7195,6 +7211,9 @@ static int hostapd_switch_channel_start(
++@@ -7187,6 +7203,9 @@ static int hostapd_switch_channel_start(
+  	}
+  
+  	hapd->csa_in_progress = 1;
+diff --git a/package/network/services/hostapd/patches/967-AP-add-broadcast-TWT-schedules.patch b/package/network/services/hostapd/patches/967-AP-add-broadcast-TWT-schedules.patch
+index 50c19db..9746a51 100644
+--- a/package/network/services/hostapd/patches/967-AP-add-broadcast-TWT-schedules.patch
++++ b/package/network/services/hostapd/patches/967-AP-add-broadcast-TWT-schedules.patch
+@@ -72,7 +72,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
+ --- a/hostapd/config_file.c
+ +++ b/hostapd/config_file.c
+-@@ -2474,6 +2474,25 @@ static bool get_hexstream(const char *va
++@@ -2475,6 +2475,25 @@ static bool get_hexstream(const char *va
+  #endif /* CONFIG_TESTING_OPTIONS */
+  
+  
+@@ -98,7 +98,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  static int hostapd_config_fill(struct hostapd_config *conf,
+  			       struct hostapd_bss_config *bss,
+  			       const char *buf, char *pos, int line)
+-@@ -3882,6 +3901,14 @@ static int hostapd_config_fill(struct ho
++@@ -3883,6 +3902,14 @@ static int hostapd_config_fill(struct ho
+  		conf->he_op.he_twt_required = atoi(pos);
+  	} else if (os_strcmp(buf, "he_twt_responder") == 0) {
+  		conf->he_op.he_twt_responder = atoi(pos);
+@@ -113,7 +113,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	} else if (os_strcmp(buf, "he_rts_threshold") == 0) {
+  		conf->he_op.he_rts_threshold = atoi(pos);
+  	} else if (os_strcmp(buf, "he_er_su_disable") == 0) {
+-@@ -5416,6 +5443,8 @@ static int hostapd_config_fill(struct ho
++@@ -5417,6 +5444,8 @@ static int hostapd_config_fill(struct ho
+  				   line, buf, pos);
+  			return 1;
+  		}
+@@ -444,7 +444,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ +#endif /* CONFIG_IEEE80211AX */
+ --- a/src/ap/ap_config.h
+ +++ b/src/ap/ap_config.h
+-@@ -1042,6 +1042,7 @@ struct hostapd_bss_config {
++@@ -1044,6 +1044,7 @@ struct hostapd_bss_config {
+  	bool mld_emlsr;
+  	bool mld_emlmr;
+  	bool mld_emlsr_one_link;
+@@ -452,7 +452,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  
+  	/* EPCS priority access of the AP MLD (IEEE Std 802.11be-2024, 35.16):
+  	 * the MLD addresses of the authorized non-AP MLDs, and the EPCS EDCA
+-@@ -1068,6 +1069,11 @@ struct hostapd_bss_config {
++@@ -1070,6 +1071,11 @@ struct hostapd_bss_config {
+  	bool mld_disabled_link_rx;
+  #endif /* CONFIG_TESTING_OPTIONS */
+  #endif /* CONFIG_IEEE80211BE */
+@@ -464,7 +464,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	int mbssid_index;
+  
+  	bool spp_amsdu;
+-@@ -1598,5 +1604,7 @@ int hostapd_config_sp_key_mgmt(const str
++@@ -1619,5 +1625,7 @@ int hostapd_config_sp_key_mgmt(const str
+  int hostapd_config_all_key_mgmt(const struct hostapd_bss_config *conf);
+  bool hostapd_config_sae_ext_key(const struct hostapd_bss_config *conf);
+  bool hostapd_pqc_enabled(const struct hostapd_bss_config *conf);
+@@ -577,7 +577,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	return ret;
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -2462,6 +2462,9 @@ static void hostapd_event_iface_unavaila
++@@ -2455,6 +2455,9 @@ static void hostapd_event_iface_unavaila
+  	/* Clear beacon_set_done so that the RNR and other beacon parameters
+  	 * are properly updated. */
+  	hapd->beacon_set_done = 0;
+diff --git a/package/network/services/hostapd/patches/975-AP-count-down-a-deleted-broadcast-TWT-schedule.patch b/package/network/services/hostapd/patches/975-AP-count-down-a-deleted-broadcast-TWT-schedule.patch
+index 728381d..d850d07 100644
+--- a/package/network/services/hostapd/patches/975-AP-count-down-a-deleted-broadcast-TWT-schedule.patch
++++ b/package/network/services/hostapd/patches/975-AP-count-down-a-deleted-broadcast-TWT-schedule.patch
+@@ -112,7 +112,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  }
+ --- a/src/ap/ap_config.h
+ +++ b/src/ap/ap_config.h
+-@@ -1607,4 +1607,8 @@ bool hostapd_pqc_enabled(const struct ho
++@@ -1628,4 +1628,8 @@ bool hostapd_pqc_enabled(const struct ho
+  struct broadcast_twt_param;
+  int hostapd_btwt_parse(const char *cmd, struct broadcast_twt_param *param);
+  
+@@ -123,7 +123,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  #endif /* HOSTAPD_CONFIG_H */
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -3207,6 +3207,12 @@ void hostapd_wpa_event(void *ctx, enum w
++@@ -3200,6 +3200,12 @@ void hostapd_wpa_event(void *ctx, enum w
+  			hapd, &data->ap_removal_timer_started);
+  		break;
+  #endif /* CONFIG_IEEE80211BE */
+diff --git a/package/network/services/hostapd/patches/978-MBSSID-use-the-BSSID-Index-for-the-AP-MLD-ID-and-the-Kno.patch b/package/network/services/hostapd/patches/978-MBSSID-use-the-BSSID-Index-for-the-AP-MLD-ID-and-the-Kno.patch
+index b5ff40b..f455fa9 100644
+--- a/package/network/services/hostapd/patches/978-MBSSID-use-the-BSSID-Index-for-the-AP-MLD-ID-and-the-Kno.patch
++++ b/package/network/services/hostapd/patches/978-MBSSID-use-the-BSSID-Index-for-the-AP-MLD-ID-and-the-Kno.patch
+@@ -22,7 +22,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
+ --- a/src/ap/hostapd.c
+ +++ b/src/ap/hostapd.c
+-@@ -8102,7 +8102,7 @@ u8 hostapd_get_mld_id(struct hostapd_dat
++@@ -8103,7 +8103,7 @@ u8 hostapd_get_mld_id(struct hostapd_dat
+  	if (!hapd->conf->mld_ap)
+  		return 255;
+  
+@@ -31,7 +31,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  }
+  
+  
+-@@ -8302,8 +8302,14 @@ u16 hostapd_get_punct_bitmap(struct host
++@@ -8303,8 +8303,14 @@ u16 hostapd_get_punct_bitmap(struct host
+  struct hostapd_data *
+  hostapd_get_mbssid_bss_by_idx(struct hostapd_data *hapd, size_t idx)
+  {
+diff --git a/package/network/services/hostapd/patches/990-AP-announce-the-restricted-TWT-schedules-of-a-BSS.patch b/package/network/services/hostapd/patches/990-AP-announce-the-restricted-TWT-schedules-of-a-BSS.patch
+index e429066..fa3db04 100644
+--- a/package/network/services/hostapd/patches/990-AP-announce-the-restricted-TWT-schedules-of-a-BSS.patch
++++ b/package/network/services/hostapd/patches/990-AP-announce-the-restricted-TWT-schedules-of-a-BSS.patch
+@@ -251,7 +251,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		/* BSS Color Change Announcement element */
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -3212,6 +3212,16 @@ void hostapd_wpa_event(void *ctx, enum w
++@@ -3205,6 +3205,16 @@ void hostapd_wpa_event(void *ctx, enum w
+  		hostapd_btwt_ended(hapd, data->btwt_ended.link_id,
+  				   data->btwt_ended.id);
+  		break;
+diff --git a/package/network/services/hostapd/patches/991-AP-create-a-broadcast-TWT-schedule-for-a-Demand-TWT.patch b/package/network/services/hostapd/patches/991-AP-create-a-broadcast-TWT-schedule-for-a-Demand-TWT.patch
+index 09f4254..758f9f2 100644
+--- a/package/network/services/hostapd/patches/991-AP-create-a-broadcast-TWT-schedule-for-a-Demand-TWT.patch
++++ b/package/network/services/hostapd/patches/991-AP-create-a-broadcast-TWT-schedule-for-a-Demand-TWT.patch
+@@ -55,7 +55,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
+ --- a/hostapd/config_file.c
+ +++ b/hostapd/config_file.c
+-@@ -3909,6 +3909,10 @@ static int hostapd_config_fill(struct ho
++@@ -3910,6 +3910,10 @@ static int hostapd_config_fill(struct ho
+  				   line, pos);
+  			return 1;
+  		}
+@@ -127,7 +127,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  # 1 = disabled
+ --- a/src/ap/ap_config.h
+ +++ b/src/ap/ap_config.h
+-@@ -1073,6 +1073,8 @@ struct hostapd_bss_config {
++@@ -1075,6 +1075,8 @@ struct hostapd_bss_config {
+  	bool he_btwt_disabled;
+  	struct broadcast_twt_param *btwt;
+  	size_t num_btwt;
+@@ -151,7 +151,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  #endif /* CONFIG_IEEE80211AX */
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -3217,6 +3217,11 @@ void hostapd_wpa_event(void *ctx, enum w
++@@ -3210,6 +3210,11 @@ void hostapd_wpa_event(void *ctx, enum w
+  				     data->btwt_members.id,
+  				     data->btwt_members.members);
+  		break;
+diff --git a/package/network/services/hostapd/patches/993-MLD-check-the-channel-of-each-switched-link-with-an-SA-Q.patch b/package/network/services/hostapd/patches/993-MLD-check-the-channel-of-each-switched-link-with-an-SA-Q.patch
+index 7d8dee0..44d6b9c 100644
+--- a/package/network/services/hostapd/patches/993-MLD-check-the-channel-of-each-switched-link-with-an-SA-Q.patch
++++ b/package/network/services/hostapd/patches/993-MLD-check-the-channel-of-each-switched-link-with-an-SA-Q.patch
+@@ -53,7 +53,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -1491,27 +1491,27 @@ void hostapd_event_ch_switch(struct host
++@@ -1484,27 +1484,27 @@ void hostapd_event_ch_switch(struct host
+  	    !(hapd->iface->drv_flags2 &
+  	      WPA_DRIVER_FLAGS2_SA_QUERY_OFFLOAD_AP)) {
+  		struct sta_info *sta;
+@@ -148,7 +148,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  #ifdef CONFIG_IEEE80211BE
+  	hostapd_cs_target_time_cancel(hapd);
+  #endif /* CONFIG_IEEE80211BE */
+-@@ -6563,7 +6546,9 @@ void hostapd_new_assoc_sta(struct hostap
++@@ -6555,7 +6538,9 @@ void hostapd_new_assoc_sta(struct hostap
+  	}
+  #endif /* CONFIG_IEEE80211BE */
+  
+@@ -159,7 +159,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  
+  #ifdef CONFIG_P2P
+  	if (sta->p2p_ie == NULL && !sta->no_p2p_set) {
+-@@ -7224,6 +7209,22 @@ void hostapd_cleanup_cs_params(struct ho
++@@ -7216,6 +7201,22 @@ void hostapd_cleanup_cs_params(struct ho
+  }
+  
+  
+@@ -182,7 +182,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  void hostapd_chan_switch_config(struct hostapd_data *hapd,
+  				struct hostapd_freq_params *freq_params)
+  {
+-@@ -7433,6 +7434,10 @@ static int hostapd_switch_channel_start(
++@@ -7425,6 +7426,10 @@ static int hostapd_switch_channel_start(
+  		return ret;
+  	}
+  
+@@ -193,7 +193,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	ret = hostapd_drv_switch_channel(hapd, settings);
+  	free_beacon_data(&settings->beacon_csa);
+  	free_beacon_data(&settings->beacon_after);
+-@@ -8229,24 +8234,140 @@ void hostapd_periodic_iface(struct hosta
++@@ -8230,24 +8235,140 @@ void hostapd_periodic_iface(struct hosta
+  
+  
+  #ifdef CONFIG_OCV
+diff --git a/package/network/services/hostapd/patches/994-AP-leave-a-deleted-R-TWT-schedule-out-of-the-respons.patch b/package/network/services/hostapd/patches/994-AP-leave-a-deleted-R-TWT-schedule-out-of-the-respons.patch
+index 833ad1b..1206885 100644
+--- a/package/network/services/hostapd/patches/994-AP-leave-a-deleted-R-TWT-schedule-out-of-the-respons.patch
++++ b/package/network/services/hostapd/patches/994-AP-leave-a-deleted-R-TWT-schedule-out-of-the-respons.patch
+@@ -49,7 +49,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		cca_pos = hostapd_eid_cca(hapd, tailpos);
+ --- a/src/ap/hostapd.c
+ +++ b/src/ap/hostapd.c
+-@@ -6758,6 +6758,9 @@ int hostapd_build_beacon_data(struct hos
++@@ -6750,6 +6750,9 @@ int hostapd_build_beacon_data(struct hos
+  	os_memcpy(beacon->sta_prof_cntdwn_offs, params.sta_prof_cntdwn_offs,
+  		  sizeof(beacon->sta_prof_cntdwn_offs));
+  #endif /* CONFIG_IEEE80211BE */
+diff --git a/package/network/services/hostapd/patches/998-AP-Keep-the-operating-channel-until-a-channel-switch-fi.patch b/package/network/services/hostapd/patches/998-AP-Keep-the-operating-channel-until-a-channel-switch-fi.patch
+index fbb419d..42b48d3 100644
+--- a/package/network/services/hostapd/patches/998-AP-Keep-the-operating-channel-until-a-channel-switch-fi.patch
++++ b/package/network/services/hostapd/patches/998-AP-Keep-the-operating-channel-until-a-channel-switch-fi.patch
+@@ -47,9 +47,9 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	switch (width) {
+  	case CHAN_WIDTH_80:
+  		chwidth = CONF_OPER_CHWIDTH_80MHZ;
+-@@ -1439,6 +1445,7 @@ void hostapd_event_ch_switch(struct host
+- 				VHT_CAP_SUPP_CHAN_WIDTH_160_80PLUS80MHZ;
+- 	}
++@@ -1432,6 +1438,7 @@ void hostapd_event_ch_switch(struct host
++ 	if (hapd->iconf->ieee80211ac)
++ 		hostapd_set_vht_capab_160(hapd->iconf, chwidth);
+  
+ +event:
+  	is_dfs = ieee80211_is_dfs(freq, hapd->iface->hw_features,
+@@ -57,7 +57,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  
+ --- a/src/ap/hostapd.c
+ +++ b/src/ap/hostapd.c
+-@@ -7209,6 +7209,14 @@ void hostapd_cleanup_cs_params(struct ho
++@@ -7201,6 +7201,14 @@ void hostapd_cleanup_cs_params(struct ho
+  #ifdef CONFIG_IEEE80211BE
+  	hostapd_cs_target_time_cancel(hapd);
+  #endif /* CONFIG_IEEE80211BE */
+diff --git a/package/network/services/hostapd/patches/999-AP-MLD-Update-the-beacons-of-a-link-counting-a-channel-sw.patch b/package/network/services/hostapd/patches/999-AP-MLD-Update-the-beacons-of-a-link-counting-a-channel-sw.patch
+index 0660e6c..f63319f 100644
+--- a/package/network/services/hostapd/patches/999-AP-MLD-Update-the-beacons-of-a-link-counting-a-channel-sw.patch
++++ b/package/network/services/hostapd/patches/999-AP-MLD-Update-the-beacons-of-a-link-counting-a-channel-sw.patch
+@@ -62,7 +62,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  					   struct cca_settings *settings)
+ --- a/src/ap/drv_callbacks.c
+ +++ b/src/ap/drv_callbacks.c
+-@@ -1462,6 +1462,9 @@ event:
++@@ -1455,6 +1455,9 @@ event:
+  	    freq == hapd->cs_freq_params.freq) {
+  		hostapd_cleanup_cs_params(hapd);
+  		ieee802_11_set_beacon(hapd);
+@@ -82,7 +82,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  }
+  
+  
+-@@ -7064,17 +7065,67 @@ hostapd_chan_width_from_freq_params(stru
++@@ -7056,17 +7057,67 @@ hostapd_chan_width_from_freq_params(stru
+  }
+  
+  
+@@ -152,7 +152,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	if (!iface || !iface->freq || hapd->csa_in_progress)
+  		return -1;
+  
+-@@ -7149,51 +7200,70 @@ static int hostapd_fill_csa_settings(str
++@@ -7141,51 +7192,70 @@ static int hostapd_fill_csa_settings(str
+  
+  	settings->freq_params.channel = chan;
+  
+@@ -257,7 +257,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  
+  
+  void hostapd_cleanup_cs_params(struct hostapd_data *hapd)
+-@@ -7339,6 +7409,7 @@ hostapd_switch_crit_update_end(struct ho
++@@ -7331,6 +7401,7 @@ hostapd_switch_crit_update_end(struct ho
+  
+  	if (!ret) {
+  		hostapd_mld_beacons_update(hapd);
+diff --git a/package/network/services/hostapd/src/src/ap/ubus.c b/package/network/services/hostapd/src/src/ap/ubus.c
+index 52cc0cf..61aa08b 100644
+--- a/package/network/services/hostapd/src/src/ap/ubus.c
++++ b/package/network/services/hostapd/src/src/ap/ubus.c
+@@ -1403,6 +1403,36 @@ static void switch_chan_fallback_cb(void *eloop_data, void *user_ctx)
+ }
+ 
+ #ifdef NEED_AP_MLME
++static bool
++hostapd_switch_chan_keeps_block(struct hostapd_iface *iface,
++				const struct hostapd_freq_params *params,
++				int conf_bandwidth)
++{
++	int conf_center_freq1 = iface->freq +
++		5 * (hostapd_get_oper_centr_freq_seg0_idx(iface->conf) -
++		     iface->conf->channel);
++
++	return params->bandwidth == conf_bandwidth &&
++	       params->center_freq1 == conf_center_freq1;
++}
++
++static bool
++hostapd_switch_chan_punct_valid(const struct hostapd_freq_params *params)
++{
++	int start_freq = params->center_freq1 - params->bandwidth / 2;
++
++	if (!params->eht_enabled)
++		return false;
++
++	if (params->freq < start_freq ||
++	    params->freq >= start_freq + params->bandwidth)
++		return false;
++
++	return is_punct_bitmap_valid(params->bandwidth,
++				     (params->freq - start_freq) / 20,
++				     params->punct_bitmap);
++}
++
+ static int
+ hostapd_switch_chan(struct ubus_context *ctx, struct ubus_object *obj,
+ 		    struct ubus_request_data *req, const char *method,
+@@ -1423,6 +1453,7 @@ hostapd_switch_chan(struct ubus_context *ctx, struct ubus_object *obj,
+ 	};
+ 	u8 chwidth = hostapd_get_oper_chwidth(iconf);
+ 	struct hostapd_channel_info info;
++	int conf_bandwidth;
+ 	u8 seg0 = 0, seg1 = 0;
+ 	int ret = UBUS_STATUS_OK;
+ 	int i;
+@@ -1432,20 +1463,24 @@ hostapd_switch_chan(struct ubus_context *ctx, struct ubus_object *obj,
+ 	if (!tb[CSA_FREQ])
+ 		return UBUS_STATUS_INVALID_ARGUMENT;
+ 
+-	switch (iconf->vht_oper_chwidth) {
+-	case CHANWIDTH_USE_HT:
++	switch (chwidth) {
++	case CONF_OPER_CHWIDTH_USE_HT:
+ 		if (iconf->secondary_channel)
+ 			css.freq_params.bandwidth = 40;
+ 		else
+ 			css.freq_params.bandwidth = 20;
+ 		break;
+-	case CHANWIDTH_160MHZ:
++	case CONF_OPER_CHWIDTH_160MHZ:
+ 		css.freq_params.bandwidth = 160;
+ 		break;
++	case CONF_OPER_CHWIDTH_320MHZ:
++		css.freq_params.bandwidth = 320;
++		break;
+ 	default:
+ 		css.freq_params.bandwidth = 80;
+ 		break;
+ 	}
++	conf_bandwidth = css.freq_params.bandwidth;
+ 
+ 	css.freq_params.freq = blobmsg_get_u32(tb[CSA_FREQ]);
+ 
+@@ -1464,23 +1499,35 @@ hostapd_switch_chan(struct ubus_context *ctx, struct ubus_object *obj,
+ 	SET_CSA_SETTING(CSA_VHT, freq_params.vht_enabled, bool);
+ 	SET_CSA_SETTING(CSA_HE, freq_params.he_enabled, bool);
+ 	SET_CSA_SETTING(CSA_BLOCK_TX, block_tx, bool);
++	css.freq_params.eht_enabled = iconf->ieee80211be &&
++				      css.freq_params.he_enabled;
+ 
+ 	css.freq_params.channel = hostapd_hw_get_channel(hapd, css.freq_params.freq);
+ 	if (!css.freq_params.channel)
+ 		return UBUS_STATUS_NOT_SUPPORTED;
+ 
+ 	switch (css.freq_params.bandwidth) {
++	case 320:
++		chwidth = CONF_OPER_CHWIDTH_320MHZ;
++		break;
+ 	case 160:
+-		chwidth = CHANWIDTH_160MHZ;
++		chwidth = CONF_OPER_CHWIDTH_160MHZ;
+ 		break;
+ 	case 80:
+-		chwidth = css.freq_params.center_freq2 ? CHANWIDTH_80P80MHZ : CHANWIDTH_80MHZ;
++		chwidth = css.freq_params.center_freq2 ? CONF_OPER_CHWIDTH_80P80MHZ : CONF_OPER_CHWIDTH_80MHZ;
+ 		break;
+ 	default:
+-		chwidth = CHANWIDTH_USE_HT;
++		chwidth = CONF_OPER_CHWIDTH_USE_HT;
+ 		break;
+ 	}
+ 
++	if (css.freq_params.center_freq1 &&
++	    ieee80211_freq_to_chan(css.freq_params.center_freq1, &seg0) == NUM_HOSTAPD_MODES)
++		return UBUS_STATUS_INVALID_ARGUMENT;
++	if (css.freq_params.center_freq2 &&
++	    ieee80211_freq_to_chan(css.freq_params.center_freq2, &seg1) == NUM_HOSTAPD_MODES)
++		return UBUS_STATUS_INVALID_ARGUMENT;
++
+ 	info = (struct hostapd_channel_info) {
+ 		.mode = iconf->hw_mode,
+ 		.freq = css.freq_params.freq,
+@@ -1495,12 +1542,25 @@ hostapd_switch_chan(struct ubus_context *ctx, struct ubus_object *obj,
+ 		.oper_chwidth = chwidth,
+ 		.center_segment0 = seg0,
+ 		.center_segment1 = seg1,
+-		.vht.caps = iconf->vht_capab,
++		.vht.caps = iconf->vht_capab | iconf->vht_capab_160,
+ 		.he.cap = mode ? &mode->he_capab[IEEE80211_MODE_AP] : NULL,
+ 		.eht.cap = mode ? &mode->eht_capab[IEEE80211_MODE_AP] : NULL,
+ 		.eht.punct_bitmap = hostapd_get_punct_bitmap(hapd, false),
+ 	};
+-	hostapd_set_freq_params(&css.freq_params, &info);
++	if (hostapd_set_freq_params(&css.freq_params, &info))
++		return UBUS_STATUS_INVALID_ARGUMENT;
++
++	if (css.freq_params.punct_bitmap &&
++	    !hostapd_switch_chan_keeps_block(hapd->iface, &css.freq_params,
++					     conf_bandwidth)) {
++		info.eht.punct_bitmap = 0;
++		if (hostapd_set_freq_params(&css.freq_params, &info))
++			return UBUS_STATUS_INVALID_ARGUMENT;
++	}
++
++	if (css.freq_params.punct_bitmap &&
++	    !hostapd_switch_chan_punct_valid(&css.freq_params))
++		return UBUS_STATUS_INVALID_ARGUMENT;
+ 
+ 	for (i = 0; i < hapd->iface->num_bss && !ret; i++) {
+ 		struct hostapd_data *bss = hapd->iface->bss[i];
+diff --git a/package/network/services/hostapd/src/src/ap/ucode.c b/package/network/services/hostapd/src/src/ap/ucode.c
+index 20aa5a0..278d744 100644
+--- a/package/network/services/hostapd/src/src/ap/ucode.c
++++ b/package/network/services/hostapd/src/src/ap/ucode.c
+@@ -301,8 +301,8 @@ __uc_hostapd_bss_stop(struct hostapd_data *hapd)
+ 	if (!hapd->started)
+ 		return 0;
+ 
+-	/* The BSS would start again on the channel that the set leaves */
+-	if (tx_bss != hapd && tx_bss->csa_in_progress)
++	/* The BSS would start again on the channel that the switch leaves */
++	if (hapd->csa_in_progress || tx_bss->csa_in_progress)
+ 		return -1;
+ 
+ 	if (hostapd_mbssid_profile_drop(hapd))
+@@ -325,7 +325,7 @@ __uc_hostapd_bss_stop(struct hostapd_data *hapd)
+ 
+ 	hostapd_free_hapd_data(hapd);
+ #if defined(NEED_AP_MLME) && defined(CONFIG_IEEE80211AX)
+-	hostapd_postponed_switches_start(iface->interfaces);
++	hostapd_postponed_switches_start(iface);
+ #endif
+ 	return 0;
+ }
+@@ -975,12 +975,18 @@ uc_hostapd_iface_switch_channel(uc_vm_t *vm, size_t nargs)
+ 		csa.freq_params.center_freq1 = intval;
+ 	if ((intval = ucv_int64_get(ucv_object_get(info, "center_freq2", NULL))) && !errno)
+ 		csa.freq_params.center_freq2 = intval;
++	if (csa.freq_params.bandwidth == 20 && !csa.freq_params.center_freq1)
++		csa.freq_params.center_freq1 = csa.freq_params.freq;
+ 
+ 	/* mac80211 completes the switch only if every BSS of the radio
+ 	 * takes part */
+ 	for (i = 0; i < iface->num_bss && !ret; i++)
+ 		ret = hostapd_switch_channel(iface->bss[i], &csa);
+ 
++	intval = ucv_int64_get(ucv_object_get(info, "vht_capab_160", NULL));
++	if (!ret && !errno)
++		conf->vht_capab_160 = intval & VHT_CAP_160MHZ;
++
+ 	return ucv_boolean_new(!ret);
+ }
+ 
+diff --git a/package/network/services/hostapd/src/src/utils/ucode.c b/package/network/services/hostapd/src/src/utils/ucode.c
+index 354b75e..1dfcc99 100644
+--- a/package/network/services/hostapd/src/src/utils/ucode.c
++++ b/package/network/services/hostapd/src/src/utils/ucode.c
+@@ -174,11 +174,12 @@ uc_value_t *uc_wpa_freq_info(uc_vm_t *vm, size_t nargs)
+ 	ucv_object_add(ret, "frequency", ucv_int64_new(freq_val));
+ 	ucv_object_add(ret, "oper_chwidth", ucv_int64_new(chanwidth));
+ 
+-	if (!sec_channel)
++	if (!sec_channel && chanwidth != CONF_OPER_CHWIDTH_USE_HT)
+ 		return ret;
+ 
+-	if (freq_val < 3000) {
+-		ucv_object_add(ret, "center_seg0_idx", ucv_int64_new(0));
++	if (freq_val < 3000 || !sec_channel) {
++		ucv_object_add(ret, "center_seg0_idx",
++			       ucv_int64_new(freq_val < 3000 ? 0 : channel));
+ 		ucv_object_add(ret, "center_freq1",
+ 			       ucv_int64_new(freq_val + sec_channel * 10));
+ 		return ret;
+diff --git a/package/network/services/hostapd/src/wpa_supplicant/ucode.c b/package/network/services/hostapd/src/wpa_supplicant/ucode.c
+index 32cc344..5936686 100644
+--- a/package/network/services/hostapd/src/wpa_supplicant/ucode.c
++++ b/package/network/services/hostapd/src/wpa_supplicant/ucode.c
+@@ -11,6 +11,7 @@
+ #include "ctrl_iface.h"
+ #include "config.h"
+ #include "bss.h"
++#include "driver_i.h"
+ #include "ucode.h"
+ #include "offchannel.h"
+ #ifdef CONFIG_DPP
+@@ -131,6 +132,15 @@ void wpas_ucode_update_state(struct wpa_supplicant *wpa_s)
+ 	ucv_put(wpa_ucode_call(3));
+ }
+ 
++/* The width of the contiguous segment that holds the primary channel */
++static int wpas_ucode_ch_width(enum chan_width width)
++{
++	if (width == CHAN_WIDTH_80P80)
++		return 80;
++
++	return channel_width_to_int(width);
++}
++
+ void wpas_ucode_event(struct wpa_supplicant *wpa_s, int event, union wpa_event_data *data)
+ {
+ 	uc_value_t *val;
+@@ -157,6 +167,8 @@ void wpas_ucode_event(struct wpa_supplicant *wpa_s, int event, union wpa_event_d
+ 	ucv_object_add(val, "sec_chan_offset", ucv_int64_new(data->ch_switch.ch_offset));
+ 	ucv_object_add(val, "center_freq1", ucv_int64_new(data->ch_switch.cf1));
+ 	ucv_object_add(val, "center_freq2", ucv_int64_new(data->ch_switch.cf2));
++	ucv_object_add(val, "ch_width",
++		       ucv_int64_new(wpas_ucode_ch_width(data->ch_switch.ch_width)));
+ 	if (event == EVENT_LINK_CH_SWITCH_STARTED)
+ 		ucv_object_add(val, "link_id", ucv_int64_new(data->ch_switch.link_id));
+ 
+@@ -646,6 +658,26 @@ uc_wpas_iface_status_bss(uc_value_t *ret, struct wpa_bss *bss)
+ 	ucv_object_add(ret, "frequency", ucv_int64_new(bss->freq));
+ }
+ 
++/* The element of the BSS entry can be older than the channel the link uses */
++static void
++uc_wpas_iface_status_chandef(uc_value_t *ret, struct wpa_supplicant *wpa_s,
++			     int link_id, struct wpa_bss *bss)
++{
++	struct wpa_channel_info ci;
++
++	if (wpa_drv_channel_info(wpa_s, link_id, &ci) ||
++	    ci.frequency != (u32) bss->freq)
++		return;
++
++	ucv_object_add(ret, "ch_width",
++		       ucv_int64_new(wpas_ucode_ch_width(ci.chanwidth)));
++	if (ci.chanwidth == CHAN_WIDTH_20_NOHT ||
++	    ci.chanwidth == CHAN_WIDTH_20 ||
++	    ci.chanwidth == CHAN_WIDTH_40)
++		ucv_object_add(ret, "sec_chan_offset",
++			       ucv_int64_new(ci.sec_channel));
++}
++
+ static void
+ uc_wpas_iface_status_multi_ap(uc_vm_t *vm, uc_value_t *ret, struct wpa_supplicant *wpa_s)
+ {
+@@ -667,12 +699,14 @@ static uc_value_t *
+ uc_wpas_iface_status(uc_vm_t *vm, size_t nargs)
+ {
+ 	struct wpa_supplicant *wpa_s = uc_fn_thisval("wpas.iface");
++	bool chandef = ucv_is_truish(uc_fn_arg(0));
+ 	struct wpa_bss *bss;
+ 	uc_value_t *ret;
+ 
+ 	if (!wpa_s)
+ 		return NULL;
+ 
++	chandef = chandef && wpa_s->wpa_state == WPA_COMPLETED;
+ 	ret = ucv_object_new(vm);
+ 
+ 	ucv_object_add(ret, "state", ucv_string_new(wpa_supplicant_state_txt(wpa_s->wpa_state)));
+@@ -680,6 +714,8 @@ uc_wpas_iface_status(uc_vm_t *vm, size_t nargs)
+ 	bss = wpa_s->current_bss;
+ 	if (bss)
+ 		uc_wpas_iface_status_bss(ret, bss);
++	if (bss && chandef)
++		uc_wpas_iface_status_chandef(ret, wpa_s, -1, bss);
+ 
+ 	if (wpa_s->valid_links) {
+ 		unsigned int valid_links = wpa_s->valid_links;
+@@ -697,6 +733,8 @@ uc_wpas_iface_status(uc_vm_t *vm, size_t nargs)
+ 
+ 			link = ucv_object_new(vm);
+ 			uc_wpas_iface_status_bss(link, bss);
++			if (chandef)
++				uc_wpas_iface_status_chandef(link, wpa_s, i, bss);
+ 			ucv_array_set(links, i, link);
+ 		}
+ 
+@@ -712,6 +750,15 @@ uc_wpas_iface_status(uc_vm_t *vm, size_t nargs)
+ 
+ 		ucv_object_add(ret, "sec_chan_offset", ucv_int64_new(ifmsh->conf->secondary_channel));
+ 		ucv_object_add(ret, "frequency", ucv_int64_new(ifmsh->freq));
++
++		if (chandef) {
++			struct wpa_channel_info ci;
++
++			if (!wpa_drv_channel_info(wpa_s, -1, &ci) &&
++			    ci.frequency == (u32) ifmsh->freq)
++				ucv_object_add(ret, "ch_width",
++					       ucv_int64_new(wpas_ucode_ch_width(ci.chanwidth)));
++		}
+ 	}
+ #endif
+ 
+diff --git a/package/system/apk/Makefile b/package/system/apk/Makefile
+index d562ee0..cad0a11 100644
+--- a/package/system/apk/Makefile
++++ b/package/system/apk/Makefile
+@@ -1,14 +1,14 @@
+ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=apk
+-PKG_RELEASE:=5
++PKG_RELEASE:=1
+ 
+ PKG_SOURCE_URL=https://gitlab.alpinelinux.org/alpine/apk-tools.git
+ PKG_SOURCE_PROTO:=git
+-PKG_SOURCE_VERSION:=b5a31c0d865342ad80be10d68f1bb3d3ad9b0866
+-PKG_MIRROR_HASH:=bdb70571302d4baeafd4558522a49ce4c834c2acb51b954a19a3eea7f20b01b7
++PKG_SOURCE_VERSION:=ad83904cb7ce27acf3e132846026e6d148f32727
++PKG_MIRROR_HASH:=2c87d8a5216ed6b1c3f896b51c1c95a6d8893e0455d4dcc53e0b8e2b67a9855d
+ 
+-PKG_VERSION=3.0.5
++PKG_VERSION:=3.0.10_git20261208
+ 
+ PKG_MAINTAINER:=Paul Spooren <mail@aparcar.org>
+ PKG_LICENSE:=GPL-2.0-only
+diff --git a/package/system/apk/patches/0001-openwrt-move-layer-db-to-temp-folder.patch b/package/system/apk/patches/0001-openwrt-move-layer-db-to-temp-folder.patch
+index 56cf1b7..e231702 100644
+--- a/package/system/apk/patches/0001-openwrt-move-layer-db-to-temp-folder.patch
++++ b/package/system/apk/patches/0001-openwrt-move-layer-db-to-temp-folder.patch
+@@ -1,16 +1,16 @@
+-From 9918c683fcc2f148328332d58d030ec5750a1473 Mon Sep 17 00:00:00 2001
++From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+ From: Paul Spooren <mail@aparcar.org>
+ Date: Sat, 19 Feb 2022 17:20:37 +0100
+-Subject: [PATCH 1/4] openwrt: move layer db to temp folder
++Subject: [PATCH] openwrt: move layer db to temp folder
+ 
+ Signed-off-by: Paul Spooren <mail@aparcar.org>
+ ---
+- src/database.c | 2 +-
++ libapk/database.c | 2 +-
+  1 file changed, 1 insertion(+), 1 deletion(-)
+ 
+---- a/src/database.c
+-+++ b/src/database.c
+-@@ -1935,7 +1935,7 @@ const char *apk_db_layer_name(int layer)
++--- a/libapk/database.c
+++++ b/libapk/database.c
++@@ -2027,7 +2027,7 @@ const char *apk_db_layer_name(int layer)
+  {
+  	switch (layer) {
+  	case APK_DB_LAYER_ROOT: return "lib/apk/db";
+diff --git a/package/system/apk/patches/0002-openwrt-wiki-help-link.patch b/package/system/apk/patches/0002-openwrt-wiki-help-link.patch
+index dd64667..1a6293c 100644
+--- a/package/system/apk/patches/0002-openwrt-wiki-help-link.patch
++++ b/package/system/apk/patches/0002-openwrt-wiki-help-link.patch
+@@ -1,6 +1,6 @@
+---- a/src/genhelp_apk.lua
+-+++ b/src/genhelp_apk.lua
+-@@ -65,7 +65,7 @@ local function render_options(doc, out,
++--- a/src/help/gen_help.lua
+++++ b/src/help/gen_help.lua
++@@ -62,7 +62,7 @@ local function render_options(doc, out,
+  end
+  
+  local function render_footer(doc, out)
+diff --git a/package/system/apk/patches/0010-app_list-add-full-print.patch b/package/system/apk/patches/0010-app_list-add-full-print.patch
+index f060931..da34aa8 100644
+--- a/package/system/apk/patches/0010-app_list-add-full-print.patch
++++ b/package/system/apk/patches/0010-app_list-add-full-print.patch
+@@ -1,4 +1,4 @@
+-From f74ca42e0fa5bf131644a46d8259edd493bf072c Mon Sep 17 00:00:00 2001
++From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+ From: Christian Marangi <ansuelsmth@gmail.com>
+ Date: Wed, 23 Oct 2024 01:11:01 +0200
+ Subject: [PATCH] app_list: add full print
+@@ -7,12 +7,12 @@ Add full print variant to dump info about each package.
+ 
+ Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
+ ---
+- src/app_list.c | 42 +++++++++++++++++++++++++++++++++++++++++-
+- 1 file changed, 41 insertions(+), 1 deletion(-)
++ src/app_list.c | 44 ++++++++++++++++++++++++++++++++++++++++++++
++ 1 file changed, 44 insertions(+)
+ 
+ --- a/src/app_list.c
+ +++ b/src/app_list.c
+-@@ -49,12 +49,51 @@ struct list_ctx {
++@@ -50,12 +50,51 @@ struct list_ctx {
+  	unsigned int match_providers : 1;
+  	unsigned int match_depends : 1;
+  	unsigned int manifest : 1;
+@@ -64,7 +64,7 @@ Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
+  	if (ctx->manifest) {
+  		printf("%s " BLOB_FMT "\n", pkg->name->name, BLOB_PRINTF(*pkg->version));
+  		return;
+-@@ -96,6 +135,7 @@ static void print_package(const struct a
++@@ -97,6 +136,7 @@ static void print_package(const struct a
+  	OPT(OPT_LIST_depends,		APK_OPT_SH("d") "depends") \
+  	OPT(OPT_LIST_installed,		APK_OPT_SH("I")) \
+  	OPT(OPT_LIST_manifest,		"manifest") \
+@@ -72,7 +72,7 @@ Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
+  	OPT(OPT_LIST_origin,		APK_OPT_SH("o") "origin") \
+  	OPT(OPT_LIST_orphaned,		APK_OPT_SH("O")) \
+  	OPT(OPT_LIST_providers,		APK_OPT_SH("P") "providers") \
+-@@ -109,6 +149,9 @@ static int list_parse_option(void *pctx,
++@@ -110,6 +150,9 @@ static int list_parse_option(void *pctx,
+  	struct apk_query_spec *qs = &ac->query;
+  
+  	switch (opt) {
+@@ -82,11 +82,11 @@ Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
+  	case OPT_LIST_available:
+  		qs->filter.available = 1;
+  		break;
+-@@ -117,6 +160,7 @@ static int list_parse_option(void *pctx,
++@@ -118,6 +161,7 @@ static int list_parse_option(void *pctx,
+  		break;
+  	case OPT_LIST_installed:
+  	installed:
+ +		ctx->installed = 1;
+  		qs->filter.installed = 1;
+- 		ac->open_flags |= APK_OPENF_NO_SYS_REPOS;
+  		break;
++ 	case OPT_LIST_manifest:
+diff --git a/package/system/apk/patches/0011-genhelp-reproducible-gzip.patch b/package/system/apk/patches/0011-genhelp-reproducible-gzip.patch
+deleted file mode 100644
+index f6684f2..0000000
+--- a/package/system/apk/patches/0011-genhelp-reproducible-gzip.patch
++++ /dev/null
+@@ -1,11 +0,0 @@
+---- a/src/genhelp.lua
+-+++ b/src/genhelp.lua
+-@@ -168,7 +168,7 @@ function scapp:compress(data)
+- 		f:write(data)
+- 		f:close()
+-
+--		local p = io.popen(('gzip -%d < %s'):format(level, tmp), 'r')
+-+		local p = io.popen(('gzip -n%d < %s'):format(level, tmp), 'r')
+- 		if p ~= nil then
+- 			ret = p:read("*all")
+- 			p:close()
+diff --git a/package/system/apk/patches/0012-crypto_openssl-use-deterministic-ECDSA-signatures.patch b/package/system/apk/patches/0012-crypto_openssl-use-deterministic-ECDSA-signatures.patch
+index 225ba69..d9ceafb 100644
+--- a/package/system/apk/patches/0012-crypto_openssl-use-deterministic-ECDSA-signatures.patch
++++ b/package/system/apk/patches/0012-crypto_openssl-use-deterministic-ECDSA-signatures.patch
+@@ -1,4 +1,6 @@
++From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+ From: John Crispin <john@phrozen.org>
++Date: Tue, 8 Dec 2026 16:18:58 +0100
+ Subject: [PATCH] crypto_openssl: use deterministic ECDSA signatures
+ 
+ ECDSA signatures use a random nonce, so signing the same data twice
+@@ -18,16 +20,14 @@ Tested against the P-256 test vectors in RFC 6979 appendix A.2.5
+ 
+ Signed-off-by: John Crispin <john@phrozen.org>
+ ---
+- src/crypto_openssl.c | 232 ++++++++++++++++++++++++++++++++++++++++++++++++++-
+- 1 file changed, 231 insertions(+), 1 deletion(-)
++ libapk/crypto_openssl.c | 235 +++++++++++++++++++++++++++++++++++++++-
++ 1 file changed, 233 insertions(+), 2 deletions(-)
+ 
+-diff --git a/src/crypto_openssl.c b/src/crypto_openssl.c
+-index 14fe5d6..6f63b63 100644
+---- a/src/crypto_openssl.c
+-+++ b/src/crypto_openssl.c
+-@@ -11,6 +11,16 @@
+- #include <openssl/engine.h>
+- #endif
++--- a/libapk/crypto_openssl.c
+++++ b/libapk/crypto_openssl.c
++@@ -6,6 +6,16 @@
++ #include <openssl/crypto.h>
++ #include <openssl/evp.h>
+  
+ +#if defined(LIBRESSL_VERSION_NUMBER)
+ +#define APK_ECDSA_RFC6979_METHOD
+@@ -39,10 +39,10 @@ index 14fe5d6..6f63b63 100644
+ +#include <openssl/core_names.h>
+ +#endif
+ +
++ #include "apk_internal.h"
+  #include "apk_crypto.h"
+- 
+- // Copmatibility with older openssl
+-@@ -164,6 +174,221 @@ int apk_digest_ctx_final(struct apk_digest_ctx *dctx, struct apk_digest *d)
++ #include "apk_io.h"
++@@ -126,6 +136,220 @@ int apk_digest_ctx_final(struct apk_dige
+  	return 0;
+  }
+  
+@@ -211,6 +211,12 @@ index 14fe5d6..6f63b63 100644
+ +	return ret;
+ +}
+ +
+++static void apk_rfc6979_free(void)
+++{
+++	EC_KEY_METHOD_free(apk_rfc6979_method);
+++	apk_rfc6979_method = NULL;
+++}
+++
+ +static void apk_rfc6979_init(void)
+ +{
+ +	const EC_KEY_METHOD *def = EC_KEY_OpenSSL();
+@@ -223,12 +229,7 @@ index 14fe5d6..6f63b63 100644
+ +	if (!apk_rfc6979_method) return;
+ +	EC_KEY_METHOD_get_sign(def, &apk_ecdsa_sign_default, &apk_ecdsa_sign_setup_default, &sign_sig);
+ +	EC_KEY_METHOD_set_sign(apk_rfc6979_method, apk_rfc6979_sign, apk_rfc6979_sign_setup, sign_sig);
+-+}
+-+
+-+static void apk_rfc6979_free(void)
+-+{
+-+	EC_KEY_METHOD_free(apk_rfc6979_method);
+-+	apk_rfc6979_method = NULL;
+++	atexit(apk_rfc6979_free);
+ +}
+ +
+ +static int apk_sign_deterministic(EVP_PKEY_CTX *pctx, EVP_PKEY *pkey)
+@@ -241,7 +242,6 @@ index 14fe5d6..6f63b63 100644
+ +}
+ +#elif defined(APK_ECDSA_RFC6979_PARAM)
+ +static void apk_rfc6979_init(void) {}
+-+static void apk_rfc6979_free(void) {}
+ +
+ +static int apk_sign_deterministic(EVP_PKEY_CTX *pctx, EVP_PKEY *pkey)
+ +{
+@@ -257,14 +257,26 @@ index 14fe5d6..6f63b63 100644
+ +}
+ +#else
+ +static void apk_rfc6979_init(void) {}
+-+static void apk_rfc6979_free(void) {}
+ +static int apk_sign_deterministic(EVP_PKEY_CTX *pctx, EVP_PKEY *pkey) { return 0; }
+ +#endif
+ +
+  static int apk_pkey_init(struct apk_pkey *pkey, EVP_PKEY *key)
+  {
+- 	unsigned char dig[EVP_MAX_MD_SIZE], *pub = NULL;
+-@@ -210,8 +435,11 @@ int apk_pkey_load(struct apk_pkey *pkey, int dirfd, const char *fn, int priv)
++ 	unsigned char dig[EVP_MAX_MD_SIZE], raw[4096], *pub = NULL;
++@@ -193,9 +417,11 @@ static const EVP_MD *apk_pkey_digest(str
++ int apk_sign_msg(struct apk_digest_ctx *dctx, struct apk_pkey *pkey, uint8_t alg, apk_blob_t msg, void *sig, size_t *siglen)
++ {
++ 	EVP_MD_CTX *mdctx = ossl_mdctx(dctx);
+++	EVP_PKEY_CTX *pctx;
++ 
++ 	if (EVP_MD_CTX_reset(mdctx) != 1 ||
++-	    EVP_DigestSignInit(mdctx, NULL, apk_pkey_digest(pkey, alg), NULL, ossl_pkey(pkey)) != 1)
+++	    EVP_DigestSignInit(mdctx, &pctx, apk_pkey_digest(pkey, alg), NULL, ossl_pkey(pkey)) != 1 ||
+++	    apk_sign_deterministic(pctx, ossl_pkey(pkey)) != 0)
++ 		return -APKE_CRYPTO_ERROR;
++ 	if (EVP_DigestSign(mdctx, sig, siglen, (const unsigned char *) msg.ptr, msg.len) != 1)
++ 		return -APKE_SIGNATURE_GEN_FAILURE;
++@@ -246,8 +472,11 @@ int apk_digest_ctx_reset(struct apk_dige
+  
+  int apk_sign_start(struct apk_digest_ctx *dctx, uint8_t alg, struct apk_pkey *pkey)
+  {
+@@ -277,17 +289,9 @@ index 14fe5d6..6f63b63 100644
+  		return -APKE_CRYPTO_ERROR;
+  	dctx->alg = alg;
+  	return 0;
+-@@ -243,6 +471,7 @@ int apk_verify(struct apk_digest_ctx *dctx, void *sig, size_t len)
+- static void apk_crypto_cleanup(void)
+- {
+- 	free_algorithms();
+-+	apk_rfc6979_free();
+- 
+- #if OPENSSL_VERSION_NUMBER < 0x1010000fL || (defined(LIBRESSL_VERSION_NUMBER) && LIBRESSL_VERSION_NUMBER < 0x2070000fL)
+- 	EVP_cleanup();
+-@@ -266,4 +495,5 @@ void apk_crypto_init(void)
++@@ -302,4 +531,5 @@ void apk_crypto_init(void)
++ 	sha256 = EVP_sha256();
++ 	sha512 = EVP_sha512();
+  #endif
+- 
+- 	lookup_algorithms();
+ +	apk_rfc6979_init();
+  }
+diff --git a/package/system/apk/patches/0100-add-add-force-reinstall-option.patch b/package/system/apk/patches/0100-add-add-force-reinstall-option.patch
+index 829184b..d3e28f6 100644
+--- a/package/system/apk/patches/0100-add-add-force-reinstall-option.patch
++++ b/package/system/apk/patches/0100-add-add-force-reinstall-option.patch
+@@ -1,3 +1,4 @@
++From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+ From: Felix Fietkau <nbd@nbd.name>
+ Date: Sun, 8 Mar 2026 13:41:16 +0000
+ Subject: [PATCH] add: add --force-reinstall option
+@@ -7,10 +8,26 @@ Only the named packages are reinstalled, not their dependencies.
+ 
+ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+ ---
++ doc/apk-add.8.scd | 4 ++++
++ src/app_add.c     | 8 ++++++--
++ 2 files changed, 10 insertions(+), 2 deletions(-)
+ 
++--- a/doc/apk-add.8.scd
+++++ b/doc/apk-add.8.scd
++@@ -30,6 +30,10 @@ To later upgrade or downgrade back to a
++ *apk add* supports the commit options described in *apk*(8), as well as the
++ following options:
++ 
+++*--force-reinstall*
+++	Allow reinstalling already-installed packages without a version
+++	change. Only the named packages are reinstalled, not dependencies.
+++
++ *--initdb*
++ 	Initialize a new package database.
++ 
+ --- a/src/app_add.c
+ +++ b/src/app_add.c
+-@@ -24,6 +24,7 @@ struct add_ctx {
++@@ -25,6 +25,7 @@ struct add_ctx {
+  	OPT(OPT_ADD_initdb,	"initdb") \
+  	OPT(OPT_ADD_latest,	APK_OPT_SH("l") "latest") \
+  	OPT(OPT_ADD_no_chown,   "no-chown") \
+@@ -18,7 +35,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	OPT(OPT_ADD_upgrade,	APK_OPT_SH("u") "upgrade") \
+  	OPT(OPT_ADD_usermode,	"usermode") \
+  	OPT(OPT_ADD_virtual,	APK_OPT_ARG APK_OPT_SH("t") "virtual")
+-@@ -41,6 +42,9 @@ static int add_parse_option(void *ctx, s
++@@ -42,6 +43,9 @@ static int add_parse_option(void *ctx, s
+  	case OPT_ADD_latest:
+  		actx->solver_flags |= APK_SOLVERF_LATEST;
+  		break;
+@@ -28,7 +45,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	case OPT_ADD_upgrade:
+  		actx->solver_flags |= APK_SOLVERF_UPGRADE;
+  		break;
+-@@ -177,7 +181,7 @@ static int add_main(void *ctx, struct ap
++@@ -179,7 +183,7 @@ static int add_main(void *ctx, struct ap
+  			apk_deps_add(&world, &dep);
+  			apk_solver_set_name_flags(dep.name,
+  						  actx->solver_flags,
+@@ -37,7 +54,7 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  		}
+  	}
+  	if (actx->virtpkg) {
+-@@ -185,7 +189,7 @@ static int add_main(void *ctx, struct ap
++@@ -187,7 +191,7 @@ static int add_main(void *ctx, struct ap
+  		apk_deps_add(&world, &virtdep);
+  		apk_solver_set_name_flags(virtdep.name,
+  					  actx->solver_flags,
+@@ -46,16 +63,3 @@ Signed-off-by: Felix Fietkau <nbd@nbd.name>
+  	}
+  
+  	r = apk_solver_commit(db, 0, world);
+---- a/doc/apk-add.8.scd
+-+++ b/doc/apk-add.8.scd
+-@@ -30,6 +30,10 @@ To later upgrade or downgrade back to a
+- *apk add* supports the commit options described in *apk*(8), as well as the
+- following options:
+- 
+-+*--force-reinstall*
+-+	Allow reinstalling already-installed packages without a version
+-+	change. Only the named packages are reinstalled, not dependencies.
+-+
+- *--initdb*
+- 	Initialize a new package database.
+- 
+diff --git a/package/system/apk/patches/0101-io-add-support-for-libuclient-io_url.patch b/package/system/apk/patches/0101-io-add-support-for-libuclient-io_url.patch
+index 85884c0..3c97592 100644
+--- a/package/system/apk/patches/0101-io-add-support-for-libuclient-io_url.patch
++++ b/package/system/apk/patches/0101-io-add-support-for-libuclient-io_url.patch
+@@ -9,56 +9,26 @@ Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
+ ---
+  meson.build                  |   9 +-
+  meson_options.txt            |   2 +-
+- src/io_url_libuclient.c      | 135 +++++++++++
+- src/io_url_libuclient_spec.c | 437 +++++++++++++++++++++++++++++++++++
+- src/io_url_libuclient_spec.h |  18 ++
+- src/meson.build              |   8 +-
++ libapk/io_url_libuclient.c      | 135 +++++++++++
++ libapk/io_url_libuclient_spec.c | 437 +++++++++++++++++++++++++++++++++++
++ libapk/io_url_libuclient_spec.h |  18 ++
++ libapk/meson.build              |   8 +-
+  6 files changed, 604 insertions(+), 5 deletions(-)
+- create mode 100644 src/io_url_libuclient.c
+- create mode 100644 src/io_url_libuclient_spec.c
+- create mode 100644 src/io_url_libuclient_spec.h
++ create mode 100644 libapk/io_url_libuclient.c
++ create mode 100644 libapk/io_url_libuclient_spec.c
++ create mode 100644 libapk/io_url_libuclient_spec.h
+ 
+---- a/meson.build
+-+++ b/meson.build
+-@@ -32,6 +32,12 @@ endif
+- 
+- apk_deps = [ crypto_dep, zlib_dep, libzstd_dep ]
+- 
+-+if get_option('url_backend') == 'libuclient'
+-+	url_backend_dep = dependency('uclient')
+-+else
+-+	url_backend_dep = dependency('', required: false)
+-+endif
+-+
+- add_project_arguments('-D_GNU_SOURCE', language: 'c')
+- 
+- # Needed for 64-bit off_t and friends on glibc.
+-@@ -82,8 +88,7 @@ subdir('doc')
+- subdir('portability')
+- if get_option('url_backend') == 'libfetch'
+- 	subdir('libfetch')
+--else
+--	libfetch_dep = dependency('', required: false)
+-+	url_backend_dep = libfetch_dep
+- endif
+- subdir('src')
+- if lua_dep.found()
+---- a/meson_options.txt
+-+++ b/meson_options.txt
+-@@ -11,6 +11,6 @@ option('lua_version', description: 'Lua
+- option('minimal', description: 'Build with minimal set of commands', type: 'boolean', value: false)
+- option('python', description: 'Build python binding', type: 'feature', value: 'auto')
+- option('tests', description: 'Build tests', type: 'feature', value: 'auto')
+--option('url_backend', description: 'URL backend', type: 'combo', choices: ['libfetch', 'wget'], value: 'libfetch')
+-+option('url_backend', description: 'URL backend', type: 'combo', choices: ['libfetch', 'libuclient', 'wget'], value: 'libfetch')
+- option('uvol_db_target', description: 'Default target for uvol database layer', type: 'string')
+- option('zstd', description: 'Build with zstd support', type: 'feature', value: 'auto', deprecated: {'true': 'enabled', 'false': 'disabled'})
+ --- /dev/null
+-+++ b/src/io_url_libuclient.c
+-@@ -0,0 +1,135 @@
+++++ b/libapk/io_url_libuclient.c
++@@ -0,0 +1,144 @@
+ +#include <stdio.h>
+++#include <errno.h>
+++#include <stdlib.h>
+ +
+++#include "apk_internal.h"
+++#include "apk_context.h"
+ +#include "apk_io.h"
+++#include "apk_io_internal.h"
+ +#include "io_url_libuclient_spec.h"
+ +
+ +struct apk_uclient_istream {
+@@ -147,10 +117,34 @@ Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
+ +	.close = uclient_close,
+ +};
+ +
+-+struct apk_istream *apk_io_url_istream(const char *url, time_t since)
+++static struct apk_ctx *uclient_ac;
+++
+++static void uclient_redirect(int code, const char *url)
+++{
+++	struct apk_ctx *ac = uclient_ac;
+++
+++	switch (code) {
+++	case 301: // Moved Permanently
+++	case 308: // Permanent Redirect
+++		if (!ac || !ac->url_log_redirects) break;
+++		apk_warn(&ac->out, "Permanently redirected to " BLOB_FMT,
+++			BLOB_PRINTF(apk_url_sanitize(APK_BLOB_STR(url), &ac->ba)));
+++		break;
+++	}
+++}
+++
+++struct apk_istream *apk_io_url_istream(struct apk_ctx *ac, const char *url, time_t since)
+ +{
+ +	struct apk_uclient_istream *fis;
+ +
+++	// one process-global uloop + redirect hook, torn down at exit
+++	if (!uclient_ac) atexit(uclient_stream_exit);
+++	uclient_ac = ac;
+++	uclient_stream_set_redirect_callback(uclient_redirect);
+++	uclient_stream_set_timeout(ac->url_timeout ?: 60);
+++	uclient_stream_check_certificate(!ac->url_no_check_certificate);
+++	if (ac->force & APK_FORCE_REFRESH) since = 0;
+++
+ +	fis = calloc(1, sizeof(*fis) + apk_io_bufsize);
+ +	if (!fis)
+ +		return ERR_PTR(-ENOMEM);
+@@ -163,7 +157,7 @@ Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
+ +
+ +	fis->stream = uclient_stream_process(url, since);
+ +	if (!fis->stream) {
+-+		int ret = errno ? -errno : -EIO;
+++		int ret = errno ? -errno : -APKE_REMOTE_IO;
+ +
+ +		free(fis);
+ +		return ERR_PTR(ret);
+@@ -171,28 +165,8 @@ Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
+ +
+ +	return &fis->is;
+ +}
+-+
+-+void apk_io_url_init(struct apk_out *out)
+-+{
+-+	atexit(uclient_stream_exit);
+-+}
+-+
+-+void apk_io_url_set_timeout(int seconds)
+-+{
+-+	uclient_stream_set_timeout(seconds);
+-+}
+-+
+-+void apk_io_url_check_certificate(bool check_cert)
+-+{
+-+	uclient_stream_check_certificate(check_cert);
+-+}
+-+
+-+void apk_io_url_set_redirect_callback(void (*cb)(int, const char *))
+-+{
+-+	uclient_stream_set_redirect_callback(cb);
+-+}
+ --- /dev/null
+-+++ b/src/io_url_libuclient_spec.c
+++++ b/libapk/io_url_libuclient_spec.c
+ @@ -0,0 +1,437 @@
+ +#include <errno.h>
+ +#include <limits.h>
+@@ -632,7 +606,7 @@ Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
+ +	}
+ +}
+ --- /dev/null
+-+++ b/src/io_url_libuclient_spec.h
+++++ b/libapk/io_url_libuclient_spec.h
+ @@ -0,0 +1,18 @@
+ +
+ +struct uclient_stream {
+@@ -652,20 +626,20 @@ Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
+ +void uclient_stream_check_certificate(bool check_cert);
+ +void uclient_stream_set_redirect_callback(void (*cb)(int, const char *));
+ +void uclient_stream_exit(void);
+---- a/src/meson.build
+-+++ b/src/meson.build
+-@@ -41,6 +41,10 @@ libapk_src = [
+- 	'version.c',
+- ]
++--- a/libapk/meson.build
+++++ b/libapk/meson.build
++@@ -87,6 +87,10 @@ if apk_uvol_db_target != ''
++ 	apk_cargs += ['-DAPK_UVOL_DB_TARGET="@0@"'.format(apk_uvol_db_target)]
++ endif
+  
+ +if url_backend == 'libuclient'
+-+	libapk_src += ['io_url_libuclient_spec.c']
+++	libapk_src += [ 'io_url_libuclient_spec.c' ]
+ +endif
+ +
+- libapk_headers = [
+- 	'adb.h',
+- 	'apk_atom.h',
+-@@ -147,7 +151,7 @@ libapk_lib = library(
++ if v2_support != 'disabled'
++ 	libapk_src += [ 'extract_v2.c' ]
++ endif
++@@ -102,7 +106,7 @@ libapk_lib = library(
+  	soversion: libapk_so_version,
+  	install: not subproject,
+  	dependencies: [
+@@ -674,7 +648,45 @@ Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
+  		libportability_dep,
+  		apk_deps,
+  	],
+-@@ -179,7 +183,7 @@ apk_exe = executable(
++--- a/meson.build
+++++ b/meson.build
++@@ -43,6 +43,12 @@ endif
++ 
++ apk_deps = [ crypto_dep, zlib_dep, libzstd_dep ]
++ 
+++if get_option('url_backend') == 'libuclient'
+++	url_backend_dep = dependency('uclient')
+++else
+++	url_backend_dep = dependency('', required: false)
+++endif
+++
++ add_project_arguments('-D_GNU_SOURCE', language: 'c')
++ 
++ # Needed for 64-bit off_t and friends on glibc.
++@@ -103,8 +109,7 @@ subdir('doc')
++ subdir('portability')
++ if get_option('url_backend') == 'libfetch'
++ 	subdir('libfetch')
++-else
++-	libfetch_dep = dependency('', required: false)
+++	url_backend_dep = libfetch_dep
++ endif
++ subdir('libapk')
++ subdir('src')
++--- a/meson_options.txt
+++++ b/meson_options.txt
++@@ -11,7 +11,7 @@ option('lua_version', description: 'Lua
++ option('minimal', description: 'Build with minimal set of commands', type: 'boolean', value: false)
++ option('python', description: 'Build python binding', type: 'feature', value: 'auto')
++ option('tests', description: 'Build tests', type: 'feature', value: 'auto')
++-option('url_backend', description: 'URL backend (libfetch requires openssl crypto)', type: 'combo', choices: ['libfetch', 'wget'], value: 'libfetch')
+++option('url_backend', description: 'URL backend (libfetch requires openssl crypto)', type: 'combo', choices: ['libfetch', 'libuclient', 'wget'], value: 'libfetch')
++ option('v2support', description: 'Legacy v2 format support (packages: v2 packages only, no v2 index)', type: 'combo', choices: ['enabled', 'packages', 'disabled'], value: 'enabled')
++ option('uvol_db_target', description: 'Default target for uvol database layer', type: 'string')
++ option('zstd', description: 'Build with zstd support', type: 'feature', value: 'auto', deprecated: {'true': 'enabled', 'false': 'disabled'})
++--- a/src/meson.build
+++++ b/src/meson.build
++@@ -26,7 +26,7 @@ apk_exe = executable(
+  	dependencies: [
+  		libapk_dep,
+  		apk_deps,
+@@ -683,3 +695,14 @@ Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
+  		libportability_dep.partial_dependency(includes: true),
+  	],
+  	c_args: apk_cargs,
++--- a/test/unit/meson.build
+++++ b/test/unit/meson.build
++@@ -21,7 +21,7 @@ unit_test_exe = executable('unit_tests',
++ 	dependencies: [
++ 		cmocka_dep,
++ 		libapk_dep,
++-		libfetch_dep.partial_dependency(includes: true),
+++		url_backend_dep.partial_dependency(includes: true),
++ 		libportability_dep.partial_dependency(includes: true),
++ 	],
++ )
+diff --git a/package/utils/ucode/Makefile b/package/utils/ucode/Makefile
+index 9fcc2a0..69a7c6d 100644
+--- a/package/utils/ucode/Makefile
++++ b/package/utils/ucode/Makefile
+@@ -12,9 +12,9 @@ PKG_RELEASE:=1
+ 
+ PKG_SOURCE_PROTO:=git
+ PKG_SOURCE_URL=https://github.com/ucode-lang/ucode.git
+-PKG_SOURCE_DATE:=2026-11-30
+-PKG_SOURCE_VERSION:=dcfb42fce160eba72cb351875cf3380d6c00270e
+-PKG_MIRROR_HASH:=cc422fb08f9c3af46cbb23c1c5aa61097073a2e4acb3c0bf776e6808a217b0cc
++PKG_SOURCE_DATE:=2026-12-13
++PKG_SOURCE_VERSION:=fda347dd78e9e5be0bc52ec64ee8b99103ee4cbe
++PKG_MIRROR_HASH:=2364d0ef01f119365e003e84b8cf4ee92aef4cd97a4951fc2fdba7f9074b2712
+ PKG_MAINTAINER:=
+ PKG_LICENSE:=ISC
+ 

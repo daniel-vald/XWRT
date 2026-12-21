@@ -1,0 +1,32 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+set -e
+[ "$(cat /tmp/sysinfo/board_name)" = xiaomi,be10000 ] || exit 0
+
+add_indicator() {
+	local section="$1" name="$2" sysfs="$3" dev="$4" mode="$5"
+	if uci -q show system | grep -Fq ".sysfs='$sysfs'"; then
+		return 0
+	fi
+	uci -q batch <<EOT
+set system.$section=led
+set system.$section.name='$name'
+set system.$section.sysfs='$sysfs'
+set system.$section.trigger=netdev
+set system.$section.dev='$dev'
+set system.$section.mode='$mode'
+EOT
+}
+
+# Keep the existing UCI sections, including user-selected triggers. Add native
+# PHY-class LEDs for the extra QCA8084 pins and the AQR113C RJ45 indicator.
+add_indicator led_lan10g '10G RJ45' '90000.mdio-1:00:green:lan-5' lan10g 'link tx rx'
+for port in 1 2 3 4; do
+	case "$port" in
+		1) dev=wan; extra=0; speed='link_1000';;
+		*) dev=lan$port; extra=2; speed='link_100';;
+	esac
+	add_indicator "led_eth${port}_aux1" "Eth${port} activity" "90000.mdio-1:0${port}:green:lan-${port}1" "$dev" 'link_10 link_100 link_1000 tx rx'
+	add_indicator "led_eth${port}_aux${extra}" "Eth${port} speed" "90000.mdio-1:0${port}:green:lan-${port}${extra}" "$dev" "$speed"
+done
+uci commit system

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "board": "xiaomi,be10000",
+  "variant": "public",
+  "version": "26.12.20_XR10000",
+  "revision": 16,
+  "archive_size": 66884568,
+  "archive_sha256": "4077a6209d77488a069f5e67415e686dac3175f42d617c9bca02109c81f217ea",
+  "image_size": 66919240,
+  "image_sha256": "64cc9810f22be79d7d41e270dd9d7606a99566de80f9ce8d342f34cda518e381"
+}

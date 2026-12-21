@@ -1,0 +1,48 @@
+From aa1376d98ca0fde64174afa608d575a1467052f9 Mon Sep 17 00:00:00 2001
+From: David Woodhouse <dwmw2@infradead.org>
+Date: Sat, 12 Dec 2026 14:39:38 +0000
+Subject: [PATCH] luci-base: close the ubus connection of getOdhcp6cStats
+
+getOdhcp6cStats opens a ubus connection on each call and leaves it for
+the garbage collector to close. Since ucode commit d3df71c1ad84 ("ubus:
+refactor connection teardown for refcount-driven lifecycle") a
+connection is exempt from collection until disconnect() is called, so
+each call leaks a socket in rpcd and a client in ubusd. The status page
+polls this method, and after about a thousand calls ubusd is out of
+file descriptors:
+
+  ubusd: Failed getpwuid(): No file descriptors available
+
+Disconnect when done.
+
+Fixes: b6d43252f444 ("luci-base: add odhcp6c stats to luci ucode")
+Signed-off-by: David Woodhouse <dwmw2@infradead.org>
+---
+ modules/luci-base/root/usr/share/rpcd/ucode/luci | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/modules/luci-base/root/usr/share/rpcd/ucode/luci b/modules/luci-base/root/usr/share/rpcd/ucode/luci
+index b0c42385eae5..6a26b895a934 100644
+--- a/modules/luci-base/root/usr/share/rpcd/ucode/luci
++++ b/modules/luci-base/root/usr/share/rpcd/ucode/luci
+@@ -659,8 +659,10 @@ const methods = {
+ 			const ubus = connect();
+ 			const devs = ubus.call('network.device', 'status');
+ 
+-			if (!devs)
++			if (!devs) {
++				ubus.disconnect();
+ 				return false;
++			}
+ 
+ 			const dev_stats = {};
+ 
+@@ -675,6 +677,8 @@ const methods = {
+ 				dev_stats[dev] = m;
+ 			}
+ 
++			ubus.disconnect();
++
+ 			return { result: dev_stats };
+ 		}
+ 	}

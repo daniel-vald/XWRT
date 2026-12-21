@@ -1,0 +1,39 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+
+set -eu
+umask 077
+directory=/tmp/xwrt-uploads
+mkdir -p "$directory"
+[ -d "$directory" ] && [ ! -L "$directory" ] && [ -O "$directory" ] || exit 1
+chmod 700 "$directory"
+
+if [ "$#" -eq 1 ] && [ "$1" = prepare ]; then
+	mktemp -d "$directory/upload.XXXXXXXX"
+	exit
+fi
+
+[ "$#" -ge 2 ] || exit 1
+case "$2" in /tmp/xwrt-uploads/upload.*) ;; *) exit 1 ;; esac
+session=${2##*/}
+printf '%s\n' "$session" | grep -Exq 'upload\.[a-zA-Z0-9]{8}' || exit 1
+source="$directory/$session/incoming"
+[ -d "$directory/$session" ] && [ ! -L "$directory/$session" ] || exit 1
+if [ "$#" -eq 2 ] && [ "$1" = discard ]; then
+	[ ! -e "$source" ] || rm -- "$source"
+	rmdir "$directory/$session"
+	exit
+fi
+[ "$#" -eq 3 ] && [ "$1" = finish ] &&
+	[ -f "$source" ] && [ ! -L "$source" ] || exit 1
+name=$3
+case "$name" in ''|.*|*/*|*\\*) exit 1 ;; esac
+[ "${#name}" -le 200 ] || exit 1
+target="$directory/$name"
+if ! (set -C; : > "$target"); then
+	printf '%s\n' 'Файл уже существует. Выберите другое имя.' >&2
+	exit 1
+fi
+mv -f "$source" "$target" || { rm -f "$target"; exit 1; }
+rmdir "$directory/$session"
+printf '%s\n' "$target"

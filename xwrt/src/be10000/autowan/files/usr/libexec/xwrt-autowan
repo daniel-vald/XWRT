@@ -1,0 +1,256 @@
+#!/bin/sh
+
+ports='wan lan2 lan3 lan4 lan10g sfp'
+sys=/sys/class/net
+bridge=br-lan
+status=/var/run/xwrt-autowan.status
+last_wan_file=/etc/xwrt-autowan.last_wan
+
+[ "$(uci -q get network.wan.xwrt_autowan)" = 1 ] || exit 0
+[ -z "$(uci -q get network.wan.device)" ] || exit 0
+[ "$(uci -q get network.lan.device)" = "$bridge" ] || exit 0
+bridge_ref="$(uci show network | sed -n "s/^network\.\(.*\)\.name='br-lan'$/\1/p")"
+[ "$(uci -q get "network.$bridge_ref.xwrt_autowan")" = 1 ] || exit 0
+[ -z "$(uci -q get "network.$bridge_ref.ports")" ] || exit 0
+allow_wan=1
+if [ "$(uci -q get network.wan.disabled)" = 1 ] || [ "$(uci -q get network.wan.auto)" = 0 ]; then
+	allow_wan=0
+fi
+proto="$(uci -q get network.wan.proto)"
+case "$proto" in dhcp|pppoe) ;; *) exit 0;; esac
+wan_mac="$(uci -q get network.wan.xwrt_wan_mac)"
+[ -n "$wan_mac" ] || wan_mac="$(uci -q get network.wan.macaddr)"
+[ -n "$wan_mac" ] || read -r wan_mac < "$sys/wan/address"
+
+umask 077
+run="$(mktemp -d /var/run/xwrt-autowan.XXXXXX)" || exit 1
+
+remember_wan() {
+	local port="$1" temporary
+	[ -n "$port" ] || return 0
+	[ "$last_wan" != "$port" ] || return 0
+	last_wan="$port"
+	# Write only when the uplink moves, and keep the previous state if interrupted.
+	temporary="$(mktemp "${last_wan_file}.XXXXXX")" || return 0
+	if ! printf '%s\n' "$port" > "$temporary" || ! mv -f "$temporary" "$last_wan_file"; then
+		rm -f "$temporary"
+		logger -t xwrt-autowan "Could not save last WAN port"
+	fi
+}
+
+link_call() {
+	# The daemon owns IFF_UP. Registering a new internal device resets carrier.
+	ubus -t 2 call "network.interface.$1" "${2}_device" "{\"name\":\"$3\",\"link-ext\":true}" >/dev/null
+}
+
+stop_probe() {
+	local port="$1" pid
+	[ -f "$run/$port.pid" ] || return 0
+	read -r pid < "$run/$port.pid"
+	# Only signal one of this shell's still-running probe jobs.
+	jobs -p > "$run/jobs"
+	if [ -n "$pid" ] && grep -Fxq "$pid" "$run/jobs"; then
+		kill -TERM "$pid" 2>/dev/null || :
+	fi
+	[ -z "$pid" ] || wait "$pid" 2>/dev/null || :
+	rm -f "$run/$port.pid"
+}
+
+restore_mac() {
+	local file="/var/run/xwrt-autowan-mac.$1" mac
+	[ -f "$file" ] || return 0
+	read -r mac < "$file" && ip link set dev "$1" address "$mac" && rm -f "$file"
+}
+
+assign_wan() {
+	local port="$1" file="/var/run/xwrt-autowan-mac.$1" mac
+	if [ -n "$wan_mac" ]; then
+		read -r mac < "$sys/$port/address" || return 1
+		if [ "$mac" != "$wan_mac" ]; then
+			[ -f "$file" ] || printf '%s\n' "$mac" > "$file" || return 1
+			ip link set dev "$port" address "$wan_mac" || return 1
+		fi
+	fi
+	link_call wan add "$port" && return 0
+	restore_mac "$port"
+	return 1
+}
+
+cleanup() {
+	# A netifd reload can replay hotplug links until explicitly detached.
+	for port in $ports; do
+		stop_probe "$port"
+		[ "$(cat "$run/$port.state" 2>/dev/null)" != lan ] ||
+			link_call lan remove "$port" 2>/dev/null
+	done
+	[ -z "$active" ] || link_call wan remove "$active" 2>/dev/null
+	manual="$(uci -q get network.xwrt_manual_wan.name)"
+	for port in $ports; do
+		if [ "$port" = "$manual" ] && [ "$(uci -q get network.wan.xwrt_autowan)" = 0 ]; then
+			rm -f "/var/run/xwrt-autowan-mac.$port"
+		else
+			restore_mac "$port"
+		fi
+	done
+	rm -rf "$run"
+	rm -f "$status"
+}
+trap cleanup EXIT
+trap 'exit 0' TERM INT
+
+carrier() {
+	cat "$sys/$1/carrier" 2>/dev/null
+}
+
+epoch() {
+	cat "$sys/$1/carrier_down_count" 2>/dev/null
+}
+
+wan_device() {
+	ubus -t 2 call network.interface.wan status 2>/dev/null | jsonfilter -e '@.device'
+}
+
+start_probe() {
+	local port="$1" generation="$2"
+	stop_probe "$port"
+	printf '%s\n' probing > "$run/$port.state"
+	(
+		probe_pid=
+		trap - EXIT
+		trap '[ -z "$probe_pid" ] || { kill "$probe_pid" 2>/dev/null; wait "$probe_pid" 2>/dev/null; }; exit 0' TERM INT
+		/usr/libexec/xwrt-wan-probe "$port" "$proto" &
+		probe_pid=$!
+		wait "$probe_pid"
+		result=$?
+		probe_pid=
+		printf '%s\n' "$result" > "$run/$port.$generation.tmp" &&
+			mv "$run/$port.$generation.tmp" "$run/$port.$generation"
+	) &
+	printf '%s\n' "$!" > "$run/$port.pid"
+}
+
+active="$(wan_device)"
+case " $ports " in *" $active "*) ;; *) active=;; esac
+last_wan="$(cat "$last_wan_file" 2>/dev/null)"
+case " $ports " in *" $last_wan "*) ;; *) last_wan=;; esac
+if [ -n "$active" ]; then
+	active_epoch="$(epoch "$active")"
+	remember_wan "$active"
+fi
+last_status=
+while [ "$(uci -q get network.wan.xwrt_autowan)" = 1 ]; do
+	# A removed carrier invalidates the probe even if it came back between polls.
+	if [ -n "$active" ] && { [ "$(carrier "$active")" != 1 ] ||
+	    [ "$(epoch "$active")" != "$active_epoch" ]; }; then
+		if link_call wan remove "$active" || [ "$(wan_device)" != "$active" ]; then
+			restore_mac "$active"
+			rm -f "$run/$active.state" "$run/$active.$active_epoch"
+			active=
+		fi
+	fi
+
+	candidate= candidates=0 pending=0
+	for port in $ports; do
+		[ "$port" != "$active" ] || continue
+		[ -d "$sys/$port" ] || continue
+		restore_mac "$port" || continue
+		generation="$(epoch "$port")"
+		previous="$(cat "$run/$port.epoch" 2>/dev/null)"
+		state="$(cat "$run/$port.state" 2>/dev/null)"
+		if [ "$(carrier "$port")" != 1 ] || [ "$generation" != "$previous" ]; then
+			stop_probe "$port"
+			# netifd owns bridge membership, including DSA hardware offload.
+			if [ -e "$sys/$bridge/brif/$port" ]; then
+				link_call lan remove "$port" || continue
+			fi
+			[ -z "$previous" ] || rm -f "$run/$port.$previous"
+			rm -f "$run/$port.state"
+			printf '%s\n' "$generation" > "$run/$port.epoch"
+			state=
+			ip link set dev "$port" up 2>/dev/null || continue
+			[ "$(carrier "$port")" = 1 ] || continue
+			generation="$(epoch "$port")"
+			printf '%s\n' "$generation" > "$run/$port.epoch"
+		fi
+		if [ -z "$state" ]; then
+			start_probe "$port" "$generation"
+			pending=$((pending + 1))
+			continue
+		fi
+		if [ "$state" = probing ]; then
+			if [ ! -f "$run/$port.$generation" ]; then
+				pending=$((pending + 1))
+				continue
+			fi
+			case "$(cat "$run/$port.$generation")" in
+				0) state=uplink;;
+				1) state=lan;;
+				*) state=;;
+			esac
+			stop_probe "$port"
+			rm -f "$run/$port.$generation"
+			printf '%s\n' "$state" > "$run/$port.state"
+			[ -n "$state" ] || continue
+		fi
+		[ "$(carrier "$port")" = 1 ] && [ "$(epoch "$port")" = "$generation" ] || continue
+		case "$state" in
+			uplink)
+				candidates=$((candidates + 1))
+				candidate="$port"
+				candidate_epoch="$generation"
+				;;
+			lan)
+				if [ -z "$active" ] && { [ "$port" = wan ] || [ "$port" = "$last_wan" ]; }; then
+					# A delayed DHCP OFFER or PPPoE PADO can arrive after the initial probe.
+					# Never expose a previously confirmed uplink to LAN while searching.
+					if [ -e "$sys/$bridge/brif/$port" ]; then
+						link_call lan remove "$port" || continue
+					fi
+					start_probe "$port" "$generation"
+					pending=$((pending + 1))
+					continue
+				fi
+				if [ ! -e "$sys/$bridge/brif/$port" ] && link_call lan add "$port"; then
+					printf '%s\n' "$(epoch "$port")" > "$run/$port.epoch"
+				fi
+				;;
+		esac
+	done
+
+	if [ "$allow_wan" = 1 ] && [ -z "$active" ] && [ "$candidates" = 1 ] &&
+	   [ ! -e "$sys/$bridge/brif/$candidate" ] &&
+	   [ "$(carrier "$candidate")" = 1 ] && [ "$(epoch "$candidate")" = "$candidate_epoch" ] &&
+	   assign_wan "$candidate"; then
+		active="$candidate"
+		active_epoch="$(epoch "$active")"
+		remember_wan "$active"
+		logger -t xwrt-autowan "WAN assigned to $active ($proto)"
+	fi
+	if [ -n "$active" ] && [ "$(wan_device)" != "$active" ]; then
+		# A netifd restart clears hotplug assignments.
+		if assign_wan "$active"; then
+			active_epoch="$(epoch "$active")"
+		fi
+	fi
+
+	state=waiting
+	if [ -n "$active" ]; then
+		state=active
+	elif [ "$candidates" -gt 1 ]; then
+		state=ambiguous
+	elif [ "$pending" -gt 0 ]; then
+		state=probing
+	fi
+	if [ "$last_status" != "$state $active" ]; then
+		printf '%s %s\n' "$state" "$active" > "$run/status"
+		mv -f "$run/status" "$status"
+		/usr/libexec/xwrt-wan-led
+		last_status="$state $active"
+	fi
+	# Applying LED settings can temporarily restore the factory WAN device.
+	led_device=/sys/class/leds/white:network/device_name
+	if [ -n "$active" ] && [ -r "$led_device" ] && [ "$(cat "$led_device")" != "$active" ]; then
+		/usr/libexec/xwrt-wan-led
+	fi
+	sleep 1
+done

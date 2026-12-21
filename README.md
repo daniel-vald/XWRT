@@ -1,108 +1,33 @@
-![OpenWrt logo](include/logo.png)
+**Русский** · [English](README.en.md)
 
-OpenWrt Project is a Linux operating system targeting embedded devices. Instead
-of trying to create a single, static firmware, OpenWrt provides a fully
-writable filesystem with package management. This frees you from the
-application selection and configuration provided by the vendor and allows you
-to customize the device through the use of packages to suit any application.
-For developers, OpenWrt is the framework to build an application without having
-to build a complete firmware around it; for users this means the ability for
-full customization, to use the device in ways never envisioned.
+<p align="center">
+  <img src="xwrt/docs/assets/xwrt.svg" alt="XWRT для Xiaomi Router 10000" width="1000">
+</p>
 
-Sunshine!
+# XWRT для Xiaomi Router 10000
 
-## Download
+Прошивка на базе **OpenWrt** для **Xiaomi BE10000 RC01**. XWRT поддерживает три радиомодуля Wi-Fi 7, проводные порты, 10GE и 10G SFP+. Назначением WAN, аппаратным ускорением, охлаждением и подсветкой можно управлять из LuCI.
 
-Built firmware images are available for many architectures and come with a
-package selection to be used as WiFi home router. To quickly find a factory
-image usable to migrate from a vendor stock firmware to OpenWrt, try the
-*Firmware Selector*.
+[Скачать R16](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.20_XR10000-R16) · [Что изменилось](xwrt/releases/XWRT_26.12.20_XR10000/README.md) · [Исходники и сборка](xwrt/docs/BUILD.md)
 
-* [OpenWrt Firmware Selector](https://firmware-selector.openwrt.org/)
+| Возможность | Как работает |
+| --- | --- |
+| **Auto WAN / LAN** | Выбирает аплинк по ответу DHCP или PPPoE. Остальные подключённые порты входят в LAN после проверки. |
+| **Аппаратное ускорение** | Qualcomm PPE и EDMA обслуживают проводные потоки. Direct Switch связывает PPE с радиомодулями QCN9274. |
+| **Обновление из LuCI** | Подписанный sysupgrade вручную или через OTA. XWRT переносит настройки на USB extroot при обновлении. |
+| **Настройки устройства** | NFC для подключения к Wi-Fi, вентилятор, RGB и отдельные индикаторы передней панели и портов. |
 
-If your device is supported, please follow the **Info** link to see install
-instructions or consult the support resources listed below.
+## Установка
 
-##
+На XWRT откройте **Система → Восстановление / Обновление**. Можно проверить обновление по сети или выбрать подписанный `.bin` из ZIP. Для первого перехода с MiWiFi используется отдельный комплект для RC01. Его приёмка на чистом NAND ещё впереди.
 
-An advanced user may require additional or specific package. (Toolchain, SDK, ...) For everything else than simple firmware download, try the wiki download page:
+[Обновление, USB extroot и переход с MiWiFi](xwrt/docs/INSTALL.md)
 
-* [OpenWrt Wiki Download](https://openwrt.org/downloads)
+## Подробнее
 
-## Development
+- [Сеть, Wi-Fi, драйверы и функции LuCI](xwrt/docs/FEATURES.md)
+- [Ревизии исходников, сборка и проверка образа](xwrt/docs/BUILD.md)
+- [Происхождение компонентов и лицензии](xwrt/docs/SOURCES.md)
+- [Документация OpenWrt](https://openwrt.org/docs/start)
 
-To build your own firmware you need a GNU/Linux, BSD or macOS system (case
-sensitive filesystem required). Cygwin is unsupported because of the lack of a
-case sensitive file system.
-
-### Requirements
-
-You need the following tools to compile OpenWrt, the package names vary between
-distributions. A complete list with distribution specific packages is found in
-the [Build System Setup](https://openwrt.org/docs/guide-developer/build-system/install-buildsystem)
-documentation.
-
-```
-binutils bzip2 diff find flex gawk gcc-6+ getopt grep install libc-dev libz-dev
-make4.1+ perl python3.8+ rsync subversion unzip which
-```
-
-### Quickstart
-
-1. Run `./scripts/feeds update -a` to obtain all the latest package definitions
-   defined in feeds.conf / feeds.conf.default
-
-2. Run `./scripts/feeds install -a` to install symlinks for all obtained
-   packages into package/feeds/
-
-3. Run `make menuconfig` to select your preferred configuration for the
-   toolchain, target system & firmware packages.
-
-4. Run `make` to build your firmware. This will download all sources, build the
-   cross-compile toolchain and then cross-compile the GNU/Linux kernel & all chosen
-   applications for your target system.
-
-### Related Repositories
-
-The main repository uses multiple sub-repositories to manage packages of
-different categories. All packages are installed via the OpenWrt package
-manager called `opkg`. If you're looking to develop the web interface or port
-packages to OpenWrt, please find the fitting repository below.
-
-* [LuCI Web Interface](https://github.com/openwrt/luci): Modern and modular
-  interface to control the device via a web browser.
-
-* [OpenWrt Packages](https://github.com/openwrt/packages): Community repository
-  of ported packages.
-
-* [OpenWrt Routing](https://github.com/openwrt/routing): Packages specifically
-  focused on (mesh) routing.
-
-* [OpenWrt Video](https://github.com/openwrt/video): Packages specifically
-  focused on display servers and clients (Xorg and Wayland).
-
-## Support Information
-
-For a list of supported devices see the [OpenWrt Hardware Database](https://openwrt.org/supported_devices)
-
-### Documentation
-
-* [Quick Start Guide](https://openwrt.org/docs/guide-quick-start/start)
-* [User Guide](https://openwrt.org/docs/guide-user/start)
-* [Developer Documentation](https://openwrt.org/docs/guide-developer/start)
-* [Technical Reference](https://openwrt.org/docs/techref/start)
-
-### Support Community
-
-* [Forum](https://forum.openwrt.org): For usage, projects, discussions and hardware advise.
-* [Support Chat](https://webchat.oftc.net/#openwrt): Channel `#openwrt` on **oftc.net**.
-
-### Developer Community
-
-* [Bug Reports](https://bugs.openwrt.org): Report bugs in OpenWrt
-* [Dev Mailing List](https://lists.openwrt.org/mailman/listinfo/openwrt-devel): Send patches
-* [Dev Chat](https://webchat.oftc.net/#openwrt-devel): Channel `#openwrt-devel` on **oftc.net**.
-
-## License
-
-OpenWrt is licensed under GPL-2.0
+Сопровождающий XWRT – **DV**.

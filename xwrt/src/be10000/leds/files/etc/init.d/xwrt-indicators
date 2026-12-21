@@ -1,0 +1,27 @@
+#!/bin/sh /etc/rc.common
+# SPDX-License-Identifier: GPL-2.0-only
+START=98
+USE_PROCD=1
+
+start_service() {
+	[ "$(cat /tmp/sysinfo/board_name)" = xiaomi,be10000 ] || return 0
+	if [ "$(uci -q get 'system.@system[-1].xwrt_indicators_off')" = 1 ]; then
+		for led in /sys/class/leds/white:status /sys/class/leds/amber:status \
+			/sys/class/leds/white:network /sys/class/leds/amber:network \
+			/sys/class/leds/90000.mdio-1:0[0-4]:green:lan-* /sys/class/leds/green:sfp; do
+			[ ! -w "$led/trigger" ] || printf '%s\n' none > "$led/trigger"
+			[ ! -w "$led/brightness" ] || printf '%s\n' 0 > "$led/brightness"
+		done
+	else
+		/etc/init.d/led start
+		/usr/libexec/xwrt-wan-led
+	fi
+}
+
+reload_service() {
+	start_service
+}
+
+service_triggers() {
+	procd_add_reload_trigger system
+}

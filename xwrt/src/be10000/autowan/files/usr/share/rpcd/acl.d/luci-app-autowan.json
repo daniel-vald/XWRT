@@ -1,0 +1,6 @@
+{
+	"luci-app-autowan": {
+		"description": "Read the XWRT WAN port selection status",
+		"read": { "ubus": { "xwrt.autowan": [ "status" ] } }
+	}
+}

@@ -1,0 +1,18 @@
+#!/bin/sh
+
+[ "$(cat /tmp/sysinfo/board_name 2>/dev/null)" = xiaomi,be10000 ] || exit 0
+[ ! -e /sys/firmware/devicetree/base/chosen/xwrt,ram-test ] || exit 0
+
+if [ "$(uci -q get xwrt_nfc.settings)" != nfc ]; then
+	uci set xwrt_nfc.settings=nfc || exit 1
+fi
+if ! uci -q get xwrt_nfc.settings.enabled >/dev/null; then
+	enabled=0
+	[ "$(uci -q get xwrt_nfc.settings.mode)" != wifi ] || enabled=1
+	uci set "xwrt_nfc.settings.enabled=$enabled" || exit 1
+fi
+for option in mode card_text card_origin; do
+	uci -q delete "xwrt_nfc.settings.$option" || true
+done
+uci commit xwrt_nfc || exit 1
+/etc/init.d/xwrt-nfc initialize

@@ -1,0 +1,45 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+
+set -eu
+
+fail() {
+	printf '%s\n' "$*" >&2
+	exit 1
+}
+
+[ "$#" = 1 ] || fail 'Использование: xwrt-extroot-prepare /mnt/<новый-раздел>'
+[ "$(id -u)" = 0 ] || fail 'Требуются права root.'
+[ "$(cat /tmp/sysinfo/board_name)" = xiaomi,be10000 ] || fail 'Требуется Xiaomi BE10000.'
+awk '$2 == "/overlay" && $3 == "ubifs" {found=1} END {exit !found}' /proc/mounts ||
+	fail 'Подготовка доступна при загрузке из NAND.'
+target=$(readlink -f -- "$1") || fail 'Точка монтирования недоступна.'
+case "$target" in /mnt/*) ;; *) fail 'Точка монтирования должна быть в /mnt.' ;; esac
+dev=$(awk -v path="$target" '$1 ~ /^\/dev\/sd[a-z]+[1-9][0-9]*$/ && $2 == path && $3 == "ext4" && $4 ~ /^rw(,|$)/ { print $1 }' /proc/mounts)
+. /rom/lib/functions/xwrt-extroot-upgrade.sh
+uuid=$(xwrt_extroot_uuid "$dev") || fail 'Требуется доступный для записи USB-раздел ext4 с UUID.'
+if [ -n "$(find "$target" -mindepth 1 -maxdepth 1 ! -name lost+found -print -quit)" ]; then
+	fail 'Для подготовки требуется пустой раздел.'
+fi
+
+umask 077
+work=$(mktemp -d "$target/.xwrt-extroot.XXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+cp -a /overlay/upper "$work/upper"
+mkdir -p "$work/config"
+if [ -f /etc/config/fstab ]; then cp -p /etc/config/fstab "$work/config/fstab"; fi
+xwrt_extroot_sync_fstab "$work/config" "$work/state" "$dev" "$uuid" || fail 'Не удалось подготовить fstab.'
+mkdir -p "$work/upper/etc/config"
+chmod 755 "$work/upper/etc" "$work/upper/etc/config"
+cp -p "$work/config/fstab" "$work/upper/etc/config/fstab"
+mkdir "$work/work"
+cp /rom/etc/xwrt-build-id "$work/.xwrt-build-id"
+mv "$work/upper" "$work/work" "$target/"
+sync
+mv "$work/.xwrt-build-id" "$target/.xwrt-build-id"
+sync
+cp -p "$work/config/fstab" /etc/config/fstab.new
+sync
+mv -f /etc/config/fstab.new /etc/config/fstab
+sync
+printf '%s\n' 'Раздел готов и назначен как /overlay. Можно перезагрузить роутер.'

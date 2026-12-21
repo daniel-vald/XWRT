@@ -1,0 +1,81 @@
+#!/bin/sh
+
+[ "$(cat /tmp/sysinfo/board_name)" = xiaomi,be10000 ] || exit 0
+mode="$(uci -q get network.wan.xwrt_autowan)"
+if [ -n "$mode" ]; then
+	if [ -z "$(uci -q get network.wan.xwrt_wan_mac)" ] && [ -r /sys/class/net/wan/address ]; then
+		mac="$(uci -q get network.wan.macaddr)"
+		[ -n "$mac" ] || read -r mac < /sys/class/net/wan/address
+		uci set network.wan.xwrt_wan_mac="$mac" && uci commit network
+	fi
+	exit 0
+fi
+
+# Only migrate the standard BE10000 wiring. Keep custom bridges and uplinks.
+. /lib/functions.sh
+config_load network
+config_get proto wan proto
+config_get physical wan device
+config_get lan lan device
+config_get wan6 wan6 device
+config_get disabled wan disabled
+config_get autostart wan auto
+case "$proto" in dhcp|pppoe) ;; *) exit 0;; esac
+[ "$physical" = wan ] && [ "$lan" = br-lan ] || exit 0
+[ "$disabled" != 1 ] && [ "$autostart" != 0 ] || exit 0
+case "$wan6" in ''|@wan|wan) ;; *) exit 0;; esac
+
+check_device() {
+	local name type ports filtered parent empty mac
+	config_get name "$1" name
+	config_get type "$1" type
+	config_get ports "$1" ports
+	config_get filtered "$1" vlan_filtering
+	config_get parent "$1" ifname
+	config_get empty "$1" bridge_empty
+	config_get mac "$1" macaddr
+	if [ "$name" = br-lan ] && [ "$type" = bridge ]; then
+		[ "$filtered" != 1 ] && [ "$ports" = "lan2 lan3 lan4 lan10g sfp" ] && { bridge="$1"; bridge_empty="$empty"; bridge_mac="$mac"; }
+		return
+	fi
+	for dev in $parent $ports "$name"; do
+		case "$dev" in wan|wan.*|lan[234]|lan[234].*|lan10g|lan10g.*|sfp|sfp.*) custom=1;; esac
+	done
+}
+
+check_interface() {
+	local dev
+	case "$1" in lan|wan|wan6) return;; esac
+	config_get dev "$1" device
+	case "$dev" in wan|wan.*|lan[234]|lan[234].*|lan10g|lan10g.*|sfp|sfp.*) custom=1;; esac
+}
+
+check_vlan() {
+	local dev
+	config_get dev "$1" device
+	[ "$dev" = br-lan ] && custom=1
+}
+
+config_foreach check_device device
+config_foreach check_interface interface
+config_foreach check_vlan bridge-vlan
+[ -n "$bridge" ] && [ -z "$custom" ] || exit 0
+
+{
+	printf '%s\n' 'set network.wan.xwrt_autowan=1' 'delete network.wan.device'
+	mac="$(uci -q get network.wan.macaddr)"
+	[ -n "$mac" ] || read -r mac < /sys/class/net/wan/address
+	[ -z "$mac" ] || printf 'set network.wan.xwrt_wan_mac=%s\n' "$mac"
+	printf 'set network.%s.xwrt_autowan=1\nset network.%s.bridge_empty=1\ndelete network.%s.ports\n' \
+		"$bridge" "$bridge" "$bridge"
+	if [ "$bridge_empty" != 1 ]; then
+		printf 'set network.%s.xwrt_bridge_empty=1\n' "$bridge"
+	fi
+	if [ -z "$bridge_mac" ] && read -r default_mac < /sys/class/net/lan2/address; then
+		printf 'set network.%s.macaddr=%s\n' "$bridge" "$default_mac"
+	fi
+	if [ "$wan6" = wan ]; then
+		printf '%s\n' 'set network.wan6.xwrt_autowan=1' 'set network.wan6.device=@wan'
+	fi
+	printf '%s\n' 'commit network'
+} | uci batch

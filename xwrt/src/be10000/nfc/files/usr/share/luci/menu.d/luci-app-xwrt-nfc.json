@@ -1,0 +1,8 @@
+{
+	"admin/network/xwrt-nfc": {
+		"title": "NFC",
+		"order": 85,
+		"action": { "type": "view", "path": "network/xwrt-nfc" },
+		"depends": { "acl": [ "luci-app-xwrt-nfc" ] }
+	}
+}

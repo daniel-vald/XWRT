@@ -1,0 +1,73 @@
+--- a/system.c
++++ b/system.c
+@@ -18,6 +18,7 @@
+ #endif
+ #include <sys/ioctl.h>
+ #include <sys/types.h>
++#include <linux/reboot.h>
+ #include <sys/reboot.h>
+ #include <sys/stat.h>
+ #include <sys/statvfs.h>
+@@ -484,6 +485,27 @@ static int system_reboot(struct ubus_context *ctx, struct ubus_object *obj,
+ 	return 0;
+ }
+ 
++static int system_ramboot(struct ubus_context *ctx, struct ubus_object *obj,
++			  struct ubus_request_data *req, const char *method,
++			  struct blob_attr *msg)
++{
++	int fd = open("/sys/kernel/kexec_loaded", O_RDONLY | O_CLOEXEC);
++	char loaded;
++	ssize_t n;
++
++	if (fd < 0)
++		fd = open("/sys/kernel/kexec/loaded", O_RDONLY | O_CLOEXEC);
++	if (fd < 0)
++		return UBUS_STATUS_NOT_SUPPORTED;
++	n = read(fd, &loaded, 1);
++	close(fd);
++	if (n != 1 || loaded != '1')
++		return UBUS_STATUS_NO_DATA;
++
++	procd_shutdown(LINUX_REBOOT_CMD_KEXEC);
++	return UBUS_STATUS_OK;
++}
++
+ enum {
+ 	WDT_FREQUENCY,
+ 	WDT_TIMEOUT,
+@@ -882,6 +904,7 @@ static const struct ubus_method system_methods[] = {
+ 	UBUS_METHOD_NOARG("board", system_board),
+ 	UBUS_METHOD_NOARG("info",  system_info),
+ 	UBUS_METHOD_NOARG("reboot", system_reboot),
++	UBUS_METHOD_NOARG("ramboot", system_ramboot),
+ 	UBUS_METHOD("watchdog", watchdog_set, watchdog_policy),
+ 	UBUS_METHOD("signal", proc_signal, signal_policy),
+ 	UBUS_METHOD("validate_firmware_image", validate_firmware_image, validate_firmware_image_policy),
+--- a/state.c
++++ b/state.c
+@@ -15,5 +15,6 @@
+ #include <fcntl.h>
+ #include <pwd.h>
++#include <linux/reboot.h>
+ #include <sys/reboot.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -85,6 +86,8 @@ static void perform_halt()
+ {
+ 	if (reboot_event == RB_POWER_OFF)
+ 		LOG("- power down -\n");
++	else if (reboot_event == LINUX_REBOOT_CMD_KEXEC)
++		LOG("- RAM boot -\n");
+ 	else
+ 		LOG("- reboot -\n");
+ 
+@@ -100,6 +103,8 @@ static void perform_halt()
+ 	 * the init process exits... */
+ 	if (!vfork()) { /* child */
+ 		reboot(reboot_event);
++		if (reboot_event == LINUX_REBOOT_CMD_KEXEC)
++			reboot(RB_AUTOBOOT);
+ 		_exit(EXIT_SUCCESS);
+ 	}
+ 

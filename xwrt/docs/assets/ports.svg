@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-labelledby="title desc">
+  <title id="title">Порты Xiaomi BE10000 RC01</title>
+  <desc id="desc">Четыре порта Ethernet: wan, lan2, lan3 и lan4. Пятый разъём 10GE называется lan10g, шестой 10G SFP+ называется sfp.</desc>
+  <rect x="1" y="1" width="1198" height="338" rx="23" fill="#F5F4FF" stroke="#DAD7FA" stroke-width="2"/>
+  <g font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+    <text x="44" y="56" fill="#18154B" font-size="29" font-weight="690">Порты BE10000</text>
+    <text x="44" y="87" fill="#443F76" font-size="20">Auto WAN определяет роль разъёма по ответу DHCP или PPPoE</text>
+    <rect x="44" y="116" width="1112" height="184" rx="17" fill="#221E58"/>
+    <g fill="none" stroke="#ADA8F9" stroke-width="2">
+      <path d="M85 155h108v53h-16v11h-76v-11H85Z"/>
+      <path d="M266 155h108v53h-16v11h-76v-11h-16Z"/>
+      <path d="M447 155h108v53h-16v11h-76v-11h-16Z"/>
+      <path d="M628 155h108v53h-16v11h-76v-11h-16Z"/>
+      <path d="M809 155h108v53h-16v11h-76v-11h-16Z" fill="#4F46E5" stroke="#B9B5FF"/>
+      <rect x="989" y="165" width="125" height="45" rx="4" fill="#4F46E5" stroke="#B9B5FF"/>
+    </g>
+    <g fill="#FFF" font-size="22" font-weight="650" text-anchor="middle">
+      <text x="139" y="189">Eth1</text><text x="320" y="189">Eth2</text><text x="501" y="189">Eth3</text>
+      <text x="682" y="189">Eth4</text><text x="863" y="189">10GE</text><text x="1051" y="195">10G SFP+</text>
+    </g>
+    <g fill="#DCD9FF" font-size="19" font-family="ui-monospace, Menlo, Consolas, monospace" text-anchor="middle">
+      <text x="139" y="263">wan</text><text x="320" y="263">lan2</text><text x="501" y="263">lan3</text>
+      <text x="682" y="263">lan4</text><text x="863" y="263">lan10g</text><text x="1051" y="263">sfp</text>
+    </g>
+  </g>
+</svg>

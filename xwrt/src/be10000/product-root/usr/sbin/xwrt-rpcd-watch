@@ -1,0 +1,73 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+
+rpcd_instance() {
+	[ "$(readlink "/proc/$1/exe")" = /sbin/rpcd ] || return 1
+	awk '$4 == 1 { print $22 }' "/proc/$1/stat" 2>/dev/null
+}
+
+fd_count() {
+	set -- /proc/"$1"/fd/[0-9]*
+	[ -L "$1" ] && printf '%s\n' "$#"
+}
+
+fd_limit() {
+	awk '$1 == "Max" && $2 == "open" && $3 == "files" && $4 ~ /^[0-9]+$/ { print $4 }' \
+		"/proc/$1/limits" 2>/dev/null
+}
+
+rpcd_socket_count() {
+	local inodes
+	inodes=$(ls -l "/proc/$1/fd" 2>/dev/null | awk '$NF ~ /^socket:\[[0-9]+\]$/ {
+		print substr($NF, 9, length($NF) - 9)
+	}')
+	awk -v inodes="$inodes" '
+		BEGIN {
+			n = split(inodes, list, "\n")
+			for (i = 1; i <= n; i++) sockets[list[i]] = 1
+		}
+		$5 == "0001" && $6 == "03" && $7 in sockets && NF == 7 { count++ }
+		END { print count + 0 }
+	' /proc/net/unix
+}
+
+check_pressure() {
+	local rpcd ubusd instance key rpcd_fds ubusd_fds rpcd_limit ubusd_limit sockets uptime
+	rpcd=$(pidof rpcd) && ubusd=$(pidof ubusd) || return 1
+	case "$rpcd:$ubusd" in *[!0-9:]*) return 1 ;; esac
+	instance=$(rpcd_instance "$rpcd")
+	[ -n "$instance" ] || return 1
+	rpcd_fds=$(fd_count "$rpcd") && ubusd_fds=$(fd_count "$ubusd") || return 1
+	rpcd_limit=$(fd_limit "$rpcd") && ubusd_limit=$(fd_limit "$ubusd") || return 1
+	[ "${rpcd_limit:-0}" -gt 0 ] && [ "${ubusd_limit:-0}" -gt 0 ] || return 1
+	[ "$((rpcd_fds * 100))" -ge "$((rpcd_limit * 90))" ] &&
+		[ "$((ubusd_fds * 100))" -ge "$((ubusd_limit * 90))" ] || return 1
+
+	sockets=$(rpcd_socket_count "$rpcd") || return 1
+	[ "$((sockets * 100))" -ge "$((ubusd_fds * 80))" ] || return 1
+	key="$rpcd:$instance:$ubusd"
+	if [ "$previous" != "$key" ]; then
+		previous=$key
+		return 0
+	fi
+
+	read -r uptime _ < /proc/uptime || return 1
+	uptime=${uptime%%.*}
+	[ "$uptime" -ge "$next_restart" ] || return 0
+	[ "$(rpcd_instance "$rpcd")" = "$instance" ] || return 1
+	next_restart=$((uptime + 900))
+
+	# procd respawns rpcd even when ubus cannot accept an init-script request.
+	if kill -TERM "$rpcd"; then
+		logger -t xwrt-rpcd-watch -p daemon.warning "Recycling rpcd ($rpcd_fds/$rpcd_limit descriptors, $sockets connected UNIX sockets, ubusd $ubusd_fds/$ubusd_limit)"
+	else
+		logger -t xwrt-rpcd-watch -p daemon.err "Could not recycle rpcd PID $rpcd"
+	fi
+}
+
+previous=
+next_restart=0
+while :; do
+	check_pressure || previous=
+	sleep 30
+done

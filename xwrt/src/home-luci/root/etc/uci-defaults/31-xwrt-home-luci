@@ -1,0 +1,15 @@
+#!/bin/sh
+
+uci -q batch <<'EOF'
+set luci.main.mediaurlbase=/luci-static/bootstrap
+set luci.main.lang=ru
+set luci.languages.ru=Русский
+commit luci
+set upnpd.config.enabled=0
+set upnpd.config.enable_natpmp=0
+commit upnpd
+set factory_pwm.led.led_mode=manual
+set factory_pwm.led.led_color=0420FF
+set factory_pwm.led.led_effect=on
+commit factory_pwm
+EOF

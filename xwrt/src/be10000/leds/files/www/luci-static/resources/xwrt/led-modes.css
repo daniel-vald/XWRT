@@ -1,0 +1,26 @@
+body[data-page="admin-system-leds"] .modal [data-name="mode"] .cbi-value-field {
+	min-width: 0;
+}
+
+body[data-page="admin-system-leds"] .modal [data-name="mode"] .cbi-dropdown[multiple] {
+	width: 100%;
+	min-width: 0;
+	max-width: 100%;
+	min-height: 30px;
+	height: auto;
+}
+
+body[data-page="admin-system-leds"] .modal [data-name="mode"] .cbi-dropdown > ul {
+	flex-wrap: wrap;
+}
+
+body[data-page="admin-system-leds"] .modal [data-name="mode"] .cbi-dropdown > ul > li {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+body[data-page="admin-system-leds"] .modal [data-name="mode"] .cbi-dropdown:not([open]) > ul > li[display] {
+	flex: 0 1 auto;
+	max-width: 100%;
+	box-sizing: border-box;
+}

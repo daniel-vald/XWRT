@@ -1,0 +1,7 @@
+{
+	"luci-app-xwrt-leds": {
+		"description": "Configure XWRT indicators",
+		"read": { "uci": [ "system" ] },
+		"write": { "uci": [ "system" ] }
+	}
+}

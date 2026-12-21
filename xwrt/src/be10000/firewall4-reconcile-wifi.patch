@@ -1,0 +1,145 @@
+From: ViKing <viking.yfy@qq.com>
+Subject: firewall4: reconcile flowtable devices on link changes
+
+Adapted by DV to the stock Inet flowtable in firewall4 3722eadc.
+Source: ViKing, BE10000 integration tree 367a1d63288d5b0a655e232c7fcba1b2699168bb.
+Extend the reconciliation to Ethernet bridge membership and fix the
+wireless netdev uevent match for WDS prefixes.
+
+diff --git a/root/etc/init.d/firewall b/root/etc/init.d/firewall
+index 9250643..9bb6430 100755
+--- a/root/etc/init.d/firewall
++++ b/root/etc/init.d/firewall
+@@ -9,12 +9,26 @@ service_triggers() {
+ 	procd_add_reload_data_trigger firewall
+ }
+ 
++flowtable_watch() {
++	case "$(uci -q get firewall.@defaults[0].flow_offloading)" in
++		1|on|true|yes) ;;
++		*) return 0 ;;
++	esac
++
++	procd_open_instance flowtable
++	procd_set_param command /usr/bin/ucode /usr/share/firewall4/flowtable-watch.uc
++	procd_set_param respawn
++	procd_set_param stderr 1
++	procd_close_instance
++}
++
+ restart() {
+-	fw4 restart
++	fw4 restart && rc_procd flowtable_watch
+ }
+ 
+ start_service() {
+ 	fw4 ${QUIET} start
++	flowtable_watch
+ }
+ 
+ stop_service() {
+@@ -22,7 +36,7 @@ stop_service() {
+ }
+ 
+ reload_service() {
+-	fw4 reload
++	fw4 reload && rc_procd flowtable_watch
+ }
+ 
+ boot() {
+diff --git a/root/sbin/fw4 b/root/sbin/fw4
+index d9ac8a1..1c5f59c 100755
+--- a/root/sbin/fw4
++++ b/root/sbin/fw4
+@@ -24,8 +24,17 @@ start() {
+ 			start)
+ 				[ -f $STATE ] && die "The fw4 firewall appears to be already loaded."
+ 			;;
+-			reload)
+-				[ ! -f $STATE ] && die "The fw4 firewall does not appear to be loaded."
++			reload|reload-offload)
++				if [ ! -f "$STATE" ]; then
++					[ "$1" = reload-offload ] && return 0
++					die "The fw4 firewall does not appear to be loaded."
++				fi
++				if [ "$1" = reload-offload ]; then
++					local check=0
++					ACTION=check-offload utpl -S "$MAIN" || check=$?
++					[ "$check" -eq 3 ] && return 0
++					[ "$check" -eq 0 ] || return "$check"
++				fi
+ 
+ 				# Delete state to force reloading ubus state
+ 				rm -f $STATE
+@@ -95,7 +104,7 @@ while [ -n "$1" ]; do
+ done
+ 
+ case "$1" in
+-	start|reload)
++	start|reload|reload-offload)
+ 		start "$1"
+ 	;;
+ 	stop)
+diff --git a/root/usr/share/firewall4/main.uc b/root/usr/share/firewall4/main.uc
+index 36df85f..d749202 100644
+--- a/root/usr/share/firewall4/main.uc
++++ b/root/usr/share/firewall4/main.uc
+@@ -142,6 +142,10 @@ case "start":
+ case "print":
+ 	return render_ruleset(false);
+ 
++case "check-offload":
++	fw4.load(false);
++	exit(fw4.flowtable_devices_changed() ? 0 : 3);
++
+ case "reload-sets":
+ 	return reload_sets();
+ 
+diff --git a/root/usr/share/ucode/fw4.uc b/root/usr/share/ucode/fw4.uc
+index c1ab2f5..88cf071 100644
+--- a/root/usr/share/ucode/fw4.uc
++++ b/root/usr/share/ucode/fw4.uc
+@@ -443,1 +443,1 @@
+-const wireless_uevent_re = /^DEVTYPE=wlan$/;
++const wireless_uevent_re = /(^|\n)DEVTYPE=wlan(\n|$)/;
+@@ -558,7 +558,7 @@ return {
+ 		return v;
+ 	},
+ 
+-	resolve_offload_devices: function() {
++	resolve_offload_devices: function(probe_hw) {
+ 		if (!this.default_option("flow_offloading"))
+ 			return [];
+ 
+@@ -595,7 +595,7 @@ return {
+ 
+ 		// the same devices serve a hardware flowtable: the software path
+ 		// takes the flows the hardware does not
+-		if (this.default_option("flow_offloading_hw") &&
++		if (probe_hw !== false && this.default_option("flow_offloading_hw") &&
+ 		    length(devices) && !nft_try_hw_offload(devices)) {
+ 			this.warn('Hardware flow offloading unavailable, falling back to software offloading');
+ 			this.state.defaults.flow_offloading_hw = false;
+@@ -604,5 +604,22 @@ return {
+ 		return devices;
+ 	},
+ 
++	flowtable_devices_changed: function() {
++		let desired = this.resolve_offload_devices(false);
++
++		for (let item in nft_json_command("list", "flowtables")) {
++			let ft = item.flowtable;
++			if (ft?.family != "inet" || ft.table != "fw4" || ft.name != "ft")
++				continue;
++
++			let current = uniq(to_array(ft.dev));
++			return length(current) != length(desired) ||
++				length(filter(desired, name => !(name in current))) > 0;
++		}
++
++		// A running firewall may have started before any LAN device existed.
++		return length(desired) > 0;
++	},
++
+ 	check_set_types: function() {
+ 		let sets = {};

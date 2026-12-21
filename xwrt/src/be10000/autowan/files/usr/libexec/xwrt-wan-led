@@ -1,0 +1,7 @@
+#!/bin/sh
+
+led=/sys/class/leds/white:network
+[ -w "$led/device_name" ] && grep -Fq '[netdev]' "$led/trigger" || exit 0
+port="$(ubus -t 2 call network.interface.wan status 2>/dev/null | jsonfilter -e '@.device')"
+case "$port" in wan|lan2|lan3|lan4|lan10g|sfp) ;; *) port=;; esac
+[ "$(cat "$led/device_name")" = "$port" ] || printf '%s\n' "$port" > "$led/device_name"

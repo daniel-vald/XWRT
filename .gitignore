@@ -36,3 +36,20 @@ git-src
 .ccache
 .sccache
 .vscode*
+
+# Local XWRT build inputs and artifacts
+/xwrt/inputs/
+/xwrt/out/
+/xwrt/signing/*
+!/xwrt/signing/KEY_XWRT_XR10000.pub
+/xwrt/releases/*/*.zip
+/xwrt/releases/*/*.bin
+/xwrt/releases/*/*.itb
+/xwrt/sources/**/*.bin
+/xwrt/sources/**/*.apk
+/xwrt/sources/**/*.ipk
+/xwrt/sources/**/*.cpio
+/xwrt/sources/**/*.zip
+/xwrt/sources/**/*.tar.gz
+__pycache__/
+/xwrt/src/home-luci/root/usr/lib/lua/luci/i18n/*.lmo

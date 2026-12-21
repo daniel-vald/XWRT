@@ -1,0 +1,54 @@
+From: DV
+Subject: [PATCH] wifi: ath12k: queue host capabilities once per server arrival
+
+Both server discovery and the firmware-ready callback of a partner can
+trigger this capability exchange. Consume the deferred event bit under
+the same lock that queues the request. Duplicate triggers then leave a
+single event queued, and allocation failure keeps the request pending.
+
+--- a/drivers/net/wireless/ath/ath12k/qmi.c
++++ b/drivers/net/wireless/ath/ath12k/qmi.c
+@@ -4083,6 +4083,17 @@
+ 	event->data = data;
+ 
+ 	spin_lock(&qmi->event_lock);
++	if (type == ATH12K_QMI_EVENT_HOST_CAP) {
++		/* One request per server arrival, even if a partner also
++		 * triggers this device while its initial event is queued.
++		 */
++		if (!ath12k_qmi_get_event_block(qmi)) {
++			spin_unlock(&qmi->event_lock);
++			kfree(event);
++			return 0;
++		}
++		ath12k_qmi_set_event_block(qmi, false);
++	}
+ 	list_add_tail(&event->list, &qmi->event_list);
+ 	spin_unlock(&qmi->event_lock);
+ 
+@@ -4093,19 +4104,12 @@
+ 
+ void ath12k_qmi_trigger_host_cap(struct ath12k_base *ab)
+ {
+-	struct ath12k_qmi *qmi = &ab->qmi;
+-
+-	spin_lock(&qmi->event_lock);
+-
+-	if (ath12k_qmi_get_event_block(qmi))
+-		ath12k_qmi_set_event_block(qmi, false);
+-
+-	spin_unlock(&qmi->event_lock);
+-
+-	ath12k_dbg(ab, ATH12K_DBG_QMI, "trigger host cap for device id %d\n",
+-		   ab->device_id);
+-
+-	ath12k_qmi_driver_event_post(qmi, ATH12K_QMI_EVENT_HOST_CAP, NULL);
++	int ret;
++
++	ret = ath12k_qmi_driver_event_post(&ab->qmi, ATH12K_QMI_EVENT_HOST_CAP, NULL);
++	if (ret)
++		ath12k_warn(ab, "failed to queue QMI host cap for device id %d: %d\n",
++			    ab->device_id, ret);
+ }
+ 
+ static bool ath12k_qmi_hw_group_host_cap_ready(struct ath12k_hw_group *ag)

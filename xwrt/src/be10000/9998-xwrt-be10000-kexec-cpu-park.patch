@@ -1,0 +1,204 @@
+arm64: keep BE10000 secondary CPUs in reserved RAM across kexec
+
+The IPQ9574 platform on this board acknowledges PSCI CPU_ON after
+CPU_OFF, but the CPU misses the Linux bring-up timeout. Keep the CPU
+in a physical mailbox loop across hotplug and kexec. Cold boot still
+uses PSCI. The DT reservation keeps the loop and all mailboxes outside
+normal kernel allocation and kexec image placement.
+
+--- a/arch/arm64/kernel/psci.c
++++ b/arch/arm64/kernel/psci.c
+@@ -10,6 +10,7 @@
+ 
+ #include <linux/init.h>
+ #include <linux/of.h>
++#include <linux/of_address.h>
+ #include <linux/smp.h>
+ #include <linux/delay.h>
+ #include <linux/psci.h>
+@@ -18,9 +19,73 @@
+ #include <uapi/linux/psci.h>
+ 
+ #include <asm/cpu_ops.h>
++#include <asm/daifflags.h>
+ #include <asm/errno.h>
++#include <asm/io.h>
++#include <asm/kexec.h>
++#include <asm/mmu_context.h>
+ #include <asm/smp_plat.h>
+ 
++#ifdef CONFIG_KEXEC_CORE
++/*
++ * This board can acknowledge PSCI CPU_ON after CPU_OFF without
++ * restarting the core. Keep hot-unplugged cores in reserved RAM.
++ * A cold boot still brings them online through PSCI.
++ */
++#define XWRT_PARK_STRIDE 128
++#define XWRT_PARK_READY 1
++
++extern const char xwrt_cpu_park_start[], xwrt_cpu_park_end[];
++static void __iomem *xwrt_park;
++static phys_addr_t xwrt_park_phys;
++static bool xwrt_park_handoff;
++
++static void __init xwrt_park_init(void)
++{
++	struct device_node *node;
++	struct resource res;
++	size_t code_size = xwrt_cpu_park_end - xwrt_cpu_park_start;
++	u32 handoff = 0;
++	int ret;
++
++	if (!of_machine_is_compatible("xiaomi,be10000"))
++		return;
++
++	node = of_find_node_by_path("/reserved-memory/kexec-cpu-park@4d600000");
++	if (!node)
++		return;
++	ret = of_address_to_resource(node, 0, &res);
++	of_node_put(node);
++	if (ret || res.start != 0x4d600000 || resource_size(&res) != SZ_4K ||
++	    code_size > XWRT_PARK_STRIDE)
++		return;
++
++	of_property_read_u32(of_chosen, "xwrt,kexec-cpu-park", &handoff);
++	xwrt_park_handoff = handoff == 1;
++	xwrt_park = ioremap(res.start, SZ_4K);
++	if (!xwrt_park)
++		return;
++
++	xwrt_park_phys = res.start;
++	if (!xwrt_park_handoff) {
++		memset_io(xwrt_park, 0, SZ_4K);
++		memcpy_toio(xwrt_park, xwrt_cpu_park_start, code_size);
++		dsb(sy);
++	}
++
++	pr_info("BE10000 CPU parking ready (%s)\n",
++		xwrt_park_handoff ? "kexec handoff" : "cold boot");
++}
++
++static unsigned int xwrt_park_offset(unsigned int cpu)
++{
++	/* Hardware IDs of the three secondary cores are 1, 2 and 3. */
++	u64 hwid = cpu_logical_map(cpu);
++
++	return hwid >= 1 && hwid <= 3 ? hwid * XWRT_PARK_STRIDE : 0;
++}
++#endif
++
+ static int __init cpu_psci_cpu_init(unsigned int cpu)
+ {
+ 	return 0;
+@@ -28,6 +93,10 @@
+ 
+ static int __init cpu_psci_cpu_prepare(unsigned int cpu)
+ {
++#ifdef CONFIG_KEXEC_CORE
++	if (!xwrt_park)
++		xwrt_park_init();
++#endif
+ 	if (!psci_ops.cpu_on) {
+ 		pr_err("no cpu_on method, not booting CPU%d\n", cpu);
+ 		return -ENODEV;
+@@ -39,7 +108,20 @@
+ static int cpu_psci_cpu_boot(unsigned int cpu)
+ {
+ 	phys_addr_t pa_secondary_entry = __pa_symbol(secondary_entry);
+-	int err = psci_ops.cpu_on(cpu_logical_map(cpu), pa_secondary_entry);
++	int err;
++
++#ifdef CONFIG_KEXEC_CORE
++	unsigned int offset = xwrt_park_offset(cpu);
++
++	if (xwrt_park && offset &&
++	    readq(xwrt_park + offset) == XWRT_PARK_READY) {
++		writeq(pa_secondary_entry, xwrt_park + offset + sizeof(u64));
++		dsb(sy);
++		sev();
++		return 0;
++	}
++#endif
++	err = psci_ops.cpu_on(cpu_logical_map(cpu), pa_secondary_entry);
+ 	if (err && err != -EPERM)
+ 		pr_err("failed to boot CPU%d (%d)\n", cpu, err);
+ 
+@@ -49,6 +131,10 @@
+ #ifdef CONFIG_HOTPLUG_CPU
+ static bool cpu_psci_cpu_can_disable(unsigned int cpu)
+ {
++	#ifdef CONFIG_KEXEC_CORE
++	if (xwrt_park && !xwrt_park_offset(cpu))
++		return false;
++#endif
+ 	return !psci_tos_resident_on(cpu);
+ }
+ 
+@@ -74,6 +160,21 @@
+ 	u32 state = PSCI_POWER_STATE_TYPE_POWER_DOWN <<
+ 		    PSCI_0_2_POWER_STATE_TYPE_SHIFT;
+ 
++	#ifdef CONFIG_KEXEC_CORE
++	unsigned int offset = xwrt_park_offset(cpu);
++
++	if (xwrt_park && offset) {
++		typeof(cpu_soft_restart) *restart;
++
++		writeq(0, xwrt_park + offset + sizeof(u64));
++		dsb(sy);
++		local_daif_mask();
++		cpu_install_idmap();
++		restart = (void *)__pa_symbol(cpu_soft_restart);
++		restart(0, xwrt_park_phys, xwrt_park_phys + offset, 0, 0);
++		unreachable();
++	}
++#endif
+ 	psci_ops.cpu_off(state);
+ }
+ 
+@@ -82,6 +183,20 @@
+ 	int err;
+ 	unsigned long start, end;
+ 
++#ifdef CONFIG_KEXEC_CORE
++	unsigned int offset = xwrt_park_offset(cpu);
++
++	if (xwrt_park && offset) {
++		end = jiffies + msecs_to_jiffies(100);
++		do {
++			if (readq(xwrt_park + offset) == XWRT_PARK_READY)
++				return 0;
++			usleep_range(100, 1000);
++		} while (time_before(jiffies, end));
++		pr_err("CPU%d did not enter the BE10000 parking loop\n", cpu);
++		return -ETIMEDOUT;
++	}
++#endif
+ 	if (!psci_ops.affinity_info)
+ 		return 0;
+ 	/*
+--- a/arch/arm64/kernel/cpu-reset.S
++++ b/arch/arm64/kernel/cpu-reset.S
+@@ -51,3 +51,22 @@
+ SYM_FUNC_END(cpu_soft_restart)
+ 
+ .popsection
++
++/* Copied to reserved RAM, then called with x0 = physical mailbox address. */
++.pushsection .rodata, "a"
++.align 2
++SYM_CODE_START(xwrt_cpu_park_start)
++	mov	x1, #1
++	str	x1, [x0]
++	dsb	sy
++1:	wfe
++	ldr	x1, [x0, #8]
++	cbz	x1, 1b
++	str	xzr, [x0]
++	dsb	sy
++	mov	x0, xzr
++	br	x1
++SYM_CODE_END(xwrt_cpu_park_start)
++.global xwrt_cpu_park_end
++xwrt_cpu_park_end:
++.popsection

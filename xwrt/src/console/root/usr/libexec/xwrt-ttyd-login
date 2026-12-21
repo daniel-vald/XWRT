@@ -1,0 +1,3 @@
+#!/bin/sh
+exec /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin TERM="${TERM:-xterm-256color}" \
+    XWRT_TTYD_LOGIN=1 /bin/login -p

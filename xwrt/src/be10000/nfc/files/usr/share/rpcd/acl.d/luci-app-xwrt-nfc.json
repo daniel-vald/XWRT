@@ -1,0 +1,11 @@
+{
+	"luci-app-xwrt-nfc": {
+		"description": "Configure the router NFC tag",
+		"read": {
+			"ubus": { "xwrt.nfc": [ "status" ] }
+		},
+		"write": {
+			"ubus": { "xwrt.nfc": [ "configure" ] }
+		}
+	}
+}

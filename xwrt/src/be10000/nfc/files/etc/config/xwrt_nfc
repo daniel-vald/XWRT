@@ -1,0 +1,2 @@
+config nfc 'settings'
+	option enabled '0'

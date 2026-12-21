@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XWRT XR10000 Recovery</title>
+<style>
+body{font:16px system-ui,sans-serif;background:#f4f6f7;color:#182028;margin:0;padding:24px}
+main{max-width:620px;margin:12vh auto;background:white;padding:28px;border:1px solid #d5dbe0;border-radius:12px}
+h1{font-size:24px;margin:0 0 12px}p{line-height:1.55}input{display:block;width:100%;margin:24px 0}
+button{font:inherit;background:#1262a8;border:0;color:white;border-radius:6px;padding:12px 22px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}#status{font-weight:600;min-height:1.5em}
+</style>
+</head>
+<body><main>
+<h1>XWRT XR10000 Recovery</h1>
+<p>Xiaomi Router 10000 (RC01) · U-Boot · DV</p>
+<p>Select the verified <strong>XWRT_XR10000_FACTORY.bin</strong> image.</p>
+<form id="upload" method="post" action="/" enctype="multipart/form-data">
+<input type="file" name="firmware" accept=".bin" required>
+<button type="submit">Install XWRT</button>
+</form>
+<p id="status" role="status">Ready</p>
+<p>Keep the router powered during installation.</p>
+</main><script>
+const form = document.getElementById('upload');
+const status = document.getElementById('status');
+const button = form.querySelector('button');
+const state = {idle:'Waiting for verification',verifying:'Verifying image',flashing:'Writing NAND',type_mismatch:'Installation failed. Check the UART log.',rebooting:'Restarting router',upgrade_done:'Installation complete'};
+async function poll(){
+  try{
+    const response=await fetch('/upgrade_status',{cache:'no-store'});
+    const phase=await response.text();
+    status.textContent=state[phase]||'Waiting for router';
+    if(phase==='type_mismatch'){button.disabled=false;return;}
+    if(phase==='rebooting'||phase==='upgrade_done')return;
+  }catch(error){status.textContent='Waiting for router. Keep power connected.';}
+  setTimeout(poll,1200);
+}
+form.addEventListener('submit',async function(event){
+  event.preventDefault();button.disabled=true;status.textContent='Uploading image';
+  try{
+    const response=await fetch('/',{method:'POST',body:new FormData(form)});
+    if(!response.ok){status.textContent='Upload failed';button.disabled=false;return;}
+    poll();
+  }catch(error){status.textContent='Upload interrupted. Check the UART log.';button.disabled=false;}
+});
+</script></body></html>

@@ -1,0 +1,66 @@
+From: DV
+Subject: [PATCH] ubi: accept repeated identical MTD attach parameters once
+
+The BE10000 bootloader can repeat its boot arguments. Coalesce identical
+attachment requests after parsing all fields. Keep distinct requests
+and failures visible and preserve the original boot arguments.
+
+--- a/drivers/mtd/ubi/build.c
++++ b/drivers/mtd/ubi/build.c
+@@ -1557,19 +1557,13 @@
+ static int ubi_mtd_param_parse(const char *val, const struct kernel_param *kp)
+ {
+ 	int i, len;
+-	struct mtd_dev_param *p;
++	struct mtd_dev_param entry = {}, *p = &entry;
+ 	char buf[MTD_PARAM_LEN_MAX];
+ 	char *pbuf = &buf[0];
+ 	char *tokens[MTD_PARAM_MAX_COUNT], *token;
+ 
+ 	if (!val)
+ 		return -EINVAL;
+-
+-	if (mtd_devs == UBI_MAX_DEVICES) {
+-		pr_err("UBI error: too many parameters, max. is %d\n",
+-		       UBI_MAX_DEVICES);
+-		return -EINVAL;
+-	}
+ 
+ 	len = strnlen(val, MTD_PARAM_LEN_MAX);
+ 	if (len == MTD_PARAM_LEN_MAX) {
+@@ -1597,7 +1591,6 @@
+ 		return -EINVAL;
+ 	}
+ 
+-	p = &mtd_dev_param[mtd_devs];
+ 	strcpy(&p->name[0], tokens[0]);
+ 
+ 	token = tokens[1];
+@@ -1655,7 +1648,26 @@
+ 	} else
+ 		p->need_resv_pool = 0;
+ 
+-	mtd_devs += 1;
++	/* Some bootloaders repeat the complete kernel command line. */
++	for (i = 0; i < mtd_devs; i++) {
++		const struct mtd_dev_param *seen = &mtd_dev_param[i];
++
++		if (!strcmp(p->name, seen->name) &&
++		    p->ubi_num == seen->ubi_num &&
++		    p->vid_hdr_offs == seen->vid_hdr_offs &&
++		    p->max_beb_per1024 == seen->max_beb_per1024 &&
++		    p->enable_fm == seen->enable_fm &&
++		    p->need_resv_pool == seen->need_resv_pool)
++			return 0;
++	}
++
++	if (mtd_devs == UBI_MAX_DEVICES) {
++		pr_err("UBI error: too many parameters, max. is %d\n",
++		       UBI_MAX_DEVICES);
++		return -EINVAL;
++	}
++
++	mtd_dev_param[mtd_devs++] = entry;
+ 	return 0;
+ }
+ 

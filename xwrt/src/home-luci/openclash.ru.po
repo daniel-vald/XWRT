@@ -1,0 +1,88 @@
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Overviews"
+msgstr "Обзор"
+
+msgid "Plugin Settings"
+msgstr "Настройки OpenClash"
+
+msgid "Overwrite Settings"
+msgstr "Переопределение настроек"
+
+msgid "Config Subscribe"
+msgstr "Подписки на профили"
+
+msgid "Config Manage"
+msgstr "Управление профилями"
+
+msgid "Server Logs"
+msgstr "Журналы"
+
+msgid "General Settings"
+msgstr "Общие настройки"
+
+msgid "Proxy Settings"
+msgstr "Настройки прокси"
+
+msgid "DNS Settings"
+msgstr "Настройки DNS"
+
+msgid "Traffic Control"
+msgstr "Управление трафиком"
+
+msgid "Mode Settings"
+msgstr "Режим работы"
+
+msgid "Dashboard Settings"
+msgstr "Настройки панели"
+
+msgid "Auto Update"
+msgstr "Автоматическое обновление"
+
+msgid "Running Status"
+msgstr "Состояние службы"
+
+msgid "Operation Mode"
+msgstr "Режим работы"
+
+msgid "Proxy Mode"
+msgstr "Режим прокси"
+
+msgid "Config File"
+msgstr "Файл профиля"
+
+msgid "Current Config"
+msgstr "Текущий профиль"
+
+msgid "Update Config"
+msgstr "Обновить профиль"
+
+msgid "Config Name"
+msgstr "Имя профиля"
+
+msgid "Upload Config"
+msgstr "Загрузить профиль"
+
+msgid "Proxy Groups"
+msgstr "Группы прокси"
+
+msgid "Proxy Providers"
+msgstr "Поставщики прокси"
+
+msgid "Rule Providers"
+msgstr "Источники правил"
+
+msgid "Enable OpenClash"
+msgstr "Включить OpenClash"
+
+msgid "Start OpenClash"
+msgstr "Запустить OpenClash"
+
+msgid "Stop OpenClash"
+msgstr "Остановить OpenClash"
+
+msgid "Restart OpenClash"
+msgstr "Перезапустить OpenClash"

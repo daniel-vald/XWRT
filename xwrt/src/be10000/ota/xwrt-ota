@@ -1,0 +1,206 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+
+set -eu
+umask 077
+
+repository=daniel-vald/XWRT
+variant=public
+cache=/tmp/xwrt-ota
+key=/rom/etc/opkg/keys/c1f865399a0f8df1
+limit=125829120
+manifest=XWRT-OTA.json
+
+fail() {
+	printf '%s\n' "$*" >&2
+	exit 1
+}
+
+valid_digest() {
+	printf '%s\n' "$1" | grep -Exq '[0-9a-f]{64}'
+}
+
+valid_revision() {
+	printf '%s\n' "$1" | grep -Exq '[1-9][0-9]{0,5}'
+}
+
+field() {
+	jsonfilter -q -i "$1" -e "$2"
+}
+
+fetch() {
+	local seconds=$1 max_size=$2 output=$3 url=$4
+	shift 4
+	curl -q --fail --silent --show-error --location --max-redirs 4 \
+		--proto '=https' --proto-redir '=https' --connect-timeout 5 \
+		--max-time "$seconds" --max-filesize "$max_size" --output "$output" "$@" "$url"
+}
+
+fetch_asset() {
+	local work=$1 name=$2 seconds=$3 max_size=$4 output=$5
+	fetch "$seconds" "$max_size" "$output" "$asset_url/$name"
+}
+
+read_offer() {
+	local work=$1 tag http result=0
+	http=$(fetch 7 131072 "$work/release" "https://api.github.com/repos/$repository/releases/latest" \
+		--write-out '%{http_code}' 2>"$work/lookup-error") || result=$?
+	if [ "$http" = 404 ]; then
+		return 1
+	fi
+	[ "$result" -eq 0 ] || fail 'GitHub не вернул текущий выпуск.'
+	tag=$(field "$work/release" '@.tag_name')
+	printf '%s\n' "${tag#XWRT_}" | grep -Exq '[0-9]{2}\.[0-9]{2}\.[0-9]{2}_XR10000-[rR][1-9][0-9]{0,5}' ||
+		fail 'Неизвестный тег выпуска XWRT.'
+	asset_url="https://github.com/$repository/releases/download/$tag"
+	fetch_asset "$work" "$manifest" 7 4096 "$work/$manifest" &&
+		fetch_asset "$work" "$manifest.sig" 7 1024 "$work/$manifest.sig" &&
+		usign -V -q -p "$key" -m "$work/$manifest" -x "$work/$manifest.sig" ||
+		fail 'Не удалось проверить подпись манифеста XWRT.'
+	local offer="$work/$manifest"
+	version=$(field "$offer" '@.version')
+	revision=$(field "$offer" '@.revision')
+	archive_sha=$(field "$offer" '@.archive_sha256')
+	image_sha=$(field "$offer" '@.image_sha256')
+	archive_size=$(field "$offer" '@.archive_size')
+	image_size=$(field "$offer" '@.image_size')
+	[ "$(field "$offer" '@.schema')" = 1 ] &&
+		[ "$(field "$offer" '@.board')" = xiaomi,be10000 ] &&
+		[ "$(field "$offer" '@.variant')" = "$variant" ] &&
+		valid_revision "$revision" &&
+		valid_digest "$archive_sha" && valid_digest "$image_sha" ||
+		fail 'Манифест не соответствует каналу обновлений Xiaomi Router 10000.'
+	case "${tag#XWRT_}" in
+		"$version"-[rR]"$revision") ;;
+		*) fail 'Тег выпуска не соответствует подписанному манифесту XWRT.' ;;
+	esac
+	for size in "$archive_size" "$image_size"; do
+		printf '%s\n' "$size" | grep -Exq '[1-9][0-9]{0,8}' && [ "$size" -le "$limit" ] ||
+			fail 'Некорректный размер файла обновления.'
+	done
+	image="XWRT_$version.bin"
+	archive="XWRT_$version.zip"
+}
+
+print_offer() (
+	local work available=false
+	work=$(mktemp -d "$cache/check.XXXXXX")
+	trap 'rm -rf -- "$work"' EXIT
+	if ! read_offer "$work"; then
+		printf '%s\n' '{"available":false,"published":false}'
+		exit 0
+	fi
+	[ "$revision" -le "$local_revision" ] || available=true
+	printf '{"available":%s,"version":"%s","revision":%s,"sha256":"%s","size":%s}\n' \
+		"$available" "$version" "$revision" "$image_sha" "$archive_size"
+)
+
+check_file() {
+	[ "$(wc -c < "$1")" -eq "$2" ] &&
+		printf '%s  %s\n' "$3" "$1" | sha256sum -c >/dev/null 2>&1
+}
+
+prepare_image() {
+	local request=$1 work=$2 free
+	read_offer "$work" || fail 'Выпуск больше не опубликован.'
+	[ "$revision" -gt "$local_revision" ] && [ "$image_sha" = "$request" ] ||
+		fail 'Выпуск изменился. Проверьте обновления ещё раз.'
+	free=$(df -k /tmp | awk 'END { print $4 }')
+	[ "${free:-0}" -ge "$(((archive_size + image_size + 32000000 + 1023) / 1024))" ] ||
+		fail 'Недостаточно места в /tmp для загрузки обновления.'
+	fetch_asset "$work" "$archive" 600 "$archive_size" "$work/release.zip" ||
+		fail 'GitHub не отдал архив прошивки.'
+	check_file "$work/release.zip" "$archive_size" "$archive_sha" ||
+		fail 'Контрольная сумма архива не совпала.'
+	(ulimit -f "$(((image_size + 511) / 512))"; unzip -p "$work/release.zip" "$image" > "$work/firmware.bin") &&
+		check_file "$work/firmware.bin" "$image_size" "$image_sha" ||
+		fail 'Не удалось извлечь проверенный образ.'
+	fwtool -i "$work/metadata" "$work/firmware.bin" &&
+		[ "$(field "$work/metadata" '@.version.ota_revision')" = "$revision" ] &&
+		[ "$(field "$work/metadata" '@.version.ota_variant')" = "$variant" ] &&
+		[ "$(field "$work/metadata" '@.version.version')" = "$version" ] ||
+		fail 'Метаданные образа не совпали с манифестом.'
+	sysupgrade -T "$work/firmware.bin" || fail 'XWRT отклонил образ прошивки.'
+	mv "$work/firmware.bin" "$cache/firmware.bin"
+}
+
+check_extroot() {
+	[ ! -e /.xwrt-extroot-upgrade.tgz ] && [ ! -e /sysupgrade.tgz ] ||
+		fail 'Остался незавершённый перенос настроек USB extroot.'
+	local dev expected actual id
+	dev=$(awk '$2 == "/overlay" && $3 == "ext4" { print $1 }' /proc/mounts)
+	[ -n "$dev" ] || return 0
+	. /rom/lib/functions/xwrt-extroot-upgrade.sh
+	expected=$(xwrt_extroot_fstab /etc/config) || fail 'Проверьте назначение USB extroot в fstab.'
+	actual=$(/sbin/block info "$dev" | sed -n 's/.* UUID="\([^"]*\)".*/\1/p')
+	[ "$(printf '%s' "$expected" | tr 'A-F' 'a-f')" = "$(printf '%s' "$actual" | tr 'A-F' 'a-f')" ] ||
+		fail 'UUID USB extroot отличается от UUID в fstab.'
+	id=$(xwrt_extroot_id /rom/etc/xwrt-build-id)
+	[ "$(xwrt_extroot_id /etc/xwrt-build-id)" = "$id" ] &&
+		[ "$(xwrt_extroot_id /overlay/.xwrt-build-id)" = "$id" ] ||
+		fail 'Идентификаторы USB extroot и прошивки не совпали.'
+}
+
+[ "$(cat /tmp/sysinfo/board_name)" = xiaomi,be10000 ] || fail 'Модель роутера не поддерживается.'
+local_revision=$(cat /rom/etc/xwrt-ota-revision)
+valid_revision "$local_revision" || fail 'Неизвестная ревизия XWRT.'
+if [ -r /rom/etc/xwrt-ota-channel ]; then
+	variant=$(cat /rom/etc/xwrt-ota-channel)
+fi
+[ "$variant" = public ] || fail 'Неизвестный канал обновлений XWRT.'
+mkdir -p "$cache"
+
+if [ "${1:-}" = check ]; then
+	print_offer
+	exit
+fi
+
+[ "$#" -eq 2 ] && valid_digest "$2" || fail 'Некорректный запрос обновления.'
+request=$2
+
+case "$1" in
+	prepare)
+		exec 9>"$cache/lock"
+		flock -n 9 || fail 'На роутере уже выполняется операция обновления.'
+		if [ "$(cat "$cache/request" 2>/dev/null || :)" = "$request" ] &&
+			[ "$(cat "$cache/state" 2>/dev/null || :)" = ready ] && [ -f "$cache/firmware.bin" ]; then
+			exit 0
+		fi
+		check_extroot
+		rm -f "$cache/firmware.bin" "$cache/error"
+		printf '%s\n' "$request" > "$cache/request"
+		printf '%s\n' running > "$cache/state"
+		work=$(mktemp -d "$cache/download.XXXXXX")
+		(
+			trap 'rm -rf -- "$work"' EXIT
+			if (prepare_image "$request" "$work") > "$work/log" 2>&1; then
+				printf '%s\n' ready > "$cache/state"
+			else
+				tail -c 2048 "$work/log" > "$cache/error"
+				printf '%s\n' failed > "$cache/state"
+			fi
+		) </dev/null >/dev/null 2>&1 &
+		;;
+	status)
+		[ "$(cat "$cache/request" 2>/dev/null || :)" = "$request" ] ||
+			fail 'Запрос загрузки устарел.'
+		state=$(cat "$cache/state" 2>/dev/null || :)
+		case "$state" in
+			running|ready) printf '%s\n' "$state" ;;
+			failed) fail "$(cat "$cache/error")" ;;
+			*) fail 'Загрузка была прервана.' ;;
+		esac
+		;;
+	install)
+		exec 9>"$cache/lock"
+		flock -n 9 || fail 'На роутере уже выполняется операция обновления.'
+		[ "$(cat "$cache/request" 2>/dev/null || :)" = "$request" ] &&
+			[ "$(cat "$cache/state" 2>/dev/null || :)" = ready ] &&
+			printf '%s  %s\n' "$request" "$cache/firmware.bin" | sha256sum -c >/dev/null 2>&1 ||
+			fail 'Проверенный образ больше недоступен.'
+		check_extroot
+		sysupgrade -T "$cache/firmware.bin" || fail 'XWRT отклонил образ прошивки.'
+		exec sysupgrade "$cache/firmware.bin"
+		;;
+	*) fail 'Неизвестная операция обновления.' ;;
+esac

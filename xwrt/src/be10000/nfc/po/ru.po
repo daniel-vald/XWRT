@@ -1,0 +1,25 @@
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Connect to Wi-Fi via NFC"
+msgstr "Подключение по NFC к Wi-Fi"
+
+msgid "Enable NFC, choose a Wi-Fi network and save the settings. The router writes the selected network details to its built-in tag. To connect, hold an unlocked Android device with NFC and WSC support near the tag and confirm the connection on screen. Joining Wi-Fi this way is unavailable on iPhone due to iOS limitations."
+msgstr "Включите NFC, выберите сеть Wi-Fi и сохраните настройки. Роутер запишет данные выбранной сети на встроенную метку. Чтобы подключиться, поднесите разблокированное Android-устройство с поддержкой NFC и WSC к метке и подтвердите подключение на экране. Из-за ограничений iOS подключение к Wi-Fi таким способом на iPhone недоступно."
+
+msgid "NFC settings"
+msgstr "Настройки NFC"
+
+msgid "Select a Wi-Fi network"
+msgstr "Выберите сеть Wi-Fi"
+
+msgid "Select an enabled WPA2 or WPA2/WPA3 Wi-Fi network."
+msgstr "Выберите включённую сеть Wi-Fi с WPA2 или WPA2/WPA3."
+
+msgid "The NFC tag could not be updated."
+msgstr "Не удалось обновить метку NFC."
+
+msgid "The NFC tag is read-only in RAM recovery."
+msgstr "В режиме восстановления из RAM метка NFC доступна только для чтения."

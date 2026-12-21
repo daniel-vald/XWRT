@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="268" viewBox="0 0 1200 268" role="img" aria-labelledby="title desc">
+  <title id="title">OTA XWRT из LuCI</title>
+  <desc id="desc">GitHub Releases, затем сверка подписи манифеста, хэшей и sysupgrade -T, после подтверждения установка.</desc>
+  <rect x="1" y="1" width="1198" height="266" rx="23" fill="#F5F4FF" stroke="#DAD7FA" stroke-width="2"/>
+  <g font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+    <text x="44" y="54" fill="#18154B" font-size="29" font-weight="690">Обновление по сети</text>
+    <rect x="44" y="84" width="297" height="142" rx="14" fill="#FFF" stroke="#DAD7FA" stroke-width="2"/>
+    <rect x="430" y="84" width="340" height="142" rx="14" fill="#FFF" stroke="#DAD7FA" stroke-width="2"/>
+    <rect x="858" y="84" width="298" height="142" rx="14" fill="#4F46E5"/>
+    <path d="M363 154h46m-9-8 9 8-9 8M791 154h46m-9-8 9 8-9 8" fill="none" stroke="#4F46E5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <g fill="#18154B" font-size="23" font-weight="690">
+      <text x="64" y="134">GitHub Releases</text>
+      <text x="451" y="134">Проверка на роутере</text>
+      <text x="880" y="134" fill="#FFF">Установка</text>
+    </g>
+    <g fill="#443F76" font-size="18">
+      <text x="64" y="166">ZIP, манифест и подпись</text>
+      <text x="451" y="166">Подпись, SHA-256 и модель</text>
+      <text x="451" y="193">sysupgrade -T</text>
+      <text x="880" y="166" fill="#FFF">После подтверждения</text>
+      <text x="880" y="193" fill="#E9E7FF">Перенос настроек и extroot</text>
+    </g>
+  </g>
+</svg>

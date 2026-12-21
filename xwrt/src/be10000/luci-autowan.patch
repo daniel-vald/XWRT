@@ -1,0 +1,49 @@
+--- a/modules/luci-mod-network/htdocs/luci-static/resources/view/network/interfaces.js
++++ b/modules/luci-mod-network/htdocs/luci-static/resources/view/network/interfaces.js
+@@ -12,6 +12,7 @@
+ 'require tools.widgets as widgets';
+ 'require tools.dhcp as dhcptools';
+ 'require tools.network as nettools';
++'require xwrt.autowan as autowan';
+ 
+ const callNetworkDeviceStatus = rpc.declare({
+ 	object: 'network.device',
+@@ -653,7 +654,7 @@
+ 			const protoval = uci.get('network', s.section, 'proto') || 'none';
+ 			let o, proto_select, proto_switch, ss, so;
+ 
+-			return network.getNetwork(s.section).then(L.bind(function(ifc) {
++			return Promise.all([network.getNetwork(s.section), autowan.supported()]).then(L.bind(function([ifc, canAutoWan]) {
+ 				const protocols = network.getProtocols();
+ 
+ 				protocols.sort(function(a, b) {
+@@ -694,12 +695,14 @@
+ 						.then(L.bind(this.renderMoreOptionsModal, this, s.section));
+ 				}, this);
+ 
+-				o = s.taboption('general', widgets.DeviceSelect, '_net_device', _('Device'));
+-				o.ucioption = 'device';
+-				o.nobridges = false;
+-				o.optional = false;
+-				o.network = ifc.getName();
+-				o.exclude = '@' + ifc.getName();
++				if (!canAutoWan || !autowan.add(s, protoval)) {
++					o = s.taboption('general', widgets.DeviceSelect, '_net_device', _('Device'));
++					o.ucioption = 'device';
++					o.nobridges = false;
++					o.optional = false;
++					o.network = ifc.getName();
++					o.exclude = '@' + ifc.getName();
++				}
+ 
+ 				o = s.taboption('general', form.Flag, 'disabled', _('Disable this interface'));
+ 				o.modalonly = true;
+@@ -1416,6 +1419,8 @@
+ 					case '_dhcp':
+ 					case '_zone':
+ 					case '_switch_proto':
++					case '_xwrt_wan_port':
++					case '_xwrt_wan_status':
+ 					case '_ifacestat_modal':
+ 						continue;
+ 

@@ -1,0 +1,11 @@
+location ^~ /cgi-bin/luci/admin/system/ttyd/console/ {
+    proxy_pass http://unix:/var/run/dv-ttyd/proxy.sock:;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-DV-Terminal-Origin-Scheme $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $xwrt_terminal_connection;
+    proxy_buffering off;
+    proxy_read_timeout 3600s;
+}

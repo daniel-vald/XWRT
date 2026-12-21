@@ -1,0 +1,426 @@
+rpmsg: retain the BE10000 RPM channel across kexec
+
+The RPM remains running when the applications processors kexec.
+Reinitializing only the local half of the GLINK FIFO resets its
+indices underneath a live peer. Keep the hardware queues and pass
+the established rpm_requests channel IDs in the board's reserved
+handoff page. The receiving driver rebinds the RPM client to that
+channel without repeating the version or open handshake.
+
+The previous kernel must have drained both queues before publishing
+the handoff. Cold boot and other boards follow the regular path.
+
+--- a/drivers/rpmsg/qcom_glink_native.c
++++ b/drivers/rpmsg/qcom_glink_native.c
+@@ -173,6 +173,7 @@
+ 	char *name;
+ 	unsigned int lcid;
+ 	unsigned int rcid;
++	bool resumed;
+ 
+ 	spinlock_t intent_lock;
+ 	struct idr liids;
+@@ -1342,7 +1343,7 @@
+ 		channel = qcom_glink_create_local(glink, name);
+ 		if (IS_ERR(channel))
+ 			return NULL;
+-	} else {
++	} else if (!channel->resumed) {
+ 		ret = qcom_glink_create_remote(glink, channel);
+ 		if (ret)
+ 			return NULL;
+@@ -1621,15 +1622,114 @@
+ 	struct rpmsg_device *rpdev = to_rpmsg_device(dev);
+ 
+ 	kfree(rpdev);
++}
++
++static int qcom_glink_register_channel(struct qcom_glink *glink,
++				       struct glink_channel *channel)
++{
++	struct rpmsg_device *rpdev;
++	int ret;
++
++	rpdev = kzalloc(sizeof(*rpdev), GFP_KERNEL);
++	if (!rpdev)
++		return -ENOMEM;
++
++	rpdev->ept = &channel->ept;
++	strscpy(rpdev->id.name, channel->name);
++	rpdev->src = RPMSG_ADDR_ANY;
++	rpdev->dst = RPMSG_ADDR_ANY;
++	rpdev->ops = &glink_device_ops;
++	rpdev->dev.of_node = qcom_glink_match_channel(glink->dev->of_node,
++						    channel->name);
++	rpdev->dev.parent = glink->dev;
++	rpdev->dev.release = qcom_glink_rpdev_release;
++
++	ret = rpmsg_register_device(rpdev);
++	if (!ret)
++		channel->rpdev = rpdev;
++
++	return ret;
+ }
+ 
++int qcom_glink_native_rpm_channel_ids(struct qcom_glink *glink,
++				    u32 *local, u32 *remote)
++{
++	struct glink_channel *channel;
++	unsigned long flags;
++	int id, ret = -ENOTCONN;
++
++	spin_lock_irqsave(&glink->idr_lock, flags);
++	idr_for_each_entry(&glink->lcids, channel, id) {
++		if (strcmp(channel->name, "rpm_requests") || !channel->rcid ||
++		    !completion_done(&channel->open_ack))
++			continue;
++
++		*local = channel->lcid;
++		*remote = channel->rcid;
++		ret = 0;
++		break;
++	}
++	spin_unlock_irqrestore(&glink->idr_lock, flags);
++
++	return ret;
++}
++EXPORT_SYMBOL_GPL(qcom_glink_native_rpm_channel_ids);
++
++int qcom_glink_native_resume_rpm_channel(struct qcom_glink *glink,
++				       u32 local, u32 remote)
++{
++	struct glink_channel *channel;
++	unsigned long flags;
++	int ret;
++
++	if (!glink->intentless || !local || local > U16_MAX ||
++	    !remote || remote > U16_MAX)
++		return -EINVAL;
++
++	channel = qcom_glink_alloc_channel(glink, "rpm_requests");
++	if (IS_ERR(channel))
++		return PTR_ERR(channel);
++
++	channel->lcid = local;
++	channel->rcid = remote;
++	channel->resumed = true;
++	complete_all(&channel->open_req);
++	complete_all(&channel->open_ack);
++
++	spin_lock_irqsave(&glink->idr_lock, flags);
++	ret = idr_alloc(&glink->lcids, channel, local, local + 1, GFP_ATOMIC);
++	if (ret < 0)
++		goto unlock;
++
++	ret = idr_alloc(&glink->rcids, channel, remote, remote + 1, GFP_ATOMIC);
++	if (ret < 0)
++		goto remove_local;
++
++	/* The local and remote ID tables each own one reference. */
++	kref_get(&channel->refcount);
++	spin_unlock_irqrestore(&glink->idr_lock, flags);
++
++	ret = qcom_glink_register_channel(glink, channel);
++	if (!ret)
++		return 0;
++
++	spin_lock_irqsave(&glink->idr_lock, flags);
++	idr_remove(&glink->rcids, remote);
++	kref_put(&channel->refcount, qcom_glink_channel_release);
++remove_local:
++	idr_remove(&glink->lcids, local);
++unlock:
++	spin_unlock_irqrestore(&glink->idr_lock, flags);
++	kref_put(&channel->refcount, qcom_glink_channel_release);
++	return ret;
++}
++EXPORT_SYMBOL_GPL(qcom_glink_native_resume_rpm_channel);
++
+ static int qcom_glink_rx_open(struct qcom_glink *glink, unsigned int rcid,
+ 			      char *name)
+ {
+ 	struct glink_channel *channel;
+-	struct rpmsg_device *rpdev;
+ 	bool create_device = false;
+-	struct device_node *node;
+ 	int lcid;
+ 	int ret;
+ 	unsigned long flags;
+@@ -1665,28 +1765,9 @@
+ 	complete_all(&channel->open_req);
+ 
+ 	if (create_device) {
+-		rpdev = kzalloc(sizeof(*rpdev), GFP_KERNEL);
+-		if (!rpdev) {
+-			ret = -ENOMEM;
+-			goto rcid_remove;
+-		}
+-
+-		rpdev->ept = &channel->ept;
+-		strscpy(rpdev->id.name, name);
+-		rpdev->src = RPMSG_ADDR_ANY;
+-		rpdev->dst = RPMSG_ADDR_ANY;
+-		rpdev->ops = &glink_device_ops;
+-
+-		node = qcom_glink_match_channel(glink->dev->of_node, name);
+-		rpdev->dev.of_node = node;
+-		rpdev->dev.parent = glink->dev;
+-		rpdev->dev.release = qcom_glink_rpdev_release;
+-
+-		ret = rpmsg_register_device(rpdev);
++		ret = qcom_glink_register_channel(glink, channel);
+ 		if (ret)
+ 			goto rcid_remove;
+-
+-		channel->rpdev = rpdev;
+ 	}
+ 
+ 	return 0;
+@@ -1882,11 +1963,11 @@
+ 	return rpmsg_ctrldev_register_device(rpdev);
+ }
+ 
+-struct qcom_glink *qcom_glink_native_probe(struct device *dev,
++static struct qcom_glink *qcom_glink_native_init(struct device *dev,
+ 					   unsigned long features,
+ 					   struct qcom_glink_pipe *rx,
+ 					   struct qcom_glink_pipe *tx,
+-					   bool intentless)
++					   bool intentless, bool resume)
+ {
+ 	int ret;
+ 	struct qcom_glink *glink;
+@@ -1922,9 +2003,11 @@
+ 	if (ret)
+ 		dev_err(dev, "failed to add groups\n");
+ 
+-	ret = qcom_glink_send_version(glink);
+-	if (ret)
+-		return ERR_PTR(ret);
++	if (!resume) {
++		ret = qcom_glink_send_version(glink);
++		if (ret)
++			return ERR_PTR(ret);
++	}
+ 
+ 	ret = qcom_glink_create_chrdev(glink);
+ 	if (ret)
+@@ -1932,8 +2015,24 @@
+ 
+ 	return glink;
+ }
++struct qcom_glink *qcom_glink_native_probe(struct device *dev,
++					   unsigned long features,
++					   struct qcom_glink_pipe *rx,
++					   struct qcom_glink_pipe *tx,
++					   bool intentless)
++{
++	return qcom_glink_native_init(dev, features, rx, tx, intentless, false);
++}
+ EXPORT_SYMBOL_GPL(qcom_glink_native_probe);
+ 
++struct qcom_glink *qcom_glink_native_resume_rpm(struct device *dev,
++					       struct qcom_glink_pipe *rx,
++					       struct qcom_glink_pipe *tx)
++{
++	return qcom_glink_native_init(dev, 0, rx, tx, true, true);
++}
++EXPORT_SYMBOL_GPL(qcom_glink_native_resume_rpm);
++
+ static int qcom_glink_remove_device(struct device *dev, void *data)
+ {
+ 	device_unregister(dev);
+--- a/drivers/rpmsg/qcom_glink_native.h
++++ b/drivers/rpmsg/qcom_glink_native.h
+@@ -35,6 +35,11 @@
+ 					   struct qcom_glink_pipe *rx,
+ 					   struct qcom_glink_pipe *tx,
+ 					   bool intentless);
++int qcom_glink_native_rpm_channel_ids(struct qcom_glink *glink, u32 *local, u32 *remote);
++int qcom_glink_native_resume_rpm_channel(struct qcom_glink *glink, u32 local, u32 remote);
++struct qcom_glink *qcom_glink_native_resume_rpm(struct device *dev,
++					      struct qcom_glink_pipe *rx,
++					      struct qcom_glink_pipe *tx);
+ void qcom_glink_native_remove(struct qcom_glink *glink);
+ void qcom_glink_native_rx(struct qcom_glink *glink);
+ 
+--- a/drivers/rpmsg/qcom_glink_rpm.c
++++ b/drivers/rpmsg/qcom_glink_rpm.c
+@@ -6,6 +6,7 @@
+ #include <linux/idr.h>
+ #include <linux/interrupt.h>
+ #include <linux/io.h>
++#include <linux/kexec.h>
+ #include <linux/list.h>
+ #include <linux/mfd/syscon.h>
+ #include <linux/module.h>
+@@ -30,6 +31,13 @@
+ #define RPM_TX_FIFO_ID		0x61703272 /* ap2r */
+ #define RPM_RX_FIFO_ID		0x72326170 /* r2ap */
+ 
++/* Shared with the BE10000 CPU park page. The CPU mailboxes end at 0x190. */
++#define BE10000_RPM_MAGIC	0x52504d31
++#define BE10000_RPM_OFFSET	0x200
++#define BE10000_RPM_LOCAL	4
++#define BE10000_RPM_REMOTE	8
++#define BE10000_RPM_SIZE	12
++
+ #define to_rpm_pipe(p) container_of(p, struct glink_rpm_pipe, native)
+ 
+ struct rpm_toc_entry {
+@@ -56,6 +64,7 @@
+ 
+ struct glink_rpm {
+ 	struct qcom_glink *glink;
++	void __iomem *handoff;
+ 
+ 	int irq;
+ 
+@@ -283,8 +292,35 @@
+ err_inval:
+ 	kfree(buf);
+ 	return -EINVAL;
++}
++
++static void __iomem *glink_rpm_be10000_handoff(struct device *dev)
++{
++	struct device_node *node;
++	struct resource res;
++	int ret;
++
++	if (!of_machine_is_compatible("xiaomi,be10000"))
++		return NULL;
++
++	node = of_find_node_by_path("/reserved-memory/kexec-cpu-park@4d600000");
++	if (!node)
++		return NULL;
++
++	ret = of_address_to_resource(node, 0, &res);
++	of_node_put(node);
++	if (ret || res.start != 0x4d600000 || resource_size(&res) != SZ_4K)
++		return NULL;
++
++	return devm_ioremap(dev, res.start + BE10000_RPM_OFFSET, BE10000_RPM_SIZE);
+ }
+ 
++static bool glink_rpm_queues_idle(struct glink_rpm *rpm)
++{
++	return readl(rpm->tx_pipe.head) == readl(rpm->tx_pipe.tail) &&
++	       readl(rpm->rx_pipe.head) == readl(rpm->rx_pipe.tail);
++}
++
+ static int glink_rpm_probe(struct platform_device *pdev)
+ {
+ 	struct qcom_glink *glink;
+@@ -294,12 +330,26 @@
+ 	size_t msg_ram_size;
+ 	struct device *dev = &pdev->dev;
+ 	struct resource r;
++	bool resume;
++	u32 local = 0, remote = 0;
+ 	int ret;
+ 
+ 	rpm = devm_kzalloc(&pdev->dev, sizeof(*rpm), GFP_KERNEL);
+ 	if (!rpm)
+ 		return -ENOMEM;
+ 
++	rpm->handoff = glink_rpm_be10000_handoff(dev);
++	resume = of_machine_is_compatible("xiaomi,be10000") &&
++		 of_property_read_bool(of_chosen, "xwrt,kexec-cpu-park");
++	if (resume) {
++		if (!rpm->handoff || readl(rpm->handoff) != BE10000_RPM_MAGIC)
++			return dev_err_probe(dev, -EIO, "Missing BE10000 RPM handoff\n");
++
++		local = readl(rpm->handoff + BE10000_RPM_LOCAL);
++		remote = readl(rpm->handoff + BE10000_RPM_REMOTE);
++		writel(0, rpm->handoff);
++	}
++
+ 	np = of_parse_phandle(dev->of_node, "qcom,rpm-msg-ram", 0);
+ 	ret = of_address_to_resource(np, 0, &r);
+ 	of_node_put(np);
+@@ -339,14 +389,20 @@
+ 	rpm->tx_pipe.native.write = glink_rpm_tx_write;
+ 	rpm->tx_pipe.native.kick = glink_rpm_tx_kick;
+ 
+-	writel(0, rpm->tx_pipe.head);
+-	writel(0, rpm->rx_pipe.tail);
++	if (resume) {
++		if (!glink_rpm_queues_idle(rpm)) {
++			mbox_free_channel(rpm->mbox_chan);
++			return dev_err_probe(dev, -EBUSY, "RPM queues changed during kexec\n");
++		}
+ 
+-	glink = qcom_glink_native_probe(dev,
+-					0,
+-					&rpm->rx_pipe.native,
+-					&rpm->tx_pipe.native,
+-					true);
++		glink = qcom_glink_native_resume_rpm(dev, &rpm->rx_pipe.native,
++						    &rpm->tx_pipe.native);
++	} else {
++		writel(0, rpm->tx_pipe.head);
++		writel(0, rpm->rx_pipe.tail);
++		glink = qcom_glink_native_probe(dev, 0, &rpm->rx_pipe.native,
++					       &rpm->tx_pipe.native, true);
++	}
+ 	if (IS_ERR(glink)) {
+ 		mbox_free_channel(rpm->mbox_chan);
+ 		return PTR_ERR(glink);
+@@ -357,7 +413,18 @@
+ 	platform_set_drvdata(pdev, rpm);
+ 
+ 	enable_irq(rpm->irq);
++	if (!resume)
++		return 0;
+ 
++	ret = qcom_glink_native_resume_rpm_channel(glink, local, remote);
++	if (ret) {
++		disable_irq(rpm->irq);
++		qcom_glink_native_remove(glink);
++		mbox_free_channel(rpm->mbox_chan);
++		return dev_err_probe(dev, ret, "Unable to resume BE10000 RPM channel\n");
++	}
++
++	dev_info(dev, "BE10000 RPM channel resumed after kexec\n");
+ 	return 0;
+ }
+ 
+@@ -373,6 +440,29 @@
+ 	mbox_free_channel(rpm->mbox_chan);
+ }
+ 
++static void glink_rpm_shutdown(struct platform_device *pdev)
++{
++	struct glink_rpm *rpm = platform_get_drvdata(pdev);
++	u32 local, remote;
++	int ret;
++
++	if (!kexec_in_progress || !rpm->handoff)
++		return;
++
++	writel(0, rpm->handoff);
++	ret = qcom_glink_native_rpm_channel_ids(rpm->glink, &local, &remote);
++	if (ret || !glink_rpm_queues_idle(rpm)) {
++		dev_err(&pdev->dev, "BE10000 RPM channel is not ready for kexec\n");
++		return;
++	}
++
++	disable_irq(rpm->irq);
++	writel(local, rpm->handoff + BE10000_RPM_LOCAL);
++	writel(remote, rpm->handoff + BE10000_RPM_REMOTE);
++	writel(BE10000_RPM_MAGIC, rpm->handoff);
++	dev_info(&pdev->dev, "BE10000 RPM channel saved for kexec\n");
++}
++
+ static const struct of_device_id glink_rpm_of_match[] = {
+ 	{ .compatible = "qcom,glink-rpm" },
+ 	{}
+@@ -382,6 +472,7 @@
+ static struct platform_driver glink_rpm_driver = {
+ 	.probe = glink_rpm_probe,
+ 	.remove = glink_rpm_remove,
++	.shutdown = glink_rpm_shutdown,
+ 	.driver = {
+ 		.name = "qcom_glink_rpm",
+ 		.of_match_table = glink_rpm_of_match,

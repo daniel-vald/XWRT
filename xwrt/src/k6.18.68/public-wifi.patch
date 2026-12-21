@@ -1,0 +1,36 @@
+--- a/etc/uci-defaults/99-xwrt-wifi
++++ b/etc/uci-defaults/99-xwrt-wifi
+@@ -3,6 +3,11 @@
+ 
+ set -eu
+ [ "$(cat /tmp/sysinfo/board_name)" = xiaomi,be10000 ] || exit 0
++# The restore archive remains available until the OpenWrt done service.
++for restored in /sysupgrade.tgz /tmp/sysupgrade.tar /.xwrt-extroot-upgrade.tgz /overlay/.xwrt-build-id; do
++	[ ! -e "$restored" ] || exit 0
++done
++
+ [ "$(uci -q get wireless.radio0.band)" = 5g ] || exit 1
+ [ "$(uci -q get wireless.radio2.band)" = 2g ] || exit 1
+ 
+@@ -12,17 +17,16 @@
+ 	[ "$(uci -q get "wireless.$ap.disabled")" = 1 ] || exit 0
+ done
+ 
+-key=$(hexdump -v -n 16 -e '1/1 "%02x"' /dev/random)
+-[ "${#key}" = 32 ] || exit 1
++key=XWRT1234
+ umask 077
+ uci -q batch <<EOF
+ set wireless.radio0.channel=36
+-set wireless.radio0.htmode=EHT80
++set wireless.radio0.htmode=EHT160
+ set wireless.radio0.disabled=0
+ set wireless.radio2.channel=1
+-set wireless.radio2.htmode=HE20
++set wireless.radio2.htmode=EHT40
+ set wireless.radio2.disabled=0
+-set wireless.default_radio0.ssid='XWRT 5 GHz'
++set wireless.default_radio0.ssid='XWRT 5.2 GHz'
+ set wireless.default_radio2.ssid='XWRT 2.4 GHz'
+ set wireless.default_radio0.encryption=sae-mixed
+ set wireless.default_radio2.encryption=sae-mixed

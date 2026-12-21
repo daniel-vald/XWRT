@@ -1,0 +1,63 @@
+From: DV
+Subject: [PATCH] mtd: protect flash during an XWRT RAM boot
+
+--- a/drivers/mtd/mtdcore.c
++++ b/drivers/mtd/mtdcore.c
+@@ -39,6 +39,12 @@
+ #include "mtdcore.h"
+ 
+ struct backing_dev_info *mtd_bdi;
++
++bool mtd_is_ram_test(void)
++{
++	return of_property_read_bool(of_chosen, "xwrt,ram-test");
++}
++EXPORT_SYMBOL_GPL(mtd_is_ram_test);
+ 
+ #ifdef CONFIG_PM_SLEEP
+ 
+@@ -725,6 +731,11 @@
+ 	if (WARN_ONCE(mtd->dev.type, "MTD already registered\n"))
+ 		return -EEXIST;
+ 
++	if (mtd_is_ram_test()) {
++		pr_info_once("XWRT RAM test: MTD is read-only\n");
++		mtd->flags &= ~MTD_WRITEABLE;
++	}
++
+ 	BUG_ON(mtd->writesize == 0);
+ 
+ 	/*
+@@ -1136,6 +1147,8 @@
+ {
+ 	int ret, err;
+ 
++	if (mtd_is_ram_test())
++		mtd->flags &= ~MTD_WRITEABLE;
+ 	mtd_set_dev_defaults(mtd);
+ 
+ 	ret = mtd_otp_nvmem_add(mtd);
+--- a/drivers/mtd/ubi/build.c
++++ b/drivers/mtd/ubi/build.c
+@@ -852,6 +852,11 @@
+ {
+ 	struct ubi_device *ubi;
+ 	int i, err;
++
++	if (mtd_is_ram_test()) {
++		pr_info_once("XWRT RAM test: UBI attachment disabled\n");
++		return -EROFS;
++	}
+ 
+ 	if (max_beb_per1024 < 0 || max_beb_per1024 > MAX_MTD_UBI_BEB_LIMIT)
+ 		return -EINVAL;
+--- a/include/linux/mtd/mtd.h
++++ b/include/linux/mtd/mtd.h
+@@ -700,6 +700,7 @@
+ 				     int defnr_parts);
+ #define mtd_device_register(master, parts, nr_parts)	\
+ 	mtd_device_parse_register(master, NULL, NULL, parts, nr_parts)
++bool mtd_is_ram_test(void);
+ extern int mtd_device_unregister(struct mtd_info *master);
+ extern struct mtd_info *get_mtd_device(struct mtd_info *mtd, int num);
+ extern int __get_mtd_device(struct mtd_info *mtd);

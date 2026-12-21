@@ -1,0 +1,64 @@
+diff --git a/block.c b/block.c
+index 42e423f..a095a4e 100644
+--- a/block.c
++++ b/block.c
+@@ -2066,6 +2066,46 @@ static int check_extroot(char *path)
+ 	return -1;
+ }
+ 
++/*
++ * An XWRT overlay may contain old binaries and kernel modules even when its
++ * filesystem UUID is unchanged. Check the installed ROM identity before
++ * allowing the external filesystem to replace the NAND overlay.
++ */
++static int check_xwrt_extroot(const char *path)
++{
++	char expected[66], external[66], stamp[128];
++	FILE *f;
++	bool valid;
++	int fd;
++	struct stat st;
++
++	f = fopen("/etc/xwrt-build-id", "r");
++	if (!f)
++		return errno == ENOENT ? 0 : -1;
++	valid = fgets(expected, sizeof(expected), f) &&
++		strlen(expected) == 65 && expected[64] == '\n';
++	fclose(f);
++	if (!valid)
++		return -1;
++
++	snprintf(stamp, sizeof(stamp), "%s/.xwrt-build-id", path);
++	fd = open(stamp, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
++	if (fd < 0)
++		goto incompatible;
++	if (fstat(fd, &st) || !S_ISREG(st.st_mode) || !(f = fdopen(fd, "r"))) {
++		close(fd);
++		goto incompatible;
++	}
++	valid = fgets(external, sizeof(external), f) && !strcmp(expected, external);
++	fclose(f);
++	if (valid)
++		return 0;
++
++incompatible:
++	ULOG_ERR("extroot: XWRT image differs or the overlay is unprovisioned; using NAND\n");
++	return -1;
++}
++
+ /*
+  * Read info about extroot from UCI (using prefix) and mount it.
+  */
+@@ -2131,8 +2171,10 @@ static int mount_extroot(char *cfg)
+ 		if (err) {
+ 			ULOG_ERR("extroot: mounting %s (%s) on %s failed: %d (%m)\n",
+ 			         pr->dev, pr->type, path, errno);
+-		} else if (m->overlay) {
+-			err = check_extroot(path);
++		} else {
++			err = check_xwrt_extroot(path);
++			if (!err && m->overlay)
++				err = check_extroot(path);
+ 			if (err)
+ 				umount(path);
+ 		}

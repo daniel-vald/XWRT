@@ -1,0 +1,72 @@
+#!/bin/sh
+
+set -eu
+export LC_ALL=C
+
+fail() {
+	printf '%s\n' "$*" >&2
+	exit 1
+}
+
+[ "$(cat /tmp/sysinfo/board_name)" = xiaomi,be10000 ] || fail 'Требуется Xiaomi BE10000.'
+[ "$(id -u)" = 0 ] || fail 'Требуются права root.'
+
+case "${1:-}" in
+	load|boot) [ "$#" = 3 ] || fail 'Использование: xwrt-ramboot load|boot <RAM.itb> <SHA-256>' ;;
+	*) fail 'Использование: xwrt-ramboot load|boot <RAM.itb> <SHA-256>' ;;
+esac
+action=$1
+fit=$(readlink -f -- "$2") || fail 'FIT отсутствует.'
+[ -f "$fit" ] || fail 'FIT отсутствует.'
+expected=$3
+case "$expected" in ''|*[!0-9a-f]*) fail 'Укажи SHA-256 строчными шестнадцатеричными цифрами.' ;; esac
+[ "${#expected}" = 64 ] || fail 'Укажи SHA-256 из 64 символов.'
+[ "$(sha256sum -- "$fit" | cut -d ' ' -f1)" = "$expected" ] || fail 'SHA-256 FIT не совпал.'
+[ -r /sys/kernel/kexec_loaded ] || [ -r /sys/kernel/kexec/loaded ] || fail 'Ядро не поддерживает kexec.'
+
+work=$(mktemp -d /tmp/xwrt-ramboot.XXXXXX)
+trap 'rm -r -- "$work"' EXIT
+config=$(fdtget "$fit" /configurations default)
+kernel=$(fdtget "$fit" "/configurations/$config" kernel)
+board=$(fdtget "$fit" "/configurations/$config" fdt)
+[ "$(fdtget "$fit" "/images/$kernel" compression)" = lzma ] || fail 'Нужен RAM FIT XWRT с LZMA.'
+
+extract_image() {
+	index=$(fdtget -l "$fit" /images | awk -v node="$1" '$0 == node {print NR - 1; exit}')
+	[ -n "$index" ] || fail 'FIT не содержит нужный компонент.'
+	dumpimage -T flat_dt -p "$index" -o "$2" "$fit" >/dev/null
+}
+
+extract_image "$board" "$work/board.dtb"
+compatible=$(fdtget "$work/board.dtb" / compatible)
+[ "${compatible%% *}" = xiaomi,be10000 ] || fail 'FIT предназначен для другой платы.'
+fdtget "$work/board.dtb" /chosen xwrt,ram-test >/dev/null ||
+	fail 'В FIT отсутствует защита NAND для RAM-загрузки.'
+
+# U-Boot populates the memory banks at boot. The FIT carries an empty placeholder.
+running_board=/sys/firmware/fdt
+park=/reserved-memory/kexec-cpu-park@4d600000
+reservation='0 4d600000 0 1000'
+for dtb in "$running_board" "$work/board.dtb"; do
+	[ "$(fdtget -t x "$dtb" "$park" reg 2>/dev/null)" = "$reservation" ] &&
+		[ "$(fdtget "$dtb" "$park" compatible 2>/dev/null)" = xwrt,be10000-kexec-handoff-v1 ] &&
+		fdtget "$dtb" "$park" no-map >/dev/null 2>&1 ||
+		fail 'Для kexec оба ядра должны поддерживать передачу CPU и RPM на BE10000.'
+done
+fdtput -t x "$work/board.dtb" /chosen xwrt,kexec-cpu-park 1
+memory=$(fdtget -t x "$running_board" /memory reg) || fail 'Не удалось прочитать карту памяти платы.'
+case "$memory" in ''|*[!0-9a-f\ ]*) fail 'Некорректная карта памяти платы.' ;; esac
+set -- $memory
+[ "$#" -ge 4 ] && [ "$(( $# % 4 ))" -eq 0 ] || fail 'Некорректная карта памяти платы.'
+fdtput -t x "$work/board.dtb" /memory reg "$@"
+
+extract_image "$kernel" "$work/Image.lzma"
+xz --format=lzma --decompress --stdout --single-stream "$work/Image.lzma" > "$work/Image"
+kexec -c -l "$work/Image" --dtb="$work/board.dtb" \
+	--command-line='console=ttyMSM0,115200n8 earlycon root=/dev/ram rdinit=/init cma=320M'
+
+if [ "$action" = boot ]; then
+	ubus call system ramboot '{}'
+else
+	printf '%s\n' 'Ядро загружено в память. Для штатного перехода выполни ubus call system ramboot.'
+fi

@@ -1,0 +1,7 @@
+{
+	"xwrt-hardware": {
+		"description": "Configure the BE10000 fan and RGB lighting",
+		"read": { "uci": [ "factory_pwm" ] },
+		"write": { "uci": [ "factory_pwm" ] }
+	}
+}

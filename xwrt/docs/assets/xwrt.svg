@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="372" viewBox="0 0 1200 372" role="img" aria-labelledby="title description">
+  <title id="title">XWRT для Xiaomi Router 10000</title>
+  <desc id="description">Фирменный знак XWRT и схема линий, сходящихся к сетевому контроллеру.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#18154B"/>
+      <stop offset="1" stop-color="#2B2580"/>
+    </linearGradient>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M28 0H0V28" fill="none" stroke="#C8C5FF" stroke-opacity=".13"/>
+    </pattern>
+    <clipPath id="frame"><rect width="1200" height="372" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="372" fill="url(#background)"/>
+    <path d="M650 0H1200V372H552Z" fill="#4F46E5" fill-opacity=".29"/>
+    <path d="M650 0H1200V372H552Z" fill="url(#grid)"/>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M667 34H723L777 88H844M630 96H708L767 155H844M605 157H690L750 217H844M602 226H685L734 275H844" stroke="#8C85FF" stroke-width="2"/>
+      <path d="M992 90H1054L1115 29H1200M992 145H1079L1128 96H1200M992 205H1081L1128 252H1200M992 265H1053L1114 326H1200" stroke="#B4AFFF" stroke-width="2"/>
+      <path d="M790 372V335L844 281M1057 372V324L992 259" stroke="#8C85FF" stroke-width="2"/>
+    </g>
+    <g fill="#DCD9FF">
+      <circle cx="667" cy="34" r="4"/><circle cx="630" cy="96" r="4"/><circle cx="605" cy="157" r="4"/><circle cx="602" cy="226" r="4"/>
+      <circle cx="1054" cy="90" r="4"/><circle cx="1079" cy="145" r="4"/><circle cx="1081" cy="205" r="4"/><circle cx="1053" cy="265" r="4"/>
+    </g>
+    <rect x="844" y="69" width="148" height="226" rx="26" fill="#29236E" stroke="#A8A2FF" stroke-width="2"/>
+    <rect x="864" y="128" width="108" height="108" rx="25" fill="#4F46E5"/>
+    <path d="m898 160 40 44m0-44-40 44" fill="none" stroke="#FFF" stroke-width="10" stroke-linecap="round"/>
+    <g font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+      <text x="64" y="89" fill="#DCD9FF" font-size="21" font-weight="600">ПРОШИВКА ДЛЯ BE10000 RC01</text>
+      <text x="60" y="197" fill="#FFF" font-size="105" font-weight="750" letter-spacing="-6">XWRT</text>
+      <text x="64" y="254" fill="#FFF" font-size="31" font-weight="500">Xiaomi Router 10000</text>
+      <text x="64" y="312" fill="#DCD9FF" font-size="22">OpenWrt · Linux 6.18 LTS</text>
+    </g>
+  </g>
+</svg>

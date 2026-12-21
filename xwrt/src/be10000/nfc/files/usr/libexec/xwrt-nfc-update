@@ -1,0 +1,84 @@
+#!/usr/bin/ucode
+'use strict';
+
+import { access, popen, readfile, writefile } from 'fs';
+import { cursor } from 'uci';
+import { eligible, selected, wifi_record } from 'xwrt-nfc';
+
+const status_path = '/var/run/xwrt-nfc.status';
+const init = '/etc/init.d/xwrt-nfc';
+const action = ARGV[0];
+if (trim(readfile('/tmp/sysinfo/board_name') ?? '') != 'xiaomi,be10000')
+	exit(1);
+if (access('/sys/firmware/devicetree/base/chosen/xwrt,ram-test')) {
+	writefile(status_path, 'recovery\n');
+	exit(1);
+}
+
+const uci = cursor();
+const profiles = eligible(uci);
+const enabled = uci.get('xwrt_nfc', 'settings', 'enabled') == '1';
+const network = selected(uci, profiles);
+
+function tag(active, id, operation) {
+	const record = active && id ? wifi_record(profiles[id]) : '';
+	const stream = popen('/usr/libexec/xwrt-nfc-tag ' + operation, 'w');
+	if (!stream)
+		return false;
+	const written = stream.write(record);
+	return stream.close() == 0 && written == length(record);
+}
+
+function report(active, id, ok) {
+	const state = !ok ? 'error' : !active ? 'disabled' : id ? 'wifi' : 'select';
+	writefile(status_path, state + '\n');
+	exit(ok ? 0 : 1);
+}
+
+function service(active) {
+	if (active)
+		return system(init + ' enable') == 0 && system(init + ' start') == 0;
+	if (system(init + ' disable') != 0)
+		return false;
+	const stream = popen(init + ' info', 'r');
+	if (!stream)
+		return false;
+	const services = stream.read('all');
+	return stream.close() == 0 && (!json(services)['xwrt-nfc'] || system(init + ' stop') == 0);
+}
+
+switch (action) {
+case 'verify':
+	exit(tag(enabled, network, 'verify') ? 0 : 1);
+case 'refresh':
+	report(enabled, network, tag(enabled, network, 'write'));
+case 'initialize':
+	report(enabled, network, tag(enabled, network, 'write') && service(enabled));
+case 'configure':
+	const value = ARGV[1];
+	const choice = ARGV[2];
+	const active = value == '1';
+	if ((value != '0' && !active) || (choice && !profiles[choice]) || (active && !choice))
+		exit(2);
+
+	if (!tag(active, choice, 'write') || !service(active)) {
+		tag(enabled, network, 'write');
+		service(enabled);
+		report(enabled, network, false);
+	}
+
+	let saved = uci.set('xwrt_nfc', 'settings', 'enabled', value);
+	if (saved && choice) {
+		saved = uci.set('xwrt_nfc', 'settings', 'network', choice);
+		uci.delete('xwrt_nfc', 'settings', 'ssid');
+	}
+	if (!saved || !uci.commit('xwrt_nfc')) {
+		uci.revert('xwrt_nfc');
+		tag(enabled, network, 'write');
+		service(enabled);
+		report(enabled, network, false);
+	}
+	report(active, choice, true);
+default:
+	exit(2);
+}

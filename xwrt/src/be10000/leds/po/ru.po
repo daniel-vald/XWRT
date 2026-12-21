@@ -1,0 +1,22 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ru\n"
+
+msgid "Indicators"
+msgstr "Индикаторы"
+
+msgid "Advanced LED settings"
+msgstr "Расширенные настройки индикаторов"
+
+msgid "Turn all indicators off"
+msgstr "Выключить все индикаторы"
+
+msgid "System status"
+msgstr "Состояние системы"
+
+msgid "Internet"
+msgstr "Интернет"
+
+msgid "Port"
+msgstr "Порт"

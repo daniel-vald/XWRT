@@ -1,0 +1,8 @@
+{
+	"admin/system/xwrt-leds": {
+		"title": "Indicators",
+		"order": 85,
+		"action": { "type": "view", "path": "system/xwrt-leds" },
+		"depends": { "acl": [ "luci-app-xwrt-leds" ] }
+	}
+}

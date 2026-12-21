@@ -1,0 +1,49 @@
+Fix GCC diagnostics in the ath12k QMI and MHI backports.
+
+--- a/drivers/net/wireless/ath/ath12k/qmi.c
++++ b/drivers/net/wireless/ath/ath12k/qmi.c
+@@ -3288,7 +3288,6 @@
+ 	struct qmi_wlanfw_cap_req_msg_v01 req = {};
+ 	struct qmi_wlanfw_cap_resp_msg_v01 resp = {};
+ 	struct qmi_txn txn;
+-	struct device *dev = ab->dev;
+ 	unsigned int board_id;
+ 	int ret = 0;
+ 	int r;
+--- a/drivers/net/wireless/ath/ath12k/mhi.c
++++ b/drivers/net/wireless/ath/ath12k/mhi.c
+@@ -10,6 +10,7 @@
+ #include <linux/firmware.h>
+ 
+ #include "core.h"
++#include "mhi.h"
+ #include <linux/gpio/consumer.h>
+ #include <linux/module.h>
+ 
+@@ -47,7 +48,7 @@
+ 				    board_id);
+ }
+ 
+-int ath12k_be7000_init(struct ath12k_base *ab)
++static int ath12k_be7000_init(struct ath12k_base *ab)
+ {
+ 	struct gpio_desc *low, *high;
+ 
+@@ -72,7 +73,6 @@
+ 	return 0;
+ }
+ #include "debug.h"
+-#include "mhi.h"
+ #include "pci.h"
+ 
+ #define MHI_TIMEOUT_DEFAULT_MS	90000
+--- a/drivers/net/wireless/ath/ath12k/mhi.h
++++ b/drivers/net/wireless/ath/ath12k/mhi.h
+@@ -41,4 +41,7 @@
+ void ath12k_mhi_suspend(struct ath12k_pci *ar_pci);
+ void ath12k_mhi_resume(struct ath12k_pci *ar_pci);
+ void ath12k_mhi_coredump(struct mhi_controller *mhi_ctrl, bool in_panic);
++int ath12k_be7000_num_radios(struct ath12k_base *ab, u32 *num_radios);
++int ath12k_be7000_board_id(struct ath12k_base *ab, u32 *board_id);
++
+ #endif

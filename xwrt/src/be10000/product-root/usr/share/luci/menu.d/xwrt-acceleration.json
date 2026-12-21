@@ -1,0 +1,8 @@
+{
+	"admin/network/acceleration": {
+		"title": "Traffic acceleration",
+		"order": 71,
+		"action": { "type": "view", "path": "network/xwrt-acceleration" },
+		"depends": { "acl": [ "xwrt-acceleration", "luci-app-firewall" ] }
+	}
+}

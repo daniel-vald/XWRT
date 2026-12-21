@@ -1,0 +1,65 @@
+msgid "Traffic acceleration"
+msgstr "Ускорение трафика"
+
+msgid "Acceleration status unavailable"
+msgstr "Состояние ускорения недоступно"
+
+msgid "CPU load (1, 5, 15 minutes)"
+msgstr "Нагрузка CPU (за 1, 5, 15 минут)"
+
+msgid "NPU / PPE"
+msgstr "NPU / PPE"
+
+msgid "Driver loaded"
+msgstr "Драйвер загружен"
+
+msgid "Driver unavailable"
+msgstr "Драйвер недоступен"
+
+msgid "PPE flow table entries"
+msgstr "Записи таблицы PPE"
+
+msgid "Wi-Fi Direct Switch"
+msgstr "Wi-Fi Direct Switch"
+
+msgid "%d active / %d registered"
+msgstr "%d активно / %d зарегистрировано"
+
+msgid "Direct Switch radio faults"
+msgstr "Радиомодули Direct Switch с ошибкой"
+
+msgid "Hardware accelerated connections"
+msgstr "Соединения с аппаратным ускорением"
+
+msgid "Software accelerated connections"
+msgstr "Соединения с программным ускорением"
+
+msgid "Hardware and software accelerated connections"
+msgstr "Соединения с аппаратным и программным ускорением"
+
+msgid "Fan and RGB"
+msgstr "Вентилятор и RGB"
+
+msgid "Fan"
+msgstr "Вентилятор"
+
+msgid "Minimum fan speed (RPM)"
+msgstr "Минимальная скорость вентилятора (об/мин)"
+
+msgid "Manual fan speed (RPM)"
+msgstr "Ручная скорость вентилятора (об/мин)"
+
+msgid "Automatic thermal protection can increase the fan speed."
+msgstr "При нагреве автоматика может повысить скорость вентилятора."
+
+msgid "RGB lighting"
+msgstr "Подсветка RGB"
+
+msgid "RGB color (RRGGBB)"
+msgstr "Цвет RGB (RRGGBB)"
+
+msgid "Enter a six-digit hexadecimal color."
+msgstr "Введите шестизначный шестнадцатеричный код цвета."
+
+msgid "Brightness (%)"
+msgstr "Яркость (%)"

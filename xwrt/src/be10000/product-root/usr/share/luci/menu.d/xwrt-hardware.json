@@ -1,0 +1,8 @@
+{
+	"admin/system/xwrt-hardware": {
+		"title": "Fan and RGB",
+		"order": 73,
+		"action": { "type": "view", "path": "system/xwrt-hardware" },
+		"depends": { "acl": [ "xwrt-hardware" ] }
+	}
+}

@@ -1,0 +1,11 @@
+#!/bin/sh /etc/rc.common
+# SPDX-License-Identifier: GPL-2.0-only
+
+START=99
+USE_PROCD=1
+
+start_service() {
+	procd_open_instance
+	procd_set_param command /bin/sh -c '. /rom/lib/functions/xwrt-extroot-upgrade.sh; xwrt_extroot_cleanup'
+	procd_close_instance
+}
