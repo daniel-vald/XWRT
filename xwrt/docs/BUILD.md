@@ -2,7 +2,7 @@
 
 **Русский** · [English](BUILD.en.md)
 
-Профиль R16 – `qualcommbe/ipq95xx`, `DEVICE_xiaomi_be10000`, AArch64 Cortex-A53, Linux 6.18.68. Пакеты используют APK и ABI ядра этой сборки.
+Профиль XWRT – `qualcommbe/ipq95xx`, `DEVICE_xiaomi_be10000`, AArch64 Cortex-A53, Linux 6.18.68. Пакеты используют APK и ABI ядра этой сборки.
 
 | Что нужно | Где находится |
 | --- | --- |
