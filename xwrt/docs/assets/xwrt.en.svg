@@ -16,17 +16,17 @@
     <path d="M650 0H1200V372H552Z" fill="#4F46E5" fill-opacity=".29"/>
     <path d="M650 0H1200V372H552Z" fill="url(#grid)"/>
     <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M646 34H712L779 101H810M630 96H706L765 155H810M614 157H690L750 217H810M595 226H670L719 275H810" stroke="#8C85FF" stroke-width="2"/>
-      <path d="M1026 109H1054L1125 38H1200M1026 156H1080L1136 100H1200M1026 208H1076L1124 256H1200M1026 252H1042L1112 322H1200" stroke="#B4AFFF" stroke-width="2"/>
-      <path d="M800 372V334L840 294M1036 372V334L996 294" stroke="#8C85FF" stroke-width="2"/>
+      <path d="M646 34H721L840 153H864M630 96H713L790 173H864M614 157H708L751 200H864M595 226H706L716 216H864" stroke="#8C85FF" stroke-width="2"/>
+      <path d="M972 153H1005L1120 38H1200M972 173H1063L1136 100H1200M972 200H1068L1124 256H1200M972 216H1006L1112 322H1200" stroke="#B4AFFF" stroke-width="2"/>
+      <path d="M832 372V290L882 240M1004 372V290L954 240" stroke="#8C85FF" stroke-width="2"/>
     </g>
     <g fill="#DCD9FF">
       <circle cx="646" cy="34" r="4"/><circle cx="630" cy="96" r="4"/><circle cx="614" cy="157" r="4"/><circle cx="595" cy="226" r="4"/>
-      <circle cx="1054" cy="109" r="4"/><circle cx="1080" cy="156" r="4"/><circle cx="1076" cy="208" r="4"/><circle cx="1042" cy="252" r="4"/>
+      <circle cx="1005" cy="153" r="4"/><circle cx="1063" cy="173" r="4"/><circle cx="1068" cy="200" r="4"/><circle cx="1006" cy="216" r="4"/>
     </g>
-    <rect x="810" y="78" width="216" height="216" rx="26" fill="#29236E" stroke="#A8A2FF" stroke-width="2"/>
-    <rect x="864" y="132" width="108" height="108" rx="25" fill="#4F46E5"/>
-    <path d="m898 164 40 44m0-44-40 44" fill="none" stroke="#FFF" stroke-width="10" stroke-linecap="round"/>
+    <rect x="864" y="132" width="108" height="108" rx="18" fill="#29236E" stroke="#A8A2FF" stroke-width="2"/>
+    <rect x="882" y="150" width="72" height="72" rx="17" fill="#4F46E5"/>
+    <path d="m902 169 32 34m0-34-32 34" fill="none" stroke="#FFF" stroke-width="8" stroke-linecap="round"/>
     <g font-family="system-ui, -apple-system, Segoe UI, sans-serif" text-anchor="middle">
       <text x="300" y="166" fill="#FFF" font-size="105" font-weight="750" letter-spacing="-6">XWRT</text>
       <text x="300" y="227" fill="#FFF" font-size="31" font-weight="500">Xiaomi Router 10000</text>
