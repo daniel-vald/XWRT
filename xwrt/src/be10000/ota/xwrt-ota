@@ -60,6 +60,13 @@ read_offer() {
 	local offer="$work/$manifest"
 	version=$(field "$offer" '@.version')
 	revision=$(field "$offer" '@.revision')
+	build=$(field "$offer" '@.build' || :)
+	build=${build:-1}
+	changes=$(field "$offer" '@.changes' || :)
+	case "$changes" in
+		'{'*'}') ;;
+		*) changes='{}' ;;
+	esac
 	archive_sha=$(field "$offer" '@.archive_sha256')
 	image_sha=$(field "$offer" '@.image_sha256')
 	archive_size=$(field "$offer" '@.archive_size')
@@ -67,7 +74,7 @@ read_offer() {
 	[ "$(field "$offer" '@.schema')" = 1 ] &&
 		[ "$(field "$offer" '@.board')" = xiaomi,be10000 ] &&
 		[ "$(field "$offer" '@.variant')" = "$variant" ] &&
-		valid_revision "$revision" &&
+		valid_revision "$revision" && valid_revision "$build" &&
 		valid_digest "$archive_sha" && valid_digest "$image_sha" ||
 		fail 'Манифест не соответствует каналу обновлений Xiaomi Router 10000.'
 	case "${tag#XWRT_}" in
@@ -82,6 +89,13 @@ read_offer() {
 	archive="XWRT_$version.zip"
 }
 
+offer_is_newer() {
+	[ "$revision" -gt "$local_revision" ] || {
+		[ "$revision" -eq "$local_revision" ] &&
+		[ "$version" = "$local_version" ] && [ "$build" -gt "$local_build" ]
+	}
+}
+
 print_offer() (
 	local work available=false
 	work=$(mktemp -d "$cache/check.XXXXXX")
@@ -90,9 +104,9 @@ print_offer() (
 		printf '%s\n' '{"available":false,"published":false}'
 		exit 0
 	fi
-	[ "$revision" -le "$local_revision" ] || available=true
-	printf '{"available":%s,"version":"%s","revision":%s,"sha256":"%s","size":%s}\n' \
-		"$available" "$version" "$revision" "$image_sha" "$archive_size"
+	offer_is_newer && available=true
+	printf '{"available":%s,"version":"%s","revision":%s,"build":%s,"sha256":"%s","size":%s,"changes":%s}\n' \
+		"$available" "$version" "$revision" "$build" "$image_sha" "$archive_size" "$changes"
 )
 
 check_file() {
@@ -101,9 +115,9 @@ check_file() {
 }
 
 prepare_image() {
-	local request=$1 work=$2 free
+	local request=$1 work=$2 free image_build
 	read_offer "$work" || fail 'Выпуск больше не опубликован.'
-	[ "$revision" -gt "$local_revision" ] && [ "$image_sha" = "$request" ] ||
+	offer_is_newer && [ "$image_sha" = "$request" ] ||
 		fail 'Выпуск изменился. Проверьте обновления ещё раз.'
 	free=$(df -k /tmp | awk 'END { print $4 }')
 	[ "${free:-0}" -ge "$(((archive_size + image_size + 32000000 + 1023) / 1024))" ] ||
@@ -115,7 +129,10 @@ prepare_image() {
 	(ulimit -f "$(((image_size + 511) / 512))"; unzip -p "$work/release.zip" "$image" > "$work/firmware.bin") &&
 		check_file "$work/firmware.bin" "$image_size" "$image_sha" ||
 		fail 'Не удалось извлечь проверенный образ.'
-	fwtool -i "$work/metadata" "$work/firmware.bin" &&
+	fwtool -i "$work/metadata" "$work/firmware.bin" || fail 'Не удалось прочитать метаданные образа.'
+	image_build=$(field "$work/metadata" '@.version.ota_build' || :)
+	image_build=${image_build:-1}
+	[ "$image_build" = "$build" ] &&
 		[ "$(field "$work/metadata" '@.version.ota_revision')" = "$revision" ] &&
 		[ "$(field "$work/metadata" '@.version.ota_variant')" = "$variant" ] &&
 		[ "$(field "$work/metadata" '@.version.version')" = "$version" ] ||
@@ -144,6 +161,12 @@ check_extroot() {
 [ "$(cat /tmp/sysinfo/board_name)" = xiaomi,be10000 ] || fail 'Модель роутера не поддерживается.'
 local_revision=$(cat /rom/etc/xwrt-ota-revision)
 valid_revision "$local_revision" || fail 'Неизвестная ревизия XWRT.'
+local_version=$(sed -n "s/^DISTRIB_RELEASE='\([^']*\)'$/\1/p" /rom/etc/openwrt_release)
+local_build=1
+if [ -r /rom/etc/xwrt-ota-build ]; then
+	local_build=$(cat /rom/etc/xwrt-ota-build)
+fi
+valid_revision "$local_build" || fail 'Неизвестная сборка XWRT.'
 if [ -r /rom/etc/xwrt-ota-channel ]; then
 	variant=$(cat /rom/etc/xwrt-ota-channel)
 fi
@@ -186,7 +209,7 @@ case "$1" in
 			fail 'Запрос загрузки устарел.'
 		state=$(cat "$cache/state" 2>/dev/null || :)
 		case "$state" in
-			running|ready) printf '%s\n' "$state" ;;
+			running|ready|installing) printf '%s\n' "$state" ;;
 			failed) fail "$(cat "$cache/error")" ;;
 			*) fail 'Загрузка была прервана.' ;;
 		esac
@@ -199,8 +222,17 @@ case "$1" in
 			printf '%s  %s\n' "$request" "$cache/firmware.bin" | sha256sum -c >/dev/null 2>&1 ||
 			fail 'Проверенный образ больше недоступен.'
 		check_extroot
-		sysupgrade -T "$cache/firmware.bin" || fail 'XWRT отклонил образ прошивки.'
-		exec sysupgrade "$cache/firmware.bin"
+		sysupgrade -T "$cache/firmware.bin" > "$cache/install.log" 2>&1 || fail 'XWRT отклонил образ прошивки.'
+		printf '%s\n' installing > "$cache/state"
+		(
+			# Let rpcd return the acknowledgement before the network is stopped.
+			sleep 3
+			if ! sysupgrade "$cache/firmware.bin" >> "$cache/install.log" 2>&1; then
+				tail -c 2048 "$cache/install.log" > "$cache/error"
+				printf '%s\n' failed > "$cache/state"
+			fi
+		) </dev/null >/dev/null 2>&1 &
+		printf '%s\n' scheduled
 		;;
 	*) fail 'Неизвестная операция обновления.' ;;
 esac

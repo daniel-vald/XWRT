@@ -14,11 +14,14 @@ ACL = "usr/share/rpcd/acl.d/luci-mod-system.json"
 HELPER = "usr/libexec/xwrt-ota"
 UPLOAD = "usr/libexec/xwrt-upload"
 REVISION = "etc/xwrt-ota-revision"
+BUILD = "etc/xwrt-ota-build"
 
 
-def stage(root, revision):
+def stage(root, revision, build=1):
     if not re.fullmatch(r"[1-9][0-9]{0,5}", str(revision)):
         raise ValueError("Invalid OTA revision")
+    if not re.fullmatch(r"[1-9][0-9]{0,5}", str(build)):
+        raise ValueError("Invalid OTA build")
     flash = root / FLASH
     content = flash.read_text()
     sysupgrade = "o.onclick=L.bind(this.handleSysupgrade,this,storage_size,has_rootfs_data);"
@@ -55,6 +58,7 @@ o.onclick=()=>ota.upload();
     shutil.copyfile(HERE / "xwrt-ota", root / HELPER)
     (root / HELPER).chmod(0o755)
     (root / REVISION).write_text(f"{revision}\n")
+    (root / BUILD).write_text(f"{build}\n")
     (root / "etc/xwrt-ota-channel").write_text("public\n")
     access[f"/{UPLOAD} prepare"] = ["exec"]
     access[f"/{UPLOAD} discard /tmp/xwrt-uploads/upload.*"] = ["exec"]

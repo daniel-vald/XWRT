@@ -4,8 +4,21 @@
   "variant": "public",
   "version": "26.12.20_XR10000",
   "revision": 17,
-  "archive_size": 66872409,
-  "archive_sha256": "50c727dc26c55e3722ece6c64619b580d1d85ab3443675e90f9152dad4765eba",
-  "image_size": 66919240,
-  "image_sha256": "a382eae51e06106f10bdbe0c7634885f261e937adb0b4fe3e2e18f6c440b7026"
+  "build": 2,
+  "archive_size": 66872944,
+  "archive_sha256": "9a10d2d15a5d89085c7de85ea9e7716efa48e81619fea949d800d14402278124",
+  "image_size": 66919256,
+  "image_sha256": "6a78bdb392ee4a7ff6bf1a0f21d5c0604191bd9fcf2eeed13755cda63e94bd65",
+  "changes": {
+    "ru": [
+      "В LuCI добавлен список изменений на русском и английском языках.",
+      "Исправлено подтверждение установки по OTA. После перезагрузки открывается главная страница LuCI.",
+      "Повторная сборка той же ревизии определяется по подписанному номеру сборки."
+    ],
+    "en": [
+      "LuCI displays release changes in Russian or English.",
+      "Fixed OTA installation acknowledgement. LuCI opens the home page after reboot.",
+      "Reissued builds of the same revision are identified by their signed build number."
+    ]
+  }
 }

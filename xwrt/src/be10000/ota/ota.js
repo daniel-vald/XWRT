@@ -29,14 +29,17 @@ function error(err) {
 }
 
 async function install(offer) {
-	const title = t('Installing firmware…', 'Установка прошивки…');
+	const title = t('Installing updates…', 'Установка обновлений…');
 	ui.showModal(title, [
 		E('p', { class: 'spinning' }, t('Keep the router powered on until it restarts.',
 			'Оставьте роутер включённым до завершения перезагрузки.'))
 	]);
 	try {
-		await call('install', offer.sha256);
-		ui.awaitReconnect(window.location.host);
+		const result = await call('install', offer.sha256);
+		if (result !== 'scheduled')
+			throw new Error(t('The router did not confirm the update.', 'Роутер не подтвердил запуск обновления.'));
+		// The server acknowledged installation and will now reboot. Give it time to go offline.
+		window.setTimeout(() => ui.awaitReconnect(window.location.host), 5000);
 	} catch (err) {
 		error(err);
 	}
@@ -51,12 +54,15 @@ async function download(offer) {
 	try {
 		await call('prepare', offer.sha256);
 		const deadline = Date.now() + 640000;
-		while (await call('status', offer.sha256) === 'running') {
+		let state;
+		while ((state = await call('status', offer.sha256)) === 'running') {
 			if (Date.now() >= deadline)
 				throw new Error(t('The firmware download timed out.', 'Время ожидания загрузки истекло.'));
 			await new Promise(resolve => window.setTimeout(resolve, 1500));
 		}
-		ui.showModal(t('Install firmware?', 'Установить прошивку?'), [
+		if (state !== 'ready')
+			throw new Error(t('An update is already being installed.', 'Обновление уже устанавливается.'));
+		ui.showModal(t('Install update?', 'Установить обновление?'), [
 			E('p', {}, t('The image passed verification. The router will reboot and keep its settings.',
 				'Образ прошёл проверку. Роутер перезагрузится и сохранит настройки.')),
 			E('p', {}, 'XWRT %s R%d'.format(offer.version, offer.revision)),
@@ -121,8 +127,13 @@ return baseclass.extend({
 			}
 			const size = (offer.size / 1000000).toLocaleString(document.documentElement.lang,
 				{ maximumFractionDigits: 2 });
+			const changes = offer.changes?.[ru ? 'ru' : 'en'];
+			const items = Array.isArray(changes) ? changes.filter(item => typeof item === 'string') : [];
 			ui.showModal(t('Firmware update available', 'Доступно обновление прошивки'), [
 				E('p', {}, 'XWRT %s R%d · %s %s'.format(offer.version, offer.revision, size, t('MB', 'МБ'))),
+				E('h4', {}, t('What’s changed', 'Список изменений')),
+				items.length ? E('ul', {}, items.map(item => E('li', {}, item))) :
+					E('p', {}, t('Release changes are unavailable.', 'Список изменений недоступен.')),
 				E('div', { class: 'right' }, [
 					button(_('Cancel'), () => ui.hideModal()), ' ',
 					button(t('Download', 'Загрузить'), () => download(offer), true)

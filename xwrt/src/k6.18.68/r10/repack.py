@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild the XWRT 26.12.20 public and recovery ROMs from r9."""
+"""Rebuild the XWRT 26.12.20 public and recovery ROMs from R9."""
 
 import argparse
 import json
@@ -131,7 +131,7 @@ def update_packages(root, original, packages, apk):
     return actual
 
 
-def finalize(root, variant, packages, work, ota_revision=None):
+def finalize(root, variant, packages, work, ota_revision=None, ota_build=1):
     for path in ('etc/openwrt_release', 'usr/lib/os-release'):
         file = root / path
         text = file.read_text()
@@ -186,7 +186,7 @@ def finalize(root, variant, packages, work, ota_revision=None):
                      'lib/upgrade/xwrt-backup.sh'):
             shutil.copyfile(SRC / 'be10000/product-root' / path, root / path)
     if variant != 'ram' and ota_revision is not None:
-        stage_ota(root, ota_revision)
+        stage_ota(root, ota_revision, ota_build)
     if ota_revision is not None:
         key = SRC.parent / 'signing/KEY_XWRT_XR10000.pub'
         shutil.copyfile(key, root / 'etc/opkg/keys/c1f865399a0f8df1')
@@ -209,7 +209,10 @@ def main():
     parser.add_argument('work', type=Path)
     parser.add_argument('--apk', type=Path, required=True)
     parser.add_argument('--ota-revision', type=int)
+    parser.add_argument('--ota-build', type=int, default=1)
     args = parser.parse_args()
+    if not 1 <= args.ota_build <= 999999 or (args.ota_build != 1 and args.ota_revision is None):
+        parser.error('Invalid OTA build')
     args.work.mkdir()
     expected = {name: digest for digest, name in (line.split() for line in (args.inputs / 'SHA256SUMS').read_text().splitlines())}
     roots = {}
@@ -222,7 +225,7 @@ def main():
     packages = collect_packages(names, args.bin, args.work / 'packages')
     for variant, root in roots.items():
         actual = update_packages(root, originals[variant], packages, args.apk)
-        finalize(root, variant, actual, args.work / variant, args.ota_revision)
+        finalize(root, variant, actual, args.work / variant, args.ota_revision, args.ota_build)
         print(variant, len(actual), actual['kernel'], flush=True)
 
 

@@ -6,6 +6,7 @@ xwrt_filter_upgrade_files() {
 	sed -i \
 		-e '\,^/etc/xwrt-build-id$,d' \
 		-e '\,^/etc/xwrt-ota-revision$,d' \
+		-e '\,^/etc/xwrt-ota-build$,d' \
 		-e '\,^/etc/xwrt-ota-channel$,d' \
 		-e '\,^/etc/openclash/core/,d' \
 		-e '\,^/etc/rc\.d/,d' \

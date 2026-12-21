@@ -164,7 +164,7 @@ xwrt_extroot_entries() {
 			name=$0; sub(/^\.\//, "", name)
 			if (name !~ /^(etc|root|opt|home|srv)\//) next
 			if (name ~ /^etc\/(init\.d\/|rc\.d\/|apk\/|opkg\/|modules[^\/]*\/|openclash\/core\/)/) next
-		if (name ~ /^etc\/(xwrt-build-id|xwrt-ota-revision|xwrt-ota-channel|\.extroot-uuid|\.extroot-default|profile)$/) next
+		if (name ~ /^etc\/(xwrt-build-id|xwrt-ota-revision|xwrt-ota-build|xwrt-ota-channel|\.extroot-uuid|\.extroot-default|profile)$/) next
 			if (name == "etc/config/fstab") fstab++
 			print
 		}

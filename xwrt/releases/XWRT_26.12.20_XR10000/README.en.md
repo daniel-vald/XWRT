@@ -11,7 +11,11 @@
 
 [SHA-256](SHA256SUMS) · [Package manifest](XWRT_26.12.20_XR10000.manifest) · [OTA manifest](XWRT-OTA.json) · [OTA signature](XWRT-OTA.json.sig)
 
+[Download XWRT source code (ZIP)](https://github.com/daniel-vald/XWRT/releases/latest/download/XWRT_26.12.20_XR10000-R17.zip)
+
 ## Changes
+
+- OTA displays release changes in Russian or English. After installation is confirmed, LuCI waits for the reboot and opens the home page.
 
 - LuCI **Over-the-air update** uses public GitHub Releases. File uploads to `/tmp` are in a separate section. LuCI reports when the installed revision is current.
 - USB extroot migration checks the UUID and build identifiers. Tests covered settings retention, migration recovery and refusal to continue when more than one partition matches.

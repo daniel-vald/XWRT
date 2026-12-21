@@ -36,7 +36,7 @@ The `board-xiaomi_be10000.qcn9274` and `qcn9274-regdb.bin` inputs correspond to 
 3. After installing the feeds, run [r10/stage.py](../src/k6.18.68/r10/stage.py), apply [BUILD.config](../sources/xr10000-26.12.20/BUILD.config), then run `make defconfig`, `make download` and `make`. The prepared R9 build tree already has some of the common package and LuCI changes. The staging script checks its expected inputs and stops if they differ.
 4. XWRT is rebuilt from the pinned public input images. [repack.py](../src/k6.18.68/r10/repack.py) uses public R9, the R9 RAM FIT and APKs with a matching ABI. [build_fit.sh](../src/k6.18.68/r10/build_fit.sh) produces NAND and RAM FIT images. [sign_rootfs.py](../src/be10000/sign_rootfs.py) packages the signed sysupgrade, and [verify_artifacts.py](../src/be10000/verify_artifacts.py) checks the board, FIT, SquashFS and image contents.
 
-For the public OTA channel, pass the same revision number to `--ota-revision` when running `repack.py` and `sign_rootfs.py`.
+For the public OTA channel, pass matching `--ota-revision` and `--ota-build` values to `repack.py` and `sign_rootfs.py`. Increase the build number when reissuing the same revision. Pass `--changes changes.json` when generating the [signed manifest](../src/be10000/ota/make_manifest.py). The JSON contains two lists of strings, `ru` and `en`.
 
 The ttyd and OpenClash inputs, dashboard archives, public R9 and RAM R9 are separate build inputs. A complete XWRT rebuild from this checkout is still unverified. Use your own signing key for your builds. The XWRT maintainer signs images for the official update channel.
 

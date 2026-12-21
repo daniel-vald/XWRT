@@ -8,7 +8,7 @@ XWRT XR10000 images are for the **Xiaomi Router 10000 (RC01)**. Check the model 
 
 ![Over-the-air update flow in LuCI](assets/update.en.svg)
 
-Open **System → Backup / Flash Firmware**. Under **Online update**, choose **Check for updates**. XWRT retrieves the manifest from [Latest on GitHub](https://github.com/daniel-vald/XWRT/releases/latest) and checks its signature, archive and image hashes, device model and compatibility with `sysupgrade -T`. Installation starts after you confirm.
+Open **System → Backup / Flash Firmware**. Under **Online update**, choose **Check for updates**. XWRT retrieves the manifest from [Latest on GitHub](https://github.com/daniel-vald/XWRT/releases/latest) and checks its signature, archive and image hashes, device model and compatibility with `sysupgrade -T`. Available updates display the release changes in Russian or English. After confirming installation, LuCI waits for the reboot and opens the home page.
 
 For a manual update, extract the ZIP, check `SHA256SUMS` and select the matching `.bin` under **Flash image**. LuCI has a separate section for uploading files. It stores them in `/tmp/xwrt-uploads/`.
 
