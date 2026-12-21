@@ -132,7 +132,9 @@ return baseclass.extend({
 			ui.showModal(t('Firmware update available', 'Доступно обновление прошивки'), [
 				E('p', {}, 'XWRT %s R%d · %s %s'.format(offer.version, offer.revision, size, t('MB', 'МБ'))),
 				E('h4', {}, t('What’s changed', 'Список изменений')),
-				items.length ? E('ul', {}, items.map(item => E('li', {}, item))) :
+				items.length ? E('ul', { style: 'list-style: disc outside' }, items.map(item =>
+					E('li', { style: 'color: var(--text-color-high, #000); color: light-dark(#000, #fff)' },
+						E('span', { style: 'color: var(--text-color-medium, currentColor)' }, item)))) :
 					E('p', {}, t('Release changes are unavailable.', 'Список изменений недоступен.')),
 				E('div', { class: 'right' }, [
 					button(_('Cancel'), () => ui.hideModal()), ' ',
