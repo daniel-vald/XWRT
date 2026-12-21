@@ -36,6 +36,8 @@ python3 "$src/be10000/stage_offload.py" "$build" "$board" "$inputs/qcn9274-regdb
 3. После установки feeds подготовьте обновление пакетов через [r10/stage.py](../src/k6.18.68/r10/stage.py), примените [BUILD.config](../sources/xr10000-26.12.20/BUILD.config), затем выполните `make defconfig`, `make download` и `make`. В подготовленном дереве R9 часть изменений общих пакетов и LuCI уже присутствует. Скрипт подготовки проверяет ожидаемую разметку файлов и останавливается при расхождении.
 4. XWRT пересобирается из закреплённых публичных входных образов. [repack.py](../src/k6.18.68/r10/repack.py) использует публичный R9, RAM FIT R9 и APK с нужным ABI. [build_fit.sh](../src/k6.18.68/r10/build_fit.sh) готовит NAND и RAM FIT. Затем [sign_rootfs.py](../src/be10000/sign_rootfs.py) оформляет sysupgrade и [verify_artifacts.py](../src/be10000/verify_artifacts.py) проверяет модель, FIT, SquashFS и состав файлов.
 
+При сборке для публичного OTA передайте одинаковый номер ревизии в `--ota-revision` при вызове `repack.py` и `sign_rootfs.py`.
+
 Входные приложения ttyd и OpenClash, архивы панелей, public R9 и RAM R9 нужны отдельно. Полная пересборка XWRT из этой копии пока не подтверждена. Сборочный ключ создаётся для собственной сборки. Образы официального канала подписывает сопровождающий XWRT.
 
 ## Проверка опубликованного sysupgrade
