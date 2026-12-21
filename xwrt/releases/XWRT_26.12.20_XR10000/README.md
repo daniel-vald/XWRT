@@ -6,14 +6,14 @@
 
 | Файл | Размер | Назначение |
 | --- | ---: | --- |
-| [XWRT_26.12.20_XR10000.zip](https://github.com/daniel-vald/XWRT/releases/latest/download/XWRT_26.12.20_XR10000.zip) | 66,88 МБ | Подписанный sysupgrade для XWRT |
+| [XWRT_26.12.20_XR10000.zip](https://github.com/daniel-vald/XWRT/releases/latest/download/XWRT_26.12.20_XR10000.zip) | 66,87 МБ | Подписанный sysupgrade для XWRT |
 | [XWRT_XR10000_STOCK_MIGRATION.zip](https://github.com/daniel-vald/XWRT/releases/latest/download/XWRT_XR10000_STOCK_MIGRATION.zip) | 67,21 МБ | Комплект первого перехода с MiWiFi, аппаратная приёмка открыта |
 
 [SHA-256](SHA256SUMS) · [Состав пакетов](XWRT_26.12.20_XR10000.manifest) · [Манифест OTA](XWRT-OTA.json) · [Подпись OTA](XWRT-OTA.json.sig)
 
 ## Изменения выпуска
 
-- В LuCI появилось **Обновление по сети**. Загрузка пользовательских файлов в `/tmp` вынесена в отдельный блок. Когда установлена текущая ревизия, LuCI сообщает об этом.
+- В LuCI **Обновление по сети** использует публичные GitHub Releases. Загрузка пользовательских файлов в `/tmp` вынесена в отдельный блок. Когда установлена текущая ревизия, LuCI сообщает об этом.
 - USB extroot переносится с уточнённой сверкой UUID и идентификаторов. Проверены сохранение конфигурации, восстановление переноса и отказ при нескольких подходящих разделах.
 - Auto WAN восстанавливает аплинк после потери линка. `firewall4` обновляет flowtable при появлении и исчезновении портов и клиентов WDS.
 - В PPE Direct Switch исправлены порядок остановки EDMA и привязка колец к PCIe. `ath12k` обновлён до 7.2-r82. Для SFP обновлены quirks, обработка смены скорости и тайм-аут RollBall.

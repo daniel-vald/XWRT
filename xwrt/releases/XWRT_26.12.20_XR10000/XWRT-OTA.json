@@ -3,9 +3,9 @@
   "board": "xiaomi,be10000",
   "variant": "public",
   "version": "26.12.20_XR10000",
-  "revision": 16,
-  "archive_size": 66884568,
-  "archive_sha256": "4077a6209d77488a069f5e67415e686dac3175f42d617c9bca02109c81f217ea",
+  "revision": 17,
+  "archive_size": 66872409,
+  "archive_sha256": "50c727dc26c55e3722ece6c64619b580d1d85ab3443675e90f9152dad4765eba",
   "image_size": 66919240,
-  "image_sha256": "64cc9810f22be79d7d41e270dd9d7606a99566de80f9ce8d342f34cda518e381"
+  "image_sha256": "a382eae51e06106f10bdbe0c7634885f261e937adb0b4fe3e2e18f6c440b7026"
 }
