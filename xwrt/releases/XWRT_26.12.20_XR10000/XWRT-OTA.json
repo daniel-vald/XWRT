@@ -11,11 +11,11 @@
   "image_sha256": "6a78bdb392ee4a7ff6bf1a0f21d5c0604191bd9fcf2eeed13755cda63e94bd65",
   "changes": {
     "ru": [
-      "В LuCI добавлен список изменений на русском и английском языках.",
+      "В LuCI при обнаружении обновления отображается список изменений на русском и английском языках.",
       "Исправлено подтверждение установки по OTA."
     ],
     "en": [
-      "LuCI displays release changes in Russian or English.",
+      "LuCI displays a list of changes in Russian or English when an update is available.",
       "Fixed OTA installation acknowledgement."
     ]
   }
