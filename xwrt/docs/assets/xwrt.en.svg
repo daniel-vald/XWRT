@@ -29,8 +29,8 @@
     <path d="m902 169 32 34m0-34-32 34" fill="none" stroke="#FFF" stroke-width="8" stroke-linecap="round"/>
     <g font-family="system-ui, -apple-system, Segoe UI, sans-serif" text-anchor="middle">
       <text x="300" y="166" fill="#FFF" font-size="105" font-weight="750" letter-spacing="-6">XWRT</text>
-      <text x="284" y="227" fill="#FFF" font-size="31" font-weight="500">Xiaomi Router 10000</text>
-      <text x="270" y="280" fill="#DCD9FF" font-size="22">OpenWrt · Linux 6.18 LTS</text>
+      <text x="144" y="227" text-anchor="start" fill="#FFF" font-size="31" font-weight="500">Xiaomi Router 10000</text>
+      <text x="130" y="280" text-anchor="start" fill="#DCD9FF" font-size="22">OpenWrt · Linux 6.18 LTS</text>
     </g>
   </g>
 </svg>
