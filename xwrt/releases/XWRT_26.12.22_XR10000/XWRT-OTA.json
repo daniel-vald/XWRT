@@ -11,13 +11,13 @@
   "image_sha256": "7fe7590435c1b22798194b19a3d3c96826a6ec53f4658eb768e22ae97959b0e6",
   "changes": {
     "ru": [
-      "Три радио используют заводские BDF MiWiFi RC01 1.1.16/1.1.56. Исправлены ошибки WMI при аутентификации и ассоциации на 2,4 ГГц.",
+      "Три радио используют заводские BDF MiWiFi RC01. Исправлены ошибки WMI при аутентификации и ассоциации на 2,4 ГГц.",
       "ath12k 7.2-r83: остановка таймера RX перед освобождением CE, освобождение ID статистики vdev, смена канала QCN9274 с несколькими AP.",
       "LuCI учитывает ширину и диапазон радио, убраны неподдерживаемые параметры Wi-Fi. Исправлено применение мощности и RTS/CTS к отдельному радио.",
       "Настройки Ethernet и расширенных индикаторов показывают поддерживаемые скорости и дуплекс."
     ],
     "en": [
-      "All three radios use the MiWiFi RC01 1.1.16/1.1.56 factory BDFs. Fixed WMI authentication and association transmission failures on 2.4 GHz.",
+      "All three radios use the MiWiFi RC01 factory BDFs. Fixed WMI authentication and association transmission failures on 2.4 GHz.",
       "ath12k 7.2-r83: RX timer cancellation before CE cleanup, vdev statistics ID release, QCN9274 multi-AP channel switching.",
       "LuCI filters channels by width and radio, and hides unsupported Wi-Fi controls. Fixed per-radio transmit power and RTS/CTS.",
       "Ethernet and advanced LED settings show supported speeds and duplex modes."
