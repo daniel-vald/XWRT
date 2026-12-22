@@ -6,7 +6,7 @@ The signed build 3 is available in [GitHub Releases](https://github.com/daniel-v
 
 - Fixed USB extroot rollback cleanup after an upgrade with OpenClash disabled in LuCI. XWRT records the OpenClash setting during migration and respects its UCI override. If an enabled service fails to start, XWRT keeps the previous overlay and logs the reason.
 - Review overlays from earlier upgrades against the active data and a backup. Automatic cleanup validates the overlay saved by the current upgrade.
-- Updated AdGuard Home to [1.0.3](https://github.com/AdguardTeam/AdGuardHome/releases/tag/v1.0.3), zsh to 5.9.3, and the CA bundle, libelf, OpenSSL, PCRE2 and libustream-mbedTLS.
+- Updated AdGuard Home to [1.0.3](https://github.com/AdguardTeam/AdGuardHome/releases/tag/v1.0.3), zsh to 5.9.3, the CA bundle to 20261130, libelf to 0.197, OpenSSL to 3.5.10, PCRE2 to 10.50 and libustream-mbedTLS to 2026.12.16~56be6cb4.
 
 ## Wi-Fi
 
