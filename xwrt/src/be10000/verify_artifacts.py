@@ -19,6 +19,8 @@ from stage_offload import REGDB_SHA256
 
 RELEASE = "26.12.16_BE10000"
 RELEASE_20 = "26.12.20_XR10000"
+RELEASE_22 = "26.12.22_XR10000"
+RETAIL_ART_RELEASES = (RELEASE_20, RELEASE_22)
 KERNEL_VERSION = "6.18.68"
 BOARD = "sysupgrade-xiaomi_be10000"
 XR_LUCI_FIXES = (
@@ -275,7 +277,7 @@ def verify_root(root, version=RELEASE):
         "etc/nginx/conf.d/xwrt-ttyd.locations": b"/cgi-bin/luci/admin/system/ttyd/console/",
         "etc/profile": b"SSH_TTY",
         "etc/uci-defaults/98-xwrt-home": b"hostname=XWRT",
-        "lib/wifi/mac80211.uc": (b'width = 80;' if version == RELEASE_20 else b'width = 160;',
+        "lib/wifi/mac80211.uc": (b'width = 80;' if version in RETAIL_ART_RELEASES else b'width = 160;',
                                   b'htmode = "EHT";', b'channel = 149;'),
         "www/luci-static/resources/view/network/wireless.js": (b'freq_ranges', b"allowsProtocol('vht')", b"allowsMode('EHT',160)"),
         "usr/share/luci/menu.d/luci-app-ddns.json": b'"title": "DDNS"',
@@ -384,7 +386,7 @@ def verify_product(paths, get, version, public_wifi=False):
             b"set wireless.default_radio0.encryption=sae-mixed",
             b"set wireless.default_radio2.encryption=sae-mixed",
         ]
-        if version == RELEASE_20:
+        if version in RETAIL_ART_RELEASES:
             settings.extend((b"set wireless.radio0.country=US", b"set wireless.radio2.country=US"))
         for expected in settings:
             require(expected in wifi, f"Missing public Wi-Fi setting: {expected.decode()}")
@@ -402,7 +404,7 @@ def verify_product(paths, get, version, public_wifi=False):
             "Missing optional R26.12.13 network services")
     require(any(re.fullmatch(r"usr/lib/(?:lua/)?luci/i18n/upnp\.ru\.lmo", path) for path in paths),
             "Missing Russian translation for UPnP")
-    if version == RELEASE_20:
+    if version in RETAIL_ART_RELEASES:
         for path, marker in {
             "usr/libexec/xwrt-autowan": b"last_wan_file=/etc/xwrt-autowan.last_wan",
             "lib/upgrade/keep.d/xwrt-autowan": b"/etc/xwrt-autowan.last_wan",
@@ -432,6 +434,21 @@ def verify_product(paths, get, version, public_wifi=False):
         require(b"\nP:pppossh\nV:7\n" in installed, "Missing PPPoSSH package release 7")
         require(b"/etc/ppp/pppossh_known_hosts\n" in get("lib/upgrade/keep.d/pppossh"),
                 "Missing sysupgrade preservation for PPPoSSH pinned host keys")
+    if version == RELEASE_22:
+        board = get("lib/firmware/ath12k/QCN9274/hw2.0/board-2.bin")
+        require(hashlib.sha256(board).hexdigest() ==
+                "cb65ed04671c62a8cde0961cc7f7c262269fe2a103662904bd7e17ed408218a6",
+                "Expected the three RC01 factory BDFs in board-2.bin")
+        require(not any("xwrt-r18-" in path for path in paths), "Unexpected R18 diagnostics")
+        for path, marker in {
+            "www/luci-static/resources/view/network/wireless.js": b"xwrtChannels.filter",
+            "www/luci-static/resources/xwrt/channels.js": b"no_ht40+",
+            "usr/lib/lua/luci/i18n/xwrt-wifi.ru.lmo": b"\x00",
+        }.items():
+            require(marker in get(path), f"Missing R18 integration in {path}")
+        mac80211 = get("lib/netifd/wireless/mac80211.sh")
+        require(b"iw phy ${phy} set rts ${rts}${radio}" in mac80211 and
+                b"` radio ${config.radio}`" in mac80211, "Missing per-radio RTS")
 
 
 def main():
@@ -456,14 +473,14 @@ def main():
         if args.release_version is not None:
             require(version == args.release_version, "Invalid version in firmware metadata")
         verify_fit(work / "kernel", work, ram=False, offload=args.offload, product=args.product,
-                   kernel_version=args.kernel_version, retail_art=version == RELEASE_20,
+                   kernel_version=args.kernel_version, retail_art=version in RETAIL_ART_RELEASES,
                    models=(b"Xiaomi Router 10000",) if args.autowan else (b"Xiaomi Router BE10000",))
         recovery_models = (b"Xiaomi Router BE10000", b"Xiaomi Router 10000") if args.autowan else (
             b"Xiaomi Router BE10000",
         )
         ram = verify_fit(args.ram, work, ram=True, offload=args.offload, product=args.product,
                          kernel_version=args.kernel_version, models=recovery_models,
-                         retail_art=args.ram_release_version == RELEASE_20)
+                         retail_art=args.ram_release_version in RETAIL_ART_RELEASES)
         modules = verify_root(work / "root", version)
         if args.autowan:
             for path, marker in {

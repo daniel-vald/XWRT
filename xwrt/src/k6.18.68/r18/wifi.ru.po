@@ -1,0 +1,8 @@
+msgid "The country code applies to all wireless radios."
+msgstr "Код страны применяется ко всем беспроводным радио."
+
+msgid "VHT receive LDPC"
+msgstr "Приём LDPC в VHT"
+
+msgid "HT receive LDPC"
+msgstr "Приём LDPC в HT"
