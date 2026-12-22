@@ -93,7 +93,7 @@ cmp "$work/repack/packages.manifest" "$repo/xwrt/releases/XWRT_26.12.22_XR10000/
 cat "$work/repack/root/etc/xwrt-build-id"
 ```
 
-У контрольной пересборки ROM идентификатор `406b47425b0df36d5850147d99e2d1b117286cdedfeb657cb35c0ccac99a1048`. Для получения своего подписанного sysupgrade создайте собственный ключ и сертификат:
+У контрольной пересборки ROM идентификатор `a317d528a02c1f58047a8cef4929fdfc19b68f41f2fe15cd4eb07e4ecd7bb276`. Для получения своего подписанного sysupgrade создайте собственный ключ и сертификат:
 
 ```sh
 umask 077

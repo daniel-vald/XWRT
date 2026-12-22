@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -169,9 +170,18 @@ def build_adguardhome(root, archive, work, apk):
     paths = sorted(f'/{path.relative_to(payload)}' for path in payload.rglob('*') if path.is_file())
     require(paths == sorted(members.read_text().splitlines()), 'Unexpected AdGuard Home package layout')
     (payload / members.relative_to(root).parent).mkdir(parents=True)
-    shutil.copyfile(members, payload / members.relative_to(root))
+    payload_members = payload / members.relative_to(root)
+    shutil.copyfile(members, payload_members)
+    payload_members.chmod(0o644)
+    # APK includes file metadata in its package digest, which is stored in
+    # the installed database and contributes to the ROM ID.
+    for path in (payload, *payload.rglob('*')):
+        os.chown(path, 0, 0)
+        if path.is_dir():
+            path.chmod(0o755)
+        os.utime(path, (0, 0))
     package = work / f'adguardhome-{ADGUARDHOME_VERSION}.apk'
-    subprocess.run([apk, 'mkpkg', '--files', payload, '--output', package,
+    subprocess.run([apk, 'mkpkg', '--files', payload, '--output', package, '--xattrs=no',
                     '--info', 'name:adguardhome', '--info', f'version:{ADGUARDHOME_VERSION}',
                     '--info', 'arch:aarch64_cortex-a53', '--info', 'description:AdGuard Home',
                     '--info', 'license:GPL-3.0-only', '--info', 'depends:ca-bundle libc luci-lua-runtime',
@@ -205,7 +215,7 @@ def install_packages(root, original, package_dir, apk, work, updates):
     lock = root / 'lib/apk/db/lock'
     had_lock = lock.exists()
     subprocess.run([apk, '--root', root, '--repositories-file', '/dev/null', '--no-network',
-                    '--cache=no', '--logfile=no', '--allow-untrusted', 'add', '--scripts=no',
+                    '--cache=no', '--logfile=no', '--allow-untrusted', '--force-non-repository', 'add', '--scripts=no',
                     '--commit-hooks=no', '--force-reinstall', *packages], check=True)
     if not had_lock:
         lock.unlink(missing_ok=True)

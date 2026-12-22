@@ -5,10 +5,10 @@
   "version": "26.12.22_XR10000",
   "revision": 18,
   "build": 3,
-  "archive_size": 66904658,
-  "archive_sha256": "9755524d6df7a1cb3a67b178ec850f58a5df19dfadcfd0927868cd3d8113dfd7",
+  "archive_size": 66904594,
+  "archive_sha256": "811c922ddd9994d5d84d768d5e5ae6271ed0ff33a6e03cc8929cd11126384d4a",
   "image_size": 66949976,
-  "image_sha256": "6fe3526ca18e3786471f26679c656754103f4742dd703085a1a92ff5b78f5257",
+  "image_sha256": "7c5305370cee9c0e46d165e85183adc30e95b576872bab0257bc761afd0cc176",
   "changes": {
     "ru": [
       "Исправлена очистка USB extroot после обновления с выключенным в LuCI OpenClash. Если включённая служба не запускается, предыдущий слой сохраняется, а причина записывается в журнал.",
