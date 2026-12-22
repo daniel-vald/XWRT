@@ -8,11 +8,9 @@
 
 **OpenWrt** firmware for the **Xiaomi Router 10000 (RC01)**. XWRT supports all three Wi-Fi 7 radios, the wired ports, 10GE and 10G SFP+. LuCI lets you configure WAN assignment, hardware acceleration, cooling and lighting.
 
-R18 build 3 fixes USB extroot cleanup and updates AdGuard Home to 1.0.3.
-
 [Download](https://github.com/daniel-vald/XWRT/releases/latest) · [Release notes](xwrt/releases/XWRT_26.12.22_XR10000/README.en.md) · [Sources and build](xwrt/docs/BUILD.en.md)
 
-For your own build, fetch the [R18 build 3 sources](https://github.com/daniel-vald/XWRT/tree/XWRT_26.12.22_XR10000-R18-build3), the [base build inputs](https://github.com/daniel-vald/XWRT/releases/download/XWRT_26.12.22_XR10000-R18/XWRT_26.12.22_XR10000-R18-build-inputs.zip) and the [build 3 inputs](https://github.com/daniel-vald/XWRT/releases/download/XWRT_26.12.22_XR10000-R18/XWRT_26.12.22_XR10000-R18-build3-inputs.zip). Follow the [`xwrt/inputs/` setup and SHA-256 instructions](xwrt/docs/BUILD.en.md#downloading-the-build-inputs).
+For your own build, download the [R18 build inputs](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18) using the [`xwrt/inputs/` setup instructions](xwrt/docs/BUILD.en.md#downloading-the-build-inputs).
 
 | Feature | How it works |
 | --- | --- |
