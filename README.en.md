@@ -10,6 +10,8 @@
 
 [Download](https://github.com/daniel-vald/XWRT/releases/latest) · [Release notes](xwrt/releases/XWRT_26.12.22_XR10000/README.en.md) · [Sources and build](xwrt/docs/BUILD.en.md)
 
+For your own build, download the [R18 build inputs](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18) using the [`xwrt/inputs/` setup instructions](xwrt/docs/BUILD.en.md#downloading-the-build-inputs).
+
 | Feature | How it works |
 | --- | --- |
 | **Auto WAN / LAN** | Chooses an uplink from a DHCP or PPPoE reply. Other connected ports join the LAN bridge after probing. |

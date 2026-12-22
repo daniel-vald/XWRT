@@ -11,38 +11,117 @@
 | Утилиты и приложения XWRT | [Auto WAN](../src/be10000/autowan), [NFC](../src/be10000/nfc), [индикаторы](../src/be10000/leds), [OTA](../src/be10000/ota), [LuCI и службы](../src/be10000/product-root) |
 | Конфигурации и контрольные суммы | [Конфигурация XWRT](../sources/xr10000-26.12.22/base/BUILD.config), [APK](../sources/xr10000-26.12.22/base/APK.SHA256SUMS), [входные образы](../sources/xr10000-26.12.22/base/SHA256SUMS), [бинарные приложения](../sources/xr10000-26.12.22/base/APPLICATIONS.SHA256) |
 
-## Подготовка дерева платы
+## Получение сборочных входов
 
-Используйте Linux с файловой системой, чувствительной к регистру, и [инструменты сборки OpenWrt](https://openwrt.org/docs/guide-developer/build-system/install-buildsystem). Рецепты этого выпуска привязаны к зафиксированному коммиту `main`.
+Используйте Linux с файловой системой, чувствительной к регистру, Python 3.12+, `curl`, `unzip`, `squashfs-tools`, `device-tree-compiler` и `u-boot-tools`. Для компиляции установите [зависимости OpenWrt](https://openwrt.org/docs/guide-developer/build-system/install-buildsystem).
+
+Ветка `main` содержит исходники и контрольные суммы. Входные бинарные файлы доступны в [выпуске R18](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18). Из корня клонированного репозитория выполните в Bash:
 
 ```sh
 repo=$(git rev-parse --show-toplevel)
-build=$(mktemp -d /tmp/xwrt-build.XXXXXX)
 inputs="$repo/xwrt/inputs"
+release_inputs="$inputs/xr10000-26.12.22"
+checksums="$repo/xwrt/sources/xr10000-26.12.22/BUILD_INPUTS.SHA256"
+download=$(mktemp -d)
+release_url=https://github.com/daniel-vald/XWRT/releases/download/XWRT_26.12.22_XR10000-R18
+mkdir -p "$inputs"
+
+get_inputs() (
+  set -e
+  archive="XWRT_26.12.22_XR10000-R18-$1.zip"
+  curl -fL --retry 5 --retry-all-errors "$release_url/$archive" -o "$download/$archive"
+  cd "$download"
+  grep -F "  $archive" "$checksums" | sha256sum -c -
+  unzip -oq "$archive" -d "$inputs"
+  cd "$inputs"
+  sha256sum -c "$1.SHA256SUMS"
+)
+get_inputs build-inputs
+```
+
+Основной архив содержит исходный BDF платы, `qcn9274-regdb.bin`, OpenClash, ttyd, AdGuard Home, Mihomo, панели, закреплённые APK и инструменты сборки. Его содержимое распаковывается непосредственно в `xwrt/inputs/`. Для подготовки исходного дерева используется BDF R17 (`5e57e56f…`). Заводские BDF R18 переносятся при пересборке SquashFS.
+
+Для Ubuntu ARM64 26.04 в архиве есть проверенные `apk`, `po2lmo`, `fwtool`, `ucert`, `usign` и библиотеки:
+
+```sh
+host="$release_inputs/base/host-tools"
+export PATH="$host/bin:$PATH"
+export LD_LIBRARY_PATH="$host/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+```
+
+На x86-64 и других архитектурах используйте соответствующие инструменты хоста из закреплённого дерева OpenWrt/LuCI. Передавайте их пути в `--apk` и `--po2lmo` и добавьте `fwtool`, `ucert`, `usign` в `PATH`.
+
+## Пересборка публичного содержимого R18
+
+Проверенный путь воспроизводит R18 на ABI ядра R17 с пятью APK r83 из основного архива. Подписанный вход R17 (OTA-сборка 3) скачайте из его [публичного выпуска](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.20_XR10000-R17). Образ MiWiFi 1.1.16 скачайте с сервера Xiaomi. Для проверки FIT также скачайте RAM-образ.
+
+```sh
+get_inputs recovery
+r17_url=https://github.com/daniel-vald/XWRT/releases/download/XWRT_26.12.20_XR10000-R17
+r17_zip=XWRT_26.12.20_XR10000.zip
+curl -fL --retry 5 --retry-all-errors "$r17_url/$r17_zip" -o "$download/$r17_zip"
+(cd "$download" && printf '%s  %s\n' 275537b1420647bd8e28981d7698749093ca856f69156bc179dcbdf11be251d0 "$r17_zip" | sha256sum -c -)
+unzip -p "$download/$r17_zip" XWRT_26.12.20_XR10000.bin > "$release_inputs/r17-base.bin"
+stock=miwifi_rc01_firmware_d6c13_1.1.16.bin
+curl -fL --retry 5 --retry-all-errors "https://cdn.cnbj1.fds.api.mi-img.com/xiaoqiang/rom/rc01/$stock" -o "$release_inputs/$stock"
+(cd "$release_inputs" && grep -E '  (r17-base.bin|recovery.itb|miwifi_rc01_firmware_d6c13_1.1.16.bin)$' "$repo/xwrt/sources/xr10000-26.12.22/SHA256SUMS" | sha256sum -c -)
+(cd "$release_inputs" && sha256sum -c "$repo/xwrt/sources/xr10000-26.12.22/APK.SHA256SUMS")
+```
+
+Пересборку SquashFS выполняйте с правами root в Linux, чтобы сохранить владельцев файлов и специальные файлы. В том же окружении выполните:
+
+```sh
+work=$(mktemp -d)
+src="$repo/xwrt/src"
+python3 "$src/k6.18.68/r18/repack.py" "$release_inputs/r17-base.bin" \
+  "$release_inputs/$stock" "$work/repack" --build 2 \
+  --po2lmo "$(command -v po2lmo)" --packages "$release_inputs/packages" --apk "$(command -v apk)"
+cmp "$work/repack/packages.manifest" "$repo/xwrt/releases/XWRT_26.12.22_XR10000/XWRT_26.12.22_XR10000.manifest"
+cat "$work/repack/root/etc/xwrt-build-id"
+```
+
+У контрольной пересборки ROM идентификатор `452d8dd8190f0fede4f985c417112914973fce7e568939b5fafa823fa1346ff5`. Для получения своего подписанного sysupgrade создайте собственный ключ и сертификат:
+
+```sh
+umask 077
+usign -G -s "$work/build.sec" -p "$work/build.pub" -c 'XWRT local build'
+ucert -I -c "$work/build.ucert" -s "$work/build.sec" -p "$work/build.pub"
+python3 "$src/be10000/sign_rootfs.py" "$release_inputs/r17-base.bin" \
+  "$work/repack/root.squashfs" "$work/XWRT_R18-local.bin" \
+  --secret-key "$work/build.sec" --public-key "$work/build.pub" --certificate "$work/build.ucert" \
+  --base-sha256 405d19c5a5857697a1275875a20bd5c4369db0938bcda1b38428da7b3ed1ca20 \
+  --release-version 26.12.22_XR10000 --ota-revision 18 --ota-build 2
+python3 "$src/be10000/verify_artifacts.py" "$work/XWRT_R18-local.bin" "$release_inputs/recovery.itb" \
+  --autowan --product --hardware --offload --public-wifi --kernel-version 6.18.68 \
+  --release-version 26.12.22_XR10000 --ram-release-version 26.12.20_XR10000
+```
+
+Штатный OTA-канал принимает подпись сопровождающего XWRT. Для эксплуатации собственной сборки необходимо отдельно настроить доверие к своему ключу и проверить `sysupgrade -T` на устройстве.
+
+## Подготовка дерева платы из исходников
+
+Для обычной компиляции OpenWrt используйте непривилегированного пользователя. Рецепты привязаны к исходному коммиту `main`. После загрузки основного архива:
+
+```sh
+build=$(mktemp -d /tmp/xwrt-build.XXXXXX)
 board="$repo/xwrt/sources/be10000"
 src="$repo/xwrt/src"
 git worktree add --detach "$build" 2e42fc0fd297ffd7290d438edd038efcb2a629d6
 git -C "$build" rev-parse HEAD > "$build/.xwrt-openwrt-revision"
 python3 "$src/be10000/board.py" "$build" "$board" "$inputs/board-xiaomi_be10000.qcn9274"
 python3 "$src/be10000/stage_offload.py" "$build" "$board" "$inputs/qcn9274-regdb.bin"
+translation="$src/home-luci"
+mkdir -p "$translation/root/usr/lib/lua/luci/i18n"
+po2lmo "$translation/openclash.ru.po" "$translation/root/usr/lib/lua/luci/i18n/openclash.ru.lmo"
+python3 "$src/be10000/stage_home.py" "$build" "$inputs"
+git -C "$build" diff --stat
 ```
 
-Входы `board-xiaomi_be10000.qcn9274` и `qcn9274-regdb.bin` соответствуют `board-2.bin` и `regdb.bin` из каталога `lib/firmware/ath12k/QCN9274/hw2.0/` публичного образа XWRT. Скрипты сверяют SHA-256 обоих входов перед применением. После подготовки к сборке проверьте, что `git -C "$build" diff` соответствует профилю RC01.
+Скрипты проверяют закреплённые SHA-256 и ревизии. Загрузите [закреплённые версии Packages и LuCI](SOURCES.md), подключите их через `src-link` в `feeds.conf` и запишите ревизии каждого feed в `.xwrt-revision` до вызова `stage_web.py`. Для перехода на 6.18.68 применяются `kernel-6.18.patch`, общие патчи из `openwrt-0e2b0b68295c.patch` (кроме `target/linux/generic/kernel-6.18` и `target/linux/generic/hack-6.18/904-debloat_dma_buf.patch`), затем `ppe-conntrack.patch`.
 
-## Состав сборки XWRT
+Скрипты `r10/stage.py` и `r18/stage.py` относятся к подготовленным деревьям предыдущих ревизий. Для пересборки ath12k из подготовленного дерева R17 примените `r18/stage.py <дерево OpenWrt>`, затем выполните в этом дереве `make package/kernel/mac80211/clean` и `make -j8 V=s package/kernel/mac80211/compile`. Используйте пять полученных APK версии `6.18.68.7.2-r83` при вызове `r18/repack.py`.
 
-1. Подключите закреплённые feeds Packages и LuCI. Скрипт [stage_web.py](../src/be10000/stage_web.py) добавляет перевод, оформление и изменения LuCI, в том числе закрытие сеансов ubus. Скрипт [stage_home.py](../src/be10000/stage_home.py) готовит общие пакеты XWRT и обновляет загрузчик extroot. Для него нужны приложения из `inputs.sha256` и `APPLICATIONS.SHA256`. Перед подготовкой OpenClash соберите его `openclash.ru.lmo` командой `po2lmo openclash.ru.po openclash.ru.lmo` из [каталога перевода](../src/home-luci), выходной файл поместите в `root/usr/lib/lua/luci/i18n/` этого каталога.
-2. Примените [kernel-6.18.patch](../src/k6.18.68/kernel-6.18.patch), общие патчи `target/linux/generic/*` из [OpenWrt `0e2b0b68295c`](https://github.com/openwrt/openwrt/commit/0e2b0b68295c89e074ef93cc438fcb95c4ca6b98) кроме `kernel-6.18` и `hack-6.18/904-debloat_dma_buf.patch`, затем [ppe-conntrack.patch](../src/k6.18.68/ppe-conntrack.patch).
-3. После установки feeds подготовьте обновление пакетов через [r10/stage.py](../src/k6.18.68/r10/stage.py), примените [BUILD.config](../sources/xr10000-26.12.22/base/BUILD.config), затем выполните `make defconfig`, `make download` и `make`. В подготовленном дереве R9 часть изменений общих пакетов и LuCI уже присутствует. Скрипт подготовки проверяет ожидаемую разметку файлов и останавливается при расхождении.
-4. XWRT пересобирается из закреплённых публичных входных образов. [repack.py](../src/k6.18.68/r10/repack.py) использует публичный R9, RAM FIT R9 и APK с нужным ABI. [build_fit.sh](../src/k6.18.68/r10/build_fit.sh) готовит NAND и RAM FIT. Затем [sign_rootfs.py](../src/be10000/sign_rootfs.py) оформляет sysupgrade и [verify_artifacts.py](../src/be10000/verify_artifacts.py) проверяет модель, FIT, SquashFS и состав файлов.
-
-При сборке для публичного OTA передайте одинаковый номер ревизии в `--ota-revision` и номер сборки в `--ota-build` при вызове `repack.py` и `sign_rootfs.py`. При повторном выпуске той же ревизии увеличьте номер сборки. Передайте `--changes changes.json` при создании [подписанного манифеста](../src/be10000/ota/make_manifest.py). В JSON предусмотрены два списка строк `ru` и `en`.
-
-Входные приложения ttyd и OpenClash, архивы панелей, public R9 и RAM R9 нужны отдельно. Полная пересборка XWRT из этой копии пока не подтверждена. Сборочный ключ создаётся для собственной сборки. Образы официального канала подписывает сопровождающий XWRT.
-
-## R18 — сборка с заводскими BDF
-
-[Входы R18](../sources/xr10000-26.12.22/SHA256SUMS) включают подписанный XWRT R17 (OTA-сборка 3) и MiWiFi RC01 1.1.56 или 1.1.16. Примените [r18/stage.py](../src/k6.18.68/r18/stage.py) к подготовленному дереву R17 и пересоберите `package/kernel/mac80211`. Сверьте [APK r83](../sources/xr10000-26.12.22/APK.SHA256SUMS). Запустите [r18/repack.py](../src/k6.18.68/r18/repack.py) с путями к образу R17, файлу MiWiFi, новому рабочему каталогу и `--po2lmo <путь к po2lmo> --packages <каталог APK r83> --apk <путь к apk> --build 2`. Скрипт проверяет входы, собирает новый SquashFS и переносит три заводских BDF. Для `sign_rootfs.py` укажите `--base-sha256` из манифеста R18 и `--release-version 26.12.22_XR10000 --ota-revision 18 --ota-build 2`. При проверке образа используется RAM FIT 26.12.20.
+Для воспроизведения базовой цепочки R9 скачайте дополнительные входы через `get_inputs r9-nand`, `get_inputs r9-ram` и `get_inputs base-cpio`. В `release_inputs/base` находятся конфигурация `BUILD.config`, APK, NAND FIT и RAM CPIO. Скрипты `r10/repack.py` и `r10/build_fit.sh` собирают SquashFS и FIT из этого комплекта. Полная компиляция всего дерева с нуля пока не подтверждена. Подготовка платы и пересборка R18 из опубликованных входов проверены отдельно.
 
 ## Проверка опубликованного sysupgrade
 

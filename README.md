@@ -10,6 +10,8 @@
 
 [Скачать](https://github.com/daniel-vald/XWRT/releases/latest) · [Что изменилось](xwrt/releases/XWRT_26.12.22_XR10000/README.md) · [Исходники и сборка](xwrt/docs/BUILD.md)
 
+Для самостоятельной сборки скачайте [входные файлы R18](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18) по инструкции [подготовки `xwrt/inputs/`](xwrt/docs/BUILD.md#получение-сборочных-входов).
+
 | Возможность | Как работает |
 | --- | --- |
 | **Auto WAN / LAN** | Выбирает аплинк по ответу DHCP или PPPoE. Остальные подключённые порты входят в LAN после проверки. |
