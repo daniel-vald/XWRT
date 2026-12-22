@@ -8,4 +8,4 @@
 | 5 ГГц, верхние каналы | 2 | `bdwlan.b0002` |
 | 2,4 ГГц | 1 | `bdwlan.b0001` |
 
-[`SHA256SUMS`](SHA256SUMS) закрепляет обе версии MiWiFi, R17 и RAM FIT. [APK.SHA256SUMS](APK.SHA256SUMS) закрепляет пять пересобранных пакетов. Для R18 используется [RAM FIT от R17](../../releases/XWRT_26.12.20_XR10000/README.md). [Скрипт пересборки](../../src/k6.18.68/r18/repack.py).
+[`SHA256SUMS`](SHA256SUMS) закрепляет обе версии MiWiFi, R17 и RAM FIT. [APK.SHA256SUMS](APK.SHA256SUMS) закрепляет пять пересобранных пакетов. Для R18 используется RAM FIT `recovery.itb` от R17. Подписанный вход R17 хранится как `r17-base.bin`. В `base/` закреплены [входы для воспроизведения базовой сборки](base/README.md). [Скрипт пересборки](../../src/k6.18.68/r18/repack.py).
