@@ -10,7 +10,6 @@ import subprocess
 import tempfile
 
 from repack import ADGUARDHOME_SHA256, ADGUARDHOME_VERSION, patch_ethernet, patch_mac80211, patch_wireless, replace
-from repack import SRC
 from ota.stage import stage as stage_ota
 from stage_payloads import stage_adguardhome
 

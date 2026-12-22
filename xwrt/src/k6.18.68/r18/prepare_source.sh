@@ -87,4 +87,9 @@ git -C "$packages" checkout FETCH_HEAD -- utils/zsh
 python3 "$src/be10000/stock_bdf.py" "$inputs/board-xiaomi_be10000.qcn9274" \
     "$inputs/$stock" package/firmware/ipq-wifi/files/board-xiaomi_be10000.qcn9274
 sed -i 's/^CONFIG_VERSION_NUMBER=.*/CONFIG_VERSION_NUMBER="26.12.22_XR10000"/' .config
+python3 "$kernel/r18/stage_source.py" "$tree" "$inputs"
+for option in CONFIG_PACKAGE_6in4 CONFIG_PACKAGE_fail2ban CONFIG_PACKAGE_luci-app-xwrt-nfc; do
+    sed -i -e "/^$option=/d" -e "/^# $option is not set$/d" .config
+    printf '%s=y\n' "$option" >> .config
+done
 make defconfig
