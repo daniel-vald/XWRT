@@ -98,6 +98,7 @@ The verified rebuild produced the ROM ID `a317d528a02c1f58047a8cef4929fdfc19b68f
 ```sh
 umask 077
 usign -G -s "$work/build.sec" -p "$work/build.pub" -c 'XWRT local build'
+chmod 600 "$work/build.sec"
 ucert -I -c "$work/build.ucert" -s "$work/build.sec" -p "$work/build.pub"
 python3 "$src/be10000/sign_rootfs.py" "$release_inputs/r17-base.bin" \
   "$work/repack/root.squashfs" "$work/XWRT_R18-local.bin" \
