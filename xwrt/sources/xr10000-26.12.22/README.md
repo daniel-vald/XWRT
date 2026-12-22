@@ -10,4 +10,10 @@
 
 [`SHA256SUMS`](SHA256SUMS) закрепляет обе версии MiWiFi, R17 и RAM FIT. [APK.SHA256SUMS](APK.SHA256SUMS) закрепляет пять пересобранных пакетов. Для R18 используется RAM FIT `recovery.itb` от R17. Подписанный вход R17 хранится как `r17-base.bin`. В `base/` закреплены [входы для воспроизведения базовой сборки](base/README.md). [Скрипт пересборки](../../src/k6.18.68/r18/repack.py).
 
-Архивы для сборки опубликованы в [GitHub Releases R18](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18). [BUILD_INPUTS.SHA256](BUILD_INPUTS.SHA256) закрепляет их контрольные суммы. [Порядок загрузки входов и пересборки R18](../../docs/BUILD.md) · [English instructions](../../docs/BUILD.en.md).
+Сборочные архивы опубликованы в [GitHub Releases R18](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18). [BUILD_INPUTS.SHA256](BUILD_INPUTS.SHA256) закрепляет архивы для подготовки платы, пересборки и восстановления базового дерева. Инструкция для внешних сборщиков включает загрузку подписанного R17 и официального MiWiFi 1.1.16, подготовку `xwrt/inputs/` и проверку результата. [Сборка из клона GitHub](https://github.com/daniel-vald/XWRT/blob/main/xwrt/docs/BUILD.md).
+
+Для сборки 3 к исходным входам R18 добавлен архив
+`XWRT_26.12.22_XR10000-R18-build3-inputs.zip` с AdGuard Home 1.0.3
+для Linux ARM64 и шестью APK из подписанных индексов OpenWrt
+AArch64 Cortex-A53. В архиве есть `SHA256SUMS` для каждого файла.
+[Контрольная сумма архива](../../releases/XWRT_26.12.22_XR10000/SHA256SUMS).

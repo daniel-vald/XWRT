@@ -68,19 +68,32 @@ curl -fL --retry 5 --retry-all-errors "https://cdn.cnbj1.fds.api.mi-img.com/xiao
 (cd "$release_inputs" && sha256sum -c "$repo/xwrt/sources/xr10000-26.12.22/APK.SHA256SUMS")
 ```
 
+Build 3 also needs the AdGuard Home archive and six pinned OpenWrt APKs. Download the additional archive from the [build 3 release](https://github.com/daniel-vald/XWRT/releases/tag/26.12.22_XR10000-R18).
+
+```sh
+build3_zip=XWRT_26.12.22_XR10000-R18-build3-inputs.zip
+build3_url=https://github.com/daniel-vald/XWRT/releases/download/26.12.22_XR10000-R18
+updates="$release_inputs/build3"
+mkdir -p "$updates"
+curl -fL --retry 5 --retry-all-errors "$build3_url/$build3_zip" -o "$download/$build3_zip"
+(cd "$download" && grep -F "  $build3_zip" "$repo/xwrt/releases/XWRT_26.12.22_XR10000/SHA256SUMS" | sha256sum -c -)
+unzip -oq "$download/$build3_zip" -d "$updates"
+(cd "$updates" && sha256sum -c SHA256SUMS)
+```
+
 Rebuild the SquashFS as root on Linux to preserve file ownership and special files. In the same environment, run:
 
 ```sh
 work=$(mktemp -d)
 src="$repo/xwrt/src"
 python3 "$src/k6.18.68/r18/repack.py" "$release_inputs/r17-base.bin" \
-  "$release_inputs/$stock" "$work/repack" --build 2 \
+  "$release_inputs/$stock" "$work/repack" --build 3 --updates "$updates" \
   --po2lmo "$(command -v po2lmo)" --packages "$release_inputs/packages" --apk "$(command -v apk)"
 cmp "$work/repack/packages.manifest" "$repo/xwrt/releases/XWRT_26.12.22_XR10000/XWRT_26.12.22_XR10000.manifest"
 cat "$work/repack/root/etc/xwrt-build-id"
 ```
 
-The verified rebuild produced the ROM ID `452d8dd8190f0fede4f985c417112914973fce7e568939b5fafa823fa1346ff5`. To generate your own signed sysupgrade, create your own key and certificate:
+The verified rebuild produced the ROM ID `406b47425b0df36d5850147d99e2d1b117286cdedfeb657cb35c0ccac99a1048`. To generate your own signed sysupgrade, create your own key and certificate:
 
 ```sh
 umask 077
@@ -90,7 +103,7 @@ python3 "$src/be10000/sign_rootfs.py" "$release_inputs/r17-base.bin" \
   "$work/repack/root.squashfs" "$work/XWRT_R18-local.bin" \
   --secret-key "$work/build.sec" --public-key "$work/build.pub" --certificate "$work/build.ucert" \
   --base-sha256 405d19c5a5857697a1275875a20bd5c4369db0938bcda1b38428da7b3ed1ca20 \
-  --release-version 26.12.22_XR10000 --ota-revision 18 --ota-build 2
+  --release-version 26.12.22_XR10000 --ota-revision 18 --ota-build 3
 python3 "$src/be10000/verify_artifacts.py" "$work/XWRT_R18-local.bin" "$release_inputs/recovery.itb" \
   --autowan --product --hardware --offload --public-wifi --kernel-version 6.18.68 \
   --release-version 26.12.22_XR10000 --ram-release-version 26.12.20_XR10000

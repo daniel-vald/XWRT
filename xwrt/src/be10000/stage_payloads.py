@@ -67,14 +67,19 @@ def stage_openclash(inputs, output):
     (mihomo / "usr/bin/mihomo").symlink_to("/etc/openclash/core/clash_meta")
 
 
-def stage_services(inputs, output):
-    agh = output / "adguardhome"
-    with tarfile.open(inputs / "AdGuardHome_linux_arm64.tar.gz", "r:gz") as archive:
+def stage_adguardhome(source, agh):
+    with tarfile.open(source, "r:gz") as archive:
         for name in ("AdGuardHome", "LICENSE.txt"):
             write(agh / "opt/AdGuardHome" / name, archive.extractfile(f"./AdGuardHome/{name}").read(),
                   0o755 if name == "AdGuardHome" else 0o644)
     write(agh / "lib/upgrade/keep.d/xwrt-adguardhome",
           b"/etc/adguardhome/\n/opt/AdGuardHome/work/\n")
+    copy(HERE / "applications/adguardhome.init", agh / "etc/init.d/adguardhome", 0o755)
+    copy(HERE / "applications/adguardhome.lua", agh / "usr/lib/lua/luci/controller/xwrt_adguardhome.lua")
+
+
+def stage_services(inputs, output):
+    stage_adguardhome(inputs / "AdGuardHome_linux_arm64.tar.gz", output / "adguardhome")
 
     ttyd = output / "ttyd"
     package_payload(inputs / "ttyd-dv2.ipk", ttyd, lambda name: False)

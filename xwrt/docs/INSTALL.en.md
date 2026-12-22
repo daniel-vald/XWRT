@@ -14,6 +14,8 @@ For a manual update, extract the ZIP, check `SHA256SUMS` and select the matching
 
 When keeping your settings, leave the USB extroot drive connected. The first boot prepares a new upper layer. After reboot, XWRT checks the ROM, root and USB build identifiers, USB UUID and service health. It removes the previous layer after these checks pass. If the drive is unavailable, the router boots from NAND and can resume the migration when you reconnect the same drive.
 
+R18 build 2 can upgrade directly to build 3 over OTA. Both builds use version `26.12.22_XR10000`. Build 3 cleans up the rollback overlay when OpenClash is disabled in LuCI and logs any failed validation. Review overlays left by earlier upgrades separately.
+
 [Public release and SHA-256](../releases/XWRT_26.12.22_XR10000/README.en.md)
 
 ## First installation from MiWiFi

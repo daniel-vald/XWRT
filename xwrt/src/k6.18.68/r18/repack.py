@@ -2,6 +2,7 @@
 """Rebuild the signed XWRT R17/3 public ROM with the R18 board and LuCI changes."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -11,6 +12,7 @@ import sys
 SRC = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(SRC), str(SRC / 'be10000'), str(SRC / 'k6.18.68')]
 from build_base import TAR_BOARD, require, unpack
+from stage_payloads import stage_adguardhome
 from stock_bdf import build_stock_board, stock_records
 from update_rom import installed_packages, write_build_id
 
@@ -21,6 +23,17 @@ REVISION = 18
 STATIC = 'www/luci-static/resources'
 RADIO_PACKAGES = ('kmod-ath', 'kmod-ath12k', 'kmod-cfg80211', 'kmod-mac80211', 'kmod-qcom-qmi-helpers')
 RADIO_VERSION = '6.18.68.7.2-r83'
+ADGUARDHOME_VERSION = '1.0.3-r1'
+ADGUARDHOME_SHA256 = '87ccc0d235f4d6b1746ca173d4df9e6badda0a03ff91c499c4bf6d2df78cee45'
+BUILD3_PACKAGES = {
+    'ca-bundle': ('20261130-r1', '97a23a62c5a37b8ef0ef50c76e362c9589603090cf3c1c73d5053846fa037864'),
+    'libelf1': ('0.197-r1', '943fb97c6e479970aa7897238f776bf74b03c5b97e537f68404b55302a29238b'),
+    'libopenssl3': ('3.5.10-r1', '92288348530b6542cc77b77822f2c2e5a4b60d1ce02a0a91dae5a0d0359ae491'),
+    'libpcre2': ('10.50-r1', '69d293c5d2bfe4f4ed104709b77a013984fe3a4446ff2b6bd3155caf22138490'),
+    'libustream-mbedtls20201210': (
+        '2026.12.16~56be6cb4-r1', 'd6b828cd6a99d29a9df4472dc08428db373509877b334c01fd6429f4741387d7'),
+    'zsh': ('5.9.3-r1', 'b2634b0479259a9b219c4bb134c3513170dbe2fe17c50932cbbf93c789d2a9ff'),
+}
 
 
 def replace(source, old, new):
@@ -146,13 +159,45 @@ def patch_ethernet(root):
     tools.write_text(source)
 
 
-def install_radio_packages(root, original, package_dir, apk):
+def build_adguardhome(root, archive, work, apk):
+    with archive.open('rb') as stream:
+        require(hashlib.file_digest(stream, 'sha256').hexdigest() == ADGUARDHOME_SHA256,
+                'Unexpected AdGuard Home archive')
+    payload = work / 'adguardhome'
+    stage_adguardhome(archive, payload)
+    members = root / 'lib/apk/packages/adguardhome.list'
+    paths = sorted(f'/{path.relative_to(payload)}' for path in payload.rglob('*') if path.is_file())
+    require(paths == sorted(members.read_text().splitlines()), 'Unexpected AdGuard Home package layout')
+    (payload / members.relative_to(root).parent).mkdir(parents=True)
+    shutil.copyfile(members, payload / members.relative_to(root))
+    package = work / f'adguardhome-{ADGUARDHOME_VERSION}.apk'
+    subprocess.run([apk, 'mkpkg', '--files', payload, '--output', package,
+                    '--info', 'name:adguardhome', '--info', f'version:{ADGUARDHOME_VERSION}',
+                    '--info', 'arch:aarch64_cortex-a53', '--info', 'description:AdGuard Home',
+                    '--info', 'license:GPL-3.0-only', '--info', 'depends:ca-bundle libc luci-lua-runtime',
+                    '--info', 'provides:adguardhome-any'], check=True)
+    return package
+
+
+def install_packages(root, original, package_dir, apk, work, updates):
     packages = [package_dir / f'{name}-{RADIO_VERSION}.apk' for name in RADIO_PACKAGES]
     require(all(package.is_file() for package in packages), 'Missing rebuilt r83 radio packages')
     expected = original.copy()
     for name in RADIO_PACKAGES:
         require(original[name] == '6.18.68.7.2-r82', f'Unexpected R17 {name} version')
         expected[name] = RADIO_VERSION
+    if updates:
+        require(original['adguardhome'] == '1.0.2-r1', 'Unexpected R17 AdGuard Home version')
+        packages.append(build_adguardhome(root, updates / 'AdGuardHome_linux_arm64.tar.gz', work, apk))
+        expected['adguardhome'] = ADGUARDHOME_VERSION
+        for name, (version, checksum) in BUILD3_PACKAGES.items():
+            require(name in original, f'{name} is missing from R17')
+            package = updates / f'{name}-{version}.apk'
+            with package.open('rb') as stream:
+                require(hashlib.file_digest(stream, 'sha256').hexdigest() == checksum,
+                        f'Unexpected input APK: {package.name}')
+            packages.append(package)
+            expected[name] = version
 
     world = root / 'etc/apk/world'
     original_world = world.read_text()
@@ -164,7 +209,7 @@ def install_radio_packages(root, original, package_dir, apk):
                     '--commit-hooks=no', '--force-reinstall', *packages], check=True)
     if not had_lock:
         lock.unlink(missing_ok=True)
-    require(installed_packages(root) == expected, 'Unexpected package versions after r83 update')
+    require(installed_packages(root) == expected, 'Unexpected package versions after APK installation')
     world.write_text(original_world)
 
     for record in (root / 'lib/apk/db/installed').read_text().strip().split('\n\n'):
@@ -175,7 +220,7 @@ def install_radio_packages(root, original, package_dir, apk):
     return expected
 
 
-def repack(base, stock, work, build, po2lmo, package_dir, apk):
+def repack(base, stock, work, build, po2lmo, package_dir, apk, updates):
     work.mkdir()
     unpack(base, BASE_SHA, TAR_BOARD, work / 'input')
     root = work / 'root'
@@ -190,7 +235,7 @@ def repack(base, stock, work, build, po2lmo, package_dir, apk):
         path.write_text(source.replace(OLD, VERSION).replace(OLD.lower(), VERSION.lower()))
     (root / 'etc/xwrt-ota-revision').write_text(f'{REVISION}\n')
     (root / 'etc/xwrt-ota-build').write_text(f'{build}\n')
-    expected = install_radio_packages(root, original, package_dir, apk)
+    expected = install_packages(root, original, package_dir, apk, work, updates)
     scratch = work / 'stock'
     scratch.mkdir()
     board = root / 'lib/firmware/ath12k/QCN9274/hw2.0/board-2.bin'
@@ -202,6 +247,9 @@ def repack(base, stock, work, build, po2lmo, package_dir, apk):
         dest = root / name
         shutil.copyfile(SRC / 'be10000/product-root' / name, dest)
         dest.chmod(0o755 if name.startswith('usr/libexec/') else 0o644)
+    if build >= 3:
+        name = 'lib/functions/xwrt-extroot-upgrade.sh'
+        shutil.copyfile(SRC / 'be10000/product-root' / name, root / name)
     acl = root / 'usr/share/rpcd/acl.d/luci-mod-system.json'
     data = json.loads(acl.read_text())
     data['luci-mod-system-config']['read']['ubus']['network.device'] = ['status']
@@ -226,7 +274,10 @@ if __name__ == '__main__':
     parser.add_argument('--po2lmo', default='po2lmo')
     parser.add_argument('--packages', type=Path, required=True)
     parser.add_argument('--apk', default='apk')
+    parser.add_argument('--updates', type=Path, help='Pinned AdGuard Home archive and OpenWrt APKs for R18 build 3')
     args = parser.parse_args()
     if not 1 <= args.build <= 999999:
         parser.error('Invalid OTA build')
-    repack(args.base, args.stock, args.work, args.build, args.po2lmo, args.packages, args.apk)
+    if (args.build >= 3) != bool(args.updates):
+        parser.error('--updates is available for R18 build 3 and later, where it is required')
+    repack(args.base, args.stock, args.work, args.build, args.po2lmo, args.packages, args.apk, args.updates)

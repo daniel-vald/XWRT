@@ -17,7 +17,6 @@ import home_luci
 from console.profile import FAILSAFE, configure_profile
 from stage_payloads import copy, stage_openclash, stage_services
 
-APP_SOURCE = HERE / "applications"
 CONSOLE = HERE.parent / "console/root"
 RELEASE_FIELDS = {
     "etc/openwrt_release": b"DISTRIB_MAINTAINER='DV'\n",
@@ -108,9 +107,6 @@ fi
             '   [ -O "$CLASH" ] && [ -G "$CLASH" ] || chown root:root "$CLASH"\n'
             '   procd_open_instance "openclash"'))
         stage_services(inputs, payload)
-        copy(APP_SOURCE / "adguardhome.init", payload / "adguardhome/etc/init.d/adguardhome", 0o755)
-        copy(APP_SOURCE / "adguardhome.lua",
-             payload / "adguardhome/usr/lib/lua/luci/controller/xwrt_adguardhome.lua")
         # OpenClash already supplies the menu entry used to manage its Mihomo core.
         copy(inputs_dir / "mihomo.LICENSE", payload / "mihomo/usr/share/licenses/mihomo/LICENSE")
 

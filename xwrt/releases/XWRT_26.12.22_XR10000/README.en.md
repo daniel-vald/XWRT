@@ -1,6 +1,12 @@
-# XWRT 26.12.22 XR10000 R18
+# XWRT 26.12.22 XR10000 R18, build 3
 
-Linux 6.18.68 LTS for Xiaomi Router 10000 (BE10000 RC01). The signed sysupgrade, source archive and MiWiFi migration kit are available in [GitHub Releases](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18).
+Build 3 candidate for Xiaomi Router 10000 (BE10000 RC01) on Linux 6.18.68 LTS. The OTA client accepted the offer from build 2 and `sysupgrade -T` accepted the image on the working router. Boot and clean NAND acceptance are pending. [R18 build 2](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18).
+
+## Changes in build 3
+
+- Fixed USB extroot rollback cleanup after an upgrade with OpenClash disabled in LuCI. XWRT records the OpenClash setting during migration and respects its UCI override. If an enabled service fails to start, XWRT keeps the previous overlay and logs the reason.
+- Review overlays from earlier upgrades against the active data and a backup. Automatic cleanup validates the overlay saved by the current upgrade.
+- Updated AdGuard Home to [1.0.3](https://github.com/AdguardTeam/AdGuardHome/releases/tag/v1.0.3), zsh to 5.9.3, and the CA bundle, libelf, OpenSSL, PCRE2 and libustream-mbedTLS.
 
 ## Wi-Fi
 
@@ -20,6 +26,8 @@ Linux 6.18.68 LTS for Xiaomi Router 10000 (BE10000 RC01). The signed sysupgrade,
 On the existing network with the AP operating at 160 MHz, each BDF passed 25 WPA2 and 25 WPA3 reconnections. Both delivered 900 of 900 packets in the continuous run. The client used 80 MHz. Median connection times were 0.41–0.42 seconds.
 
 ## Installation and verification
+
+After publication, build 3 will be offered to R18 users through the LuCI update check. Use the build 3 ZIP for manual installation.
 
 Verify the SHA-256, extract the matching `.bin` file and upload it under **System → Backup / Flash Firmware**. Leave **Keep settings** selected and keep the USB drive connected if you use extroot. Installation and migration of the USB overlay normally take two boots.
 

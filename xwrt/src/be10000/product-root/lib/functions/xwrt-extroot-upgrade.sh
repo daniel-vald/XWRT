@@ -15,6 +15,12 @@ xwrt_extroot_dir() {
 	[ -d "$1" ] && [ ! -L "$1" ]
 }
 
+xwrt_extroot_openclash_enable() {
+	# Match OpenClash's uci_get_config(), including an overwrite section.
+	uci "$@" -q get 'openclash.@overwrite[0].enable' ||
+		uci "$@" -q get openclash.config.enable
+}
+
 xwrt_extroot_fstab() {
 	local section target selected= enabled type options uuid
 	for section in $(uci -c "$1" -P "$1/.uci" -q show fstab | sed -n 's/^\(fstab\..*\)=mount$/\1/p'); do
@@ -196,11 +202,54 @@ xwrt_extroot_recovery() {
 	printf '%s\n' "$id" > "$marker.new" && sync && mv -f "$marker.new" "$marker" && sync
 }
 
-xwrt_extroot_keep_ssh() {
-	local old=$1 upper=$2
-	[ -e "$old/root/.ssh" ] || return 0
-	xwrt_extroot_dir "$old/root" && xwrt_extroot_dir "$old/root/.ssh" || return 1
-	rsync -aA --no-devices --no-specials --ignore-existing --relative "$old/./root/.ssh" "$upper/"
+xwrt_extroot_keep_service_links() {
+	local old=$1 upper=$2 service=$3 phase link target started=
+	local links=$upper/etc/rc.d restore=$upper/etc/uci-defaults/10_disable_services
+	xwrt_extroot_dir "$old/etc/rc.d" || return 0
+	for phase in S K; do
+		if [ "$phase" = K ] && [ -z "$started" ]; then return 0; fi
+		for link in "$old/etc/rc.d"/"$phase"[0-9][0-9]"$service"; do
+			[ -L "$link" ] || continue
+			target=$(readlink "$link") || return 1
+			case "$target" in "../init.d/$service"|"/etc/init.d/$service") ;; *) continue ;; esac
+			xwrt_extroot_dir "$links" || mkdir -m 755 "$links" || return 1
+			ln -s "../init.d/$service" "$links/${link##*/}" || return 1
+			started=1
+		done
+	done
+	# rcS takes its startup list before UCI defaults run. An old S link
+	# starts the service even if rc.common enabled also expects a K link.
+	if xwrt_extroot_dir "$upper/etc/uci-defaults" && [ -f "$restore" ] && [ ! -L "$restore" ]; then
+		sed -i "s@^\(\[ ! -x '/etc/init\.d/$service' \] || '/etc/init\.d/$service'\) disable\$@\1 enable@" "$restore" || return 1
+	fi
+}
+
+xwrt_extroot_keep_local() {
+	local old=$1 upper=$2 rom=$3 path parent
+	old=$(cd "$old" && pwd -P) || return 1
+	# These XWRT services store data outside the default OpenWrt backup list.
+	for path in etc/dvproxy etc/dvbackup etc/firewall.dv-security etc/nginx/xwrt-dvserver-http.conf \
+		etc/openclash/DVproxy.yaml etc/openclash/proxy_provider/dvproxy.yaml \
+		root/.ssh root/.local/share/adguardvpn-cli opt/adguardvpn_cli usr/bin/adguardvpn-cli \
+		usr/bin/dvproxy usr/sbin/backup usr/libexec/dvbackup-xiaomi \
+		etc/init.d/dv-runtime-compat etc/init.d/dv-security etc/init.d/dvproxy-agent \
+		etc/init.d/dvproxy-notify etc/init.d/dvproxy-watchdog etc/init.d/xwrt-fail2ban-log; do
+		[ -e "$old/$path" ] || [ -L "$old/$path" ] || continue
+		parent=$old/${path%/*}
+		[ "$(readlink -f "$parent")" = "$parent" ] || return 1
+		case "$path" in
+			usr/*|opt/adguardvpn_cli|etc/init.d/*)
+				if [ -e "$rom/$path" ] || [ -L "$rom/$path" ]; then continue; fi
+				;;
+		esac
+		# Do not copy OverlayFS opaque-directory or redirect attributes from the old upper.
+		rsync -aA --no-devices --no-specials --ignore-existing --relative \
+			"$old/./$path" "$upper/" || return 1
+		case "$path" in
+			etc/init.d/*) xwrt_extroot_keep_service_links "$old" "$upper" "${path##*/}" || return 1 ;;
+		esac
+	done
+	return 0
 }
 
 xwrt_extroot_switch() {
@@ -239,7 +288,7 @@ xwrt_extroot_switch() {
 xwrt_extroot_stage() {
 	local disk=$1 archive=$2 entries=$3 scratch=$4 id=$5 rom=$6
 	local stage=$disk/.xwrt-upgrade-$id
-	local old digest directory next=$stage/next
+	local old digest directory config enable next=$stage/next
 	if [ "$(xwrt_extroot_id "$disk/.xwrt-build-id")" = "$id" ]; then
 		xwrt_extroot_switch "$disk" "$stage" "$id"
 		return "$?"
@@ -258,8 +307,16 @@ xwrt_extroot_stage() {
 		[ ! -L "$next/upper/etc/config/fstab" ] && cmp -s "$scratch/original-fstab" "$next/upper/etc/config/fstab" || return 1
 		cp -p "$scratch/fstab" "$next/upper/etc/config/fstab" || return 1
 		sha256sum < "$scratch/fstab" | cut -d ' ' -f1 > "$stage/fstab.sha256" || return 1
-
-		xwrt_extroot_keep_ssh "$disk/upper" "$next/upper" || return 1
+		config=$next/upper/etc/config
+		if [ ! -e "$config/openclash" ] && [ ! -L "$config/openclash" ]; then config=$rom/etc/config; fi
+		enable=required
+		# Save the restored setting before OpenClash can disable itself on a boot failure.
+		if [ -f "$config/openclash" ] && [ ! -L "$config/openclash" ] &&
+			[ "$(xwrt_extroot_openclash_enable -c "$config" -C "$scratch/.uci" -t "$scratch/.uci")" = 0 ]; then
+			enable=disabled
+		fi
+		printf '%s\n' "$enable" > "$stage/openclash-at-upgrade" || return 1
+		xwrt_extroot_keep_local "$disk/upper" "$next/upper" "$rom" || return 1
 		for directory in etc etc/config usr usr/bin usr/sbin usr/libexec opt; do
 			if xwrt_extroot_dir "$next/upper/$directory"; then chmod 0755 "$next/upper/$directory" || return 1; fi
 		done
@@ -274,31 +331,42 @@ xwrt_extroot_stage() {
 }
 
 xwrt_extroot_boot_ready() {
-	local previous=$1 service path dev expected actual digest
+	local previous=$1 service init path dev expected actual digest openclash_state=
+	xwrt_extroot_wait_reason='system ubus is unavailable'
 	ubus -t 3 call system board >/dev/null || return 1
-	for service in network dropbear rpcd nginx dnsmasq adguardhome openclash; do
-		service=/etc/init.d/$service
-		[ -x "$service" ] && "$service" enabled || continue
-		"$service" running || return 1
+	path=$previous/../openclash-at-upgrade
+	if [ -f "$path" ] && [ ! -L "$path" ]; then openclash_state=$(cat "$path"); fi
+	for service in network dropbear rpcd nginx dnsmasq adguardhome openclash dvproxy-agent dvproxy-watchdog; do
+		init=/etc/init.d/$service
+		[ -x "$init" ] && "$init" enabled || continue
+		if [ "$service" = openclash ] && [ "$openclash_state" = disabled ] &&
+			[ "$(xwrt_extroot_openclash_enable)" = 0 ]; then
+			continue
+		fi
+		xwrt_extroot_wait_reason="$service is not running"
+		"$init" running || return 1
 	done
+	xwrt_extroot_wait_reason='extroot mount or fstab UUID could not be verified'
 	dev=$(awk '$2 == "/overlay" && $3 == "ext4" { print $1 }' /proc/mounts)
 	expected=$(xwrt_extroot_fstab /etc/config) || return 1
 	actual=$(xwrt_extroot_uuid "$dev") || return 1
 	[ "$(printf '%s' "$expected" | tr 'A-F' 'a-f')" = "$actual" ] || return 1
+	xwrt_extroot_wait_reason='restored fstab does not match the upgrade'
 	if [ -f "$previous/../fstab.sha256" ]; then
 		digest=$(xwrt_extroot_id "$previous/../fstab.sha256") || return 1
 		printf '%s  /etc/config/fstab\n' "$digest" | sha256sum -c >/dev/null 2>&1 || return 1
 	elif [ -f "$previous/upper/etc/config/fstab" ]; then
 		cmp -s "$previous/upper/etc/config/fstab" /etc/config/fstab || return 1
 	fi
-	path=root/.ssh/known_hosts
-	if [ -f "$previous/upper/$path" ]; then
+	for path in root/.ssh/known_hosts etc/dvbackup/manual.identity.ed25519; do
+		[ -f "$previous/upper/$path" ] || continue
+		xwrt_extroot_wait_reason="restored $path does not match the previous overlay"
 		cmp -s "$previous/upper/$path" "/$path" || return 1
-	fi
+	done
 }
 
 xwrt_extroot_cleanup() (
-	local id old stage previous retired dev attempt=0
+	local id old stage previous retired dev attempt=0 xwrt_extroot_wait_reason
 	[ "$(cat /tmp/sysinfo/board_name 2>/dev/null)" = xiaomi,be10000 ] || return 0
 	id=$(xwrt_extroot_id /rom/etc/xwrt-build-id) || return 0
 	[ "$(xwrt_extroot_id /etc/xwrt-build-id)" = "$id" ] || return 0
@@ -318,7 +386,7 @@ xwrt_extroot_cleanup() (
 		xwrt_extroot_dir "$previous/upper" && xwrt_extroot_dir "$previous/work" || return 1
 		until xwrt_extroot_boot_ready "$previous"; do
 			if [ "$attempt" -ge 24 ]; then
-				logger -t xwrt-extroot 'USB extroot validation incomplete; retaining the previous overlay'
+				logger -t xwrt-extroot "USB extroot validation incomplete ($xwrt_extroot_wait_reason); retaining the previous overlay"
 				return 1
 			fi
 			attempt=$((attempt + 1))
