@@ -16,4 +16,4 @@
 `XWRT_26.12.22_XR10000-R18-build3-inputs.zip` с AdGuard Home 1.0.3
 для Linux ARM64 и шестью APK из подписанных индексов OpenWrt
 AArch64 Cortex-A53. В архиве есть `SHA256SUMS` для каждого файла.
-[Контрольная сумма архива](../../releases/XWRT_26.12.22_XR10000/SHA256SUMS).
+[Вложения на странице R18](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18) · [Контрольная сумма архива](../../releases/XWRT_26.12.22_XR10000/SHA256SUMS).

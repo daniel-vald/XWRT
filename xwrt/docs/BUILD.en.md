@@ -11,6 +11,8 @@ XWRT uses the `qualcommbe/ipq95xx` target, the `DEVICE_xiaomi_be10000` profile, 
 | XWRT tools and applications | [Auto WAN](../src/be10000/autowan), [NFC](../src/be10000/nfc), [indicators](../src/be10000/leds), [OTA](../src/be10000/ota), [LuCI and services](../src/be10000/product-root) |
 | Configuration and hashes | [XWRT configuration](../sources/xr10000-26.12.22/base/BUILD.config), [APK](../sources/xr10000-26.12.22/base/APK.SHA256SUMS), [input images](../sources/xr10000-26.12.22/base/SHA256SUMS), [application archives](../sources/xr10000-26.12.22/base/APPLICATIONS.SHA256) |
 
+The exact source tree for build 3 is pinned at [`XWRT_26.12.22_XR10000-R18-build3`](https://github.com/daniel-vald/XWRT/tree/XWRT_26.12.22_XR10000-R18-build3). The matching source ZIP and its SHA-256 are available on the [R18 release page](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18).
+
 ## Downloading the build inputs
 
 Use Linux with a case-sensitive filesystem, Python 3.12+, `curl`, `unzip`, `squashfs-tools`, `device-tree-compiler` and `u-boot-tools`. For compilation, install the [OpenWrt build prerequisites](https://openwrt.org/docs/guide-developer/build-system/install-buildsystem).
@@ -68,14 +70,13 @@ curl -fL --retry 5 --retry-all-errors "https://cdn.cnbj1.fds.api.mi-img.com/xiao
 (cd "$release_inputs" && sha256sum -c "$repo/xwrt/sources/xr10000-26.12.22/APK.SHA256SUMS")
 ```
 
-Build 3 also needs the AdGuard Home archive and six pinned OpenWrt APKs. Download the additional archive from the [build 3 release](https://github.com/daniel-vald/XWRT/releases/tag/26.12.22_XR10000-R18).
+Build 3 also needs the AdGuard Home archive and six pinned OpenWrt APKs. Download the additional archive from the [build 3 release](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18).
 
 ```sh
 build3_zip=XWRT_26.12.22_XR10000-R18-build3-inputs.zip
-build3_url=https://github.com/daniel-vald/XWRT/releases/download/26.12.22_XR10000-R18
 updates="$release_inputs/build3"
 mkdir -p "$updates"
-curl -fL --retry 5 --retry-all-errors "$build3_url/$build3_zip" -o "$download/$build3_zip"
+curl -fL --retry 5 --retry-all-errors "$release_url/$build3_zip" -o "$download/$build3_zip"
 (cd "$download" && grep -F "  $build3_zip" "$repo/xwrt/releases/XWRT_26.12.22_XR10000/SHA256SUMS" | sha256sum -c -)
 unzip -oq "$download/$build3_zip" -d "$updates"
 (cd "$updates" && sha256sum -c SHA256SUMS)

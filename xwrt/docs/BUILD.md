@@ -11,6 +11,8 @@
 | Утилиты и приложения XWRT | [Auto WAN](../src/be10000/autowan), [NFC](../src/be10000/nfc), [индикаторы](../src/be10000/leds), [OTA](../src/be10000/ota), [LuCI и службы](../src/be10000/product-root) |
 | Конфигурации и контрольные суммы | [Конфигурация XWRT](../sources/xr10000-26.12.22/base/BUILD.config), [APK](../sources/xr10000-26.12.22/base/APK.SHA256SUMS), [входные образы](../sources/xr10000-26.12.22/base/SHA256SUMS), [бинарные приложения](../sources/xr10000-26.12.22/base/APPLICATIONS.SHA256) |
 
+Исходники сборки 3 закреплены тегом [`XWRT_26.12.22_XR10000-R18-build3`](https://github.com/daniel-vald/XWRT/tree/XWRT_26.12.22_XR10000-R18-build3). ZIP исходников и его SHA-256 доступны на [странице R18](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18).
+
 ## Получение сборочных входов
 
 Используйте Linux с файловой системой, чувствительной к регистру, Python 3.12+, `curl`, `unzip`, `squashfs-tools`, `device-tree-compiler` и `u-boot-tools`. Для компиляции установите [зависимости OpenWrt](https://openwrt.org/docs/guide-developer/build-system/install-buildsystem).
@@ -68,14 +70,13 @@ curl -fL --retry 5 --retry-all-errors "https://cdn.cnbj1.fds.api.mi-img.com/xiao
 (cd "$release_inputs" && sha256sum -c "$repo/xwrt/sources/xr10000-26.12.22/APK.SHA256SUMS")
 ```
 
-Для сборки 3 дополнительно нужны архив AdGuard Home и шесть закреплённых APK OpenWrt. Загрузите дополнительный архив из [публикации сборки 3](https://github.com/daniel-vald/XWRT/releases/tag/26.12.22_XR10000-R18).
+Для сборки 3 дополнительно нужны архив AdGuard Home и шесть закреплённых APK OpenWrt. Загрузите дополнительный архив из [публикации сборки 3](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18).
 
 ```sh
 build3_zip=XWRT_26.12.22_XR10000-R18-build3-inputs.zip
-build3_url=https://github.com/daniel-vald/XWRT/releases/download/26.12.22_XR10000-R18
 updates="$release_inputs/build3"
 mkdir -p "$updates"
-curl -fL --retry 5 --retry-all-errors "$build3_url/$build3_zip" -o "$download/$build3_zip"
+curl -fL --retry 5 --retry-all-errors "$release_url/$build3_zip" -o "$download/$build3_zip"
 (cd "$download" && grep -F "  $build3_zip" "$repo/xwrt/releases/XWRT_26.12.22_XR10000/SHA256SUMS" | sha256sum -c -)
 unzip -oq "$download/$build3_zip" -d "$updates"
 (cd "$updates" && sha256sum -c SHA256SUMS)
