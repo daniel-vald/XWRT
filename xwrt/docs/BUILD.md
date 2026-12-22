@@ -11,7 +11,7 @@
 | Утилиты и приложения XWRT | [Auto WAN](../src/be10000/autowan), [NFC](../src/be10000/nfc), [индикаторы](../src/be10000/leds), [OTA](../src/be10000/ota), [LuCI и службы](../src/be10000/product-root) |
 | Конфигурации и контрольные суммы | [Конфигурация XWRT](../sources/xr10000-26.12.22/base/BUILD.config), [APK](../sources/xr10000-26.12.22/base/APK.SHA256SUMS), [входные образы](../sources/xr10000-26.12.22/base/SHA256SUMS), [бинарные приложения](../sources/xr10000-26.12.22/base/APPLICATIONS.SHA256) |
 
-Исходники опубликованного образа сборки 3 закреплены тегом [`XWRT_26.12.22_XR10000-R18-build3`](https://github.com/daniel-vald/XWRT/tree/XWRT_26.12.22_XR10000-R18-build3). [Скачайте ZIP исходников закреплённого тега](https://github.com/daniel-vald/XWRT/archive/refs/tags/XWRT_26.12.22_XR10000-R18-build3.zip) или выберите этот тег в Git.
+Исходники опубликованного образа сборки 3 закреплены тегом [`XWRT_26.12.22_XR10000-R18-build3`](https://github.com/daniel-vald/XWRT/tree/XWRT_26.12.22_XR10000-R18-build3). Для воспроизведения опубликованного выпуска доступен [ZIP исходников этого тега](https://github.com/daniel-vald/XWRT/archive/refs/tags/XWRT_26.12.22_XR10000-R18-build3.zip). Для полной компиляции используйте исправленную цепочку в текущей ветке `main`.
 
 ## Полная сборка из исходников
 
@@ -56,6 +56,8 @@ bash xwrt/src/k6.18.68/r18/finish_source.sh "$work"
 23.12.2026 цепочка из чистого клона GitHub проверена в Ubuntu 26.04.1 ARM64 на восьми vCPU. Собраны NAND 66,69 МБ и recovery FIT 56,84 МБ. В NAND совпали все 335 имён пакетов и 301 полная версия, включая ABI ядра R18. Остальные 34 версии относятся к base-files и LuCI и отличаются форматом идентификаторов Git. В RAM – 323 пакета. Проверены модель, FIT, SquashFS, подпись, все зависимости kmod от ABI и SHA-256 образов. Тест выполнен в среде сборки без загрузки на роутере.
 
 ## Получение сборочных входов
+
+Далее описана пересборка опубликованного R18 из готового R17 с закреплёнными APK. Сценарий полной компиляции выше самостоятельно получает свои входы.
 
 Используйте Linux с файловой системой, чувствительной к регистру, Python 3.12+, `curl`, `unzip`, `squashfs-tools`, `device-tree-compiler` и `u-boot-tools`. Для компиляции установите [зависимости OpenWrt](https://openwrt.org/docs/guide-developer/build-system/install-buildsystem).
 

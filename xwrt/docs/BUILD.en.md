@@ -11,7 +11,7 @@ XWRT uses the `qualcommbe/ipq95xx` target, the `DEVICE_xiaomi_be10000` profile, 
 | XWRT tools and applications | [Auto WAN](../src/be10000/autowan), [NFC](../src/be10000/nfc), [indicators](../src/be10000/leds), [OTA](../src/be10000/ota), [LuCI and services](../src/be10000/product-root) |
 | Configuration and hashes | [XWRT configuration](../sources/xr10000-26.12.22/base/BUILD.config), [APK](../sources/xr10000-26.12.22/base/APK.SHA256SUMS), [input images](../sources/xr10000-26.12.22/base/SHA256SUMS), [application archives](../sources/xr10000-26.12.22/base/APPLICATIONS.SHA256) |
 
-The exact source tree for build 3 is pinned at [`XWRT_26.12.22_XR10000-R18-build3`](https://github.com/daniel-vald/XWRT/tree/XWRT_26.12.22_XR10000-R18-build3). [Download the pinned source ZIP](https://github.com/daniel-vald/XWRT/archive/refs/tags/XWRT_26.12.22_XR10000-R18-build3.zip) or check out that tag in Git.
+The source tree for the published build 3 image is pinned at [`XWRT_26.12.22_XR10000-R18-build3`](https://github.com/daniel-vald/XWRT/tree/XWRT_26.12.22_XR10000-R18-build3). The [source ZIP at this tag](https://github.com/daniel-vald/XWRT/archive/refs/tags/XWRT_26.12.22_XR10000-R18-build3.zip) is available for reproducing the published release. For full compilation, use the corrected workflow on the current `main` branch.
 
 ## Full build from source
 
@@ -56,6 +56,8 @@ The official release was assembled from pinned R17 binary inputs with updated R1
 On 23 December 2026 the clean GitHub clone build was validated on Ubuntu 26.04.1 ARM64 with eight vCPUs. It produced a 66.69 MB NAND image and a 56.84 MB recovery FIT. All 335 NAND package names and 301 full versions matched, including the R18 kernel ABI. The remaining 34 versions are base-files and LuCI packages with different Git-derived identifiers. RAM contains 323 packages. The model, FIT, SquashFS, signature, all kmod ABI dependencies and image SHA-256 values were checked. Validation took place in the build environment without booting the router.
 
 ## Downloading the build inputs
+
+The remaining build instructions describe reconstructing the published R18 from the R17 image and pinned APKs. The full compilation workflow above downloads its own inputs.
 
 Use Linux with a case-sensitive filesystem, Python 3.12+, `curl`, `unzip`, `squashfs-tools`, `device-tree-compiler` and `u-boot-tools`. For compilation, install the [OpenWrt build prerequisites](https://openwrt.org/docs/guide-developer/build-system/install-buildsystem).
 
