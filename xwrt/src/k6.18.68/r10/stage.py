@@ -24,7 +24,7 @@ def without_old_sfp(source):
     return source[:start] + source[end:]
 
 
-def stage(root):
+def stage(root, from_source=False):
     if (root / '.xwrt-openwrt-revision').read_text().strip() != '2e42fc0fd297ffd7290d438edd038efcb2a629d6':
         raise ValueError('Unexpected base OpenWrt revision')
     marker = root / '.xwrt-r10-staged'
@@ -35,10 +35,19 @@ def stage(root):
         run(root, 'git', 'apply', '--check', str(HERE / patch))
     target = root / 'target/linux/qualcommbe'
     dts = target / 'dts/ipq9570-be10000.dts'
-    board = retail_radio_and_leds(dts.read_text())
+    board = dts.read_text()
     wifi = root / 'package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc'
-    wifi_source = insert(wifi.read_text(), 'width = 160;\n\t\t\thtmode = "EHT";',
-                         'width = 80;\n\t\t\thtmode = "EHT";')
+    wifi_source = wifi.read_text()
+    if from_source:
+        # board.py already stages the retail ART cells, LED nodes and Wi-Fi defaults.
+        if not all(f'nvmem-cells = <&macaddr_wifi{radio}>;' in board for radio in (1, 2, 3)):
+            raise ValueError('Expected retail ART cells from board.py')
+        if 'width = 80;\n\t\t\thtmode = "EHT";' not in wifi_source:
+            raise ValueError('Expected BE10000 Wi-Fi defaults from board.py')
+    else:
+        board = retail_radio_and_leds(board)
+        wifi_source = insert(wifi_source, 'width = 160;\n\t\t\thtmode = "EHT";',
+                             'width = 80;\n\t\t\thtmode = "EHT";')
 
     for patch in ('openwrt-main.patch', 'ath12k-direct-switch.patch'):
         run(root, 'git', 'apply', str(HERE / patch))
@@ -60,10 +69,10 @@ def stage(root):
 
     mac = root / 'package/kernel/mac80211/Makefile'
     mac.write_text(insert(mac.read_text(), 'PKG_RELEASE:=73\n', 'PKG_RELEASE:=82\n'))
-    stage_packages(root)
+    stage_packages(root, from_source)
 
 
-def stage_packages(root):
+def stage_packages(root, from_source=False):
     marker = root / '.xwrt-r10-staged'
     for name in ('luci-app-autowan', 'luci-app-xwrt-leds'):
         package = root / 'package' / name
@@ -80,7 +89,12 @@ def stage_packages(root):
     patch += ''.join(f'+{line}\n' for line in watcher)
     (fw4 / 'patches/900-xwrt-reconcile-wifi.patch').write_text(patch)
     recipe = fw4 / 'Makefile'
-    recipe.write_text(insert(recipe.read_text(), 'PKG_RELEASE:=2\n', 'PKG_RELEASE:=3\n'))
+    recipe_source = recipe.read_text()
+    if from_source:
+        if 'PKG_RELEASE:=3\n' not in recipe_source:
+            raise ValueError('Expected firewall4 release 3 from stage_home.py')
+    else:
+        recipe.write_text(insert(recipe_source, 'PKG_RELEASE:=2\n', 'PKG_RELEASE:=3\n'))
     for package, release in (('package/network/config/wifi-scripts', 7),
                              ('package/network/config/netifd', 1)):
         recipe = root / package / 'Makefile'
@@ -121,4 +135,7 @@ def stage_packages(root):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('tree', type=Path)
-    stage(parser.parse_args().tree.resolve())
+    parser.add_argument('--from-source', action='store_true',
+                        help='Use the tree prepared by the current board.py and stage_home.py')
+    args = parser.parse_args()
+    stage(args.tree.resolve(), args.from_source)

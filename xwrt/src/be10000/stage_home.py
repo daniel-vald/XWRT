@@ -139,7 +139,7 @@ fi
         tmux.write_text(tmux.read_text().rstrip() + "\nset -g mouse off\n")
         for path in (HERE / "product-root").rglob("*"):
             if path.is_file():
-                mode = 0o755 if path.parent.name in {"init.d", "uci-defaults", "sbin"} else 0o644
+                mode = 0o755 if path.parent.name in {"init.d", "uci-defaults", "sbin", "libexec"} else 0o644
                 copy(path, home / path.relative_to(HERE / "product-root"), mode)
         copy(home_luci.FILES / "root/www/luci-static/xwrt/favicon.svg", home / "www/luci-static/xwrt/favicon.svg")
         copy(HERE / "defaults.sh", home / "etc/uci-defaults/98-xwrt-home", 0o755)
