@@ -40,14 +40,18 @@ python3 "$src/be10000/stage_offload.py" "$build" "$board" "$inputs/qcn9274-regdb
 
 Входные приложения ttyd и OpenClash, архивы панелей, public R9 и RAM R9 нужны отдельно. Полная пересборка XWRT из этой копии пока не подтверждена. Сборочный ключ создаётся для собственной сборки. Образы официального канала подписывает сопровождающий XWRT.
 
+## R18 — сборка с заводскими BDF
+
+[Входы R18](../sources/xr10000-26.12.22/SHA256SUMS) включают подписанный XWRT R17 (OTA-сборка 3) и MiWiFi RC01 1.1.56 или 1.1.16. Запустите [r18/repack.py](../src/k6.18.68/r18/repack.py) с путями к образу R17, файлу MiWiFi, новому рабочему каталогу и `--po2lmo <путь к po2lmo>`. Скрипт проверяет входы, собирает новый SquashFS и переносит три заводских BDF. Для `sign_rootfs.py` укажите `--base-sha256` из манифеста R18 и `--release-version 26.12.22_XR10000 --ota-revision 18 --ota-build 1`. При проверке образа используется RAM FIT 26.12.20.
+
 ## Проверка опубликованного sysupgrade
 
-Установите инструменты OpenWrt `fwtool`, `usign` и `ucert`. Сверьте SHA-256 ZIP и извлечённого `.bin` по [странице выпуска](../releases/XWRT_26.12.20_XR10000/README.md). Из корня репозитория:
+Установите инструменты OpenWrt `fwtool`, `usign` и `ucert`. Сверьте SHA-256 ZIP и извлечённого `.bin` по [странице выпуска](../releases/XWRT_26.12.22_XR10000/README.md). Из корня репозитория:
 
 ```sh
-release=xwrt/releases/XWRT_26.12.20_XR10000
+release=xwrt/releases/XWRT_26.12.22_XR10000
 key=xwrt/signing/KEY_XWRT_XR10000.pub
-image=XWRT_26.12.20_XR10000.bin
+image=XWRT_26.12.22_XR10000.bin
 verify_dir=$(mktemp -d)
 usign -V -p "$key" -m "$release/XWRT-OTA.json" -x "$release/XWRT-OTA.json.sig"
 fwtool -T -s "$verify_dir/image.ucert" "$image" > "$verify_dir/payload.bin"

@@ -40,14 +40,18 @@ For the public OTA channel, pass matching `--ota-revision` and `--ota-build` val
 
 The ttyd and OpenClash inputs, dashboard archives, public R9 and RAM R9 are separate build inputs. A complete XWRT rebuild from this checkout is still unverified. Use your own signing key for your builds. The XWRT maintainer signs images for the official update channel.
 
+## R18 — factory BDF build
+
+[The R18 inputs](../sources/xr10000-26.12.22/SHA256SUMS) include the signed XWRT R17 image (OTA build 3) and RC01 MiWiFi 1.1.56 or 1.1.16. Run [r18/repack.py](../src/k6.18.68/r18/repack.py) with the R17 image, MiWiFi image, new working directory and `--po2lmo <path to po2lmo>`. It verifies the inputs, builds the new SquashFS and imports the three factory BDFs. Pass the R17 image hash as `--base-sha256` and `--release-version 26.12.22_XR10000 --ota-revision 18 --ota-build 1` to `sign_rootfs.py`. Image verification uses the 26.12.20 RAM FIT.
+
 ## Verifying the published sysupgrade
 
-Install OpenWrt's `fwtool`, `usign` and `ucert`. Check the ZIP and extracted `.bin` hashes against the [release checksums](../releases/XWRT_26.12.20_XR10000/README.en.md). From the repository root:
+Install OpenWrt's `fwtool`, `usign` and `ucert`. Check the ZIP and extracted `.bin` hashes against the [release checksums](../releases/XWRT_26.12.22_XR10000/README.en.md). From the repository root:
 
 ```sh
-release=xwrt/releases/XWRT_26.12.20_XR10000
+release=xwrt/releases/XWRT_26.12.22_XR10000
 key=xwrt/signing/KEY_XWRT_XR10000.pub
-image=XWRT_26.12.20_XR10000.bin
+image=XWRT_26.12.22_XR10000.bin
 verify_dir=$(mktemp -d)
 usign -V -p "$key" -m "$release/XWRT-OTA.json" -x "$release/XWRT-OTA.json.sig"
 fwtool -T -s "$verify_dir/image.ucert" "$image" > "$verify_dir/payload.bin"
