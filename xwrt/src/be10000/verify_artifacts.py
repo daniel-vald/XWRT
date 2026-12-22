@@ -367,14 +367,19 @@ def verify_product(paths, get, version, public_wifi=False):
         ui_files = {
             "www/luci-static/resources/xwrt/autowan.js": (b"return baseclass.extend({",),
             f"{status}/29_xwrt_ports.js": (
-                b"bridge-members", b"renderNetworksTooltip(pmap)", b"E('strong', carrier && role",
+                b"bridge-members", b"renderNetworksTooltip(pmap)",
                 b"border:0;border-radius:0", "Не подключен".encode(),
             ),
-            f"{status}/30_network.js": (b"getTypeI18n(), ifc.getName()",),
             "usr/share/ucode/luci/template/header.ut": (b"/etc/xwrt-build-id",),
         }
         for path, markers in ui_files.items():
             require(all(marker in get(path) for marker in markers), f"Invalid XR10000 LuCI view {path}")
+        # LuCI minifies the source-built views. The repack retains their original
+        # spacing. Verify the same expressions in either representation.
+        require(re.search(rb"E\('strong',\s*carrier\s*&&\s*role", get(f"{status}/29_xwrt_ports.js")),
+                "Missing XR10000 port role label")
+        require(re.search(rb"getTypeI18n\(\),\s*ifc\.getName\(\)", get(f"{status}/30_network.js")),
+                "Missing XR10000 network type label")
     if public_wifi:
         wifi = get("etc/uci-defaults/99-xwrt-wifi").splitlines()
         settings = [
