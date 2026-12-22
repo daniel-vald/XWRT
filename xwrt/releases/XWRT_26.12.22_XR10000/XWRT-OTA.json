@@ -4,21 +4,23 @@
   "variant": "public",
   "version": "26.12.22_XR10000",
   "revision": 18,
-  "build": 1,
-  "archive_size": 66893281,
-  "archive_sha256": "2cb4d2c2db310f9b75e17075707870128c2dc0fd6b2e328e47c7e00c05082770",
+  "build": 2,
+  "archive_size": 66895179,
+  "archive_sha256": "01c68376f6db34df8f30cab7a16e1f46ecb8ff153680f181d52ff7da88ea6b31",
   "image_size": 66929496,
-  "image_sha256": "6c6e8e28d2bca05a4dc22ad0065e45ad138e805e91bc2214e4966a84d97ca6f1",
+  "image_sha256": "7fe7590435c1b22798194b19a3d3c96826a6ec53f4658eb768e22ae97959b0e6",
   "changes": {
     "ru": [
-      "Три радио используют заводской BDF Xiaomi RC01. Устранены воспроизведённые обрывы подключения на 2,4 ГГц.",
-      "В LuCI список каналов учитывает ширину и возможности каждого радио. Скрыты параметры Wi-Fi, которых нет в драйвере платы.",
-      "Настройки проводных портов показывают поддерживаемые скорости и дуплекс."
+      "Три радио используют заводские BDF MiWiFi RC01 1.1.16/1.1.56. Исправлены ошибки WMI при аутентификации и ассоциации на 2,4 ГГц.",
+      "ath12k 7.2-r83: остановка таймера RX перед освобождением CE, освобождение ID статистики vdev, смена канала QCN9274 с несколькими AP.",
+      "LuCI учитывает ширину и диапазон радио, убраны неподдерживаемые параметры Wi-Fi. Исправлено применение мощности и RTS/CTS к отдельному радио.",
+      "Настройки Ethernet и расширенных индикаторов показывают поддерживаемые скорости и дуплекс."
     ],
     "en": [
-      "All three radios use the Xiaomi RC01 factory BDF. Fixed reproduced Wi-Fi connection failures on 2.4 GHz.",
-      "LuCI filters channels by width and radio capabilities and hides wireless controls unsupported by the board driver.",
-      "Ethernet settings show the link speeds and duplex modes supported by the port."
+      "All three radios use the MiWiFi RC01 1.1.16/1.1.56 factory BDFs. Fixed WMI authentication and association transmission failures on 2.4 GHz.",
+      "ath12k 7.2-r83: RX timer cancellation before CE cleanup, vdev statistics ID release, QCN9274 multi-AP channel switching.",
+      "LuCI filters channels by width and radio, and hides unsupported Wi-Fi controls. Fixed per-radio transmit power and RTS/CTS.",
+      "Ethernet and advanced LED settings show supported speeds and duplex modes."
     ]
   }
 }

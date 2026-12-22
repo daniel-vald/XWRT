@@ -20,7 +20,7 @@ return baseclass.extend({
 				if (band === '2g') {
 					const offset = number < 7 ? 4 : -4;
 					supported &&= width === 40 && number !== 14 &&
-						byNumber.has(number + offset) &&
+						byNumber.get(number + offset)?.available &&
 						!info.flags.includes(offset > 0 ? 'no_ht40+' : 'no_ht40-');
 				} else {
 					const first = number >= 149 ? 149 : number >= 100 ? 100 : 36;
@@ -29,7 +29,7 @@ return baseclass.extend({
 					const block = Array.from({ length: count }, (_, n) => start + n * 4);
 					supported &&= block.includes(number) && block.every(channel => {
 						const peer = byNumber.get(channel);
-						return peer && !peer.flags.includes(
+						return peer?.available && !peer.flags.includes(
 							width === 40
 								? (channel === start ? 'no_ht40+' : 'no_ht40-')
 								: `no_${width}mhz`);

@@ -2,6 +2,7 @@
 """Rebuild the signed XWRT R17/3 public ROM with the R18 board and LuCI changes."""
 
 import argparse
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -18,6 +19,8 @@ OLD = '26.12.20_XR10000'
 VERSION = '26.12.22_XR10000'
 REVISION = 18
 STATIC = 'www/luci-static/resources'
+RADIO_PACKAGES = ('kmod-ath', 'kmod-ath12k', 'kmod-cfg80211', 'kmod-mac80211', 'kmod-qcom-qmi-helpers')
+RADIO_VERSION = '6.18.68.7.2-r83'
 
 
 def replace(source, old, new):
@@ -65,6 +68,8 @@ if (be10000) {
          "_('Join Network')))"),
         ("'rts',_('RTS/CTS Threshold'));o.datatype='uinteger';",
          "'rts',_('RTS/CTS Threshold'));o.datatype=be10000?'range(0,2347)':'uinteger';"),
+        ("for(let p of pwrlist)\nthis.value(p.dbm,",
+         "for(let p of pwrlist.filter(p=>p.dbm>0))\nthis.value(p.dbm,"),
         ("o.rmempty=true;o=ss.taboption('advanced',form.Value,'beacon_int'",
          "o.rmempty=true;if(be10000)o.depends({'_freq':/^(?:HT|HE|EHT)40,2g,/});"
          "o=ss.taboption('advanced',form.Value,'beacon_int'"),
@@ -87,6 +92,15 @@ def patch_mac80211(path):
     for old, new in (
         ('\tlog(`Configuring \'${phy}\' distance: ${config.distance}`);\n', ''),
         ('\tsystem(`iw phy ${phy} set distance ${config.distance} >/dev/null 2>&1`);\n', ''),
+        ('''\tif (config.txpower != null)
+		config.txpower = 'fixed ' + config.txpower + '00';
+	else
+		config.txpower = 'auto';
+
+''', ''),
+        ('\tsystem(`iw phy ${phy} set txpower ${config.txpower}`);\n', ''),
+        ('\tnetifd.set_up();', '''\tsystem(["/usr/libexec/xwrt-radio-txpower", "--radio", data.phy, `${data.config.radio}`]);
+	netifd.set_up();'''),
         ('\tif (config.frag)\n\t\tsystem(`iw phy ${phy} set frag ${config.frag}`);\n', ''),
         ('\tif (config.rts)\n\t\tsystem(`iw phy ${phy} set rts ${config.rts}`);',
          '\tlet rts = config.rts ?? "off";\n'
@@ -132,7 +146,36 @@ def patch_ethernet(root):
     tools.write_text(source)
 
 
-def repack(base, stock, work, build, po2lmo):
+def install_radio_packages(root, original, package_dir, apk):
+    packages = [package_dir / f'{name}-{RADIO_VERSION}.apk' for name in RADIO_PACKAGES]
+    require(all(package.is_file() for package in packages), 'Missing rebuilt r83 radio packages')
+    expected = original.copy()
+    for name in RADIO_PACKAGES:
+        require(original[name] == '6.18.68.7.2-r82', f'Unexpected R17 {name} version')
+        expected[name] = RADIO_VERSION
+
+    world = root / 'etc/apk/world'
+    original_world = world.read_text()
+    require(all(name in original_world.splitlines() for name in RADIO_PACKAGES), 'Unexpected radio APK pins')
+    lock = root / 'lib/apk/db/lock'
+    had_lock = lock.exists()
+    subprocess.run([apk, '--root', root, '--repositories-file', '/dev/null', '--no-network',
+                    '--cache=no', '--logfile=no', '--allow-untrusted', 'add', '--scripts=no',
+                    '--commit-hooks=no', '--force-reinstall', *packages], check=True)
+    if not had_lock:
+        lock.unlink(missing_ok=True)
+    require(installed_packages(root) == expected, 'Unexpected package versions after r83 update')
+    world.write_text(original_world)
+
+    for record in (root / 'lib/apk/db/installed').read_text().strip().split('\n\n'):
+        fields = dict(line.split(':', 1) for line in record.splitlines() if line[:2] in {'P:', 'D:'})
+        if fields.get('P', '').startswith('kmod-'):
+            require(f"kernel={expected['kernel']}" in fields.get('D', '').split(),
+                    f"Wrong kernel ABI for {fields['P']}")
+    return expected
+
+
+def repack(base, stock, work, build, po2lmo, package_dir, apk):
     work.mkdir()
     unpack(base, BASE_SHA, TAR_BOARD, work / 'input')
     root = work / 'root'
@@ -147,20 +190,30 @@ def repack(base, stock, work, build, po2lmo):
         path.write_text(source.replace(OLD, VERSION).replace(OLD.lower(), VERSION.lower()))
     (root / 'etc/xwrt-ota-revision').write_text(f'{REVISION}\n')
     (root / 'etc/xwrt-ota-build').write_text(f'{build}\n')
+    expected = install_radio_packages(root, original, package_dir, apk)
     scratch = work / 'stock'
     scratch.mkdir()
     board = root / 'lib/firmware/ath12k/QCN9274/hw2.0/board-2.bin'
     board.write_bytes(build_stock_board(board.read_bytes(), stock_records(stock, scratch)))
-    channels = f'{STATIC}/xwrt/channels.js'
-    shutil.copyfile(SRC / 'be10000/product-root' / channels, root / channels)
+    for name in (
+        f'{STATIC}/xwrt/channels.js', f'{STATIC}/view/system/led-trigger/netdev.js',
+        'usr/libexec/xwrt-radio-txpower', 'etc/hotplug.d/net/10-xwrt-radio-txpower',
+    ):
+        dest = root / name
+        shutil.copyfile(SRC / 'be10000/product-root' / name, dest)
+        dest.chmod(0o755 if name.startswith('usr/libexec/') else 0o644)
+    acl = root / 'usr/share/rpcd/acl.d/luci-mod-system.json'
+    data = json.loads(acl.read_text())
+    data['luci-mod-system-config']['read']['ubus']['network.device'] = ['status']
+    acl.write_text(json.dumps(data, indent='\t') + '\n')
     patch_wireless(root / STATIC / 'view/network/wireless.js')
     patch_mac80211(root / 'lib/netifd/wireless/mac80211.sh')
     patch_ethernet(root)
     subprocess.run([po2lmo, Path(__file__).with_name('wifi.ru.po'),
                     root / 'usr/lib/lua/luci/i18n/xwrt-wifi.ru.lmo'], check=True)
-    require(installed_packages(root) == original, 'The repack changed the package versions')
+    require(installed_packages(root) == expected, 'The repack changed unexpected package versions')
     write_build_id(root)
-    (work / 'packages.manifest').write_text(''.join(f'{name} - {version}\n' for name, version in sorted(original.items())))
+    (work / 'packages.manifest').write_text(''.join(f'{name} - {version}\n' for name, version in sorted(expected.items())))
     subprocess.run(['mksquashfs', root, work / 'root.squashfs', '-noappend', '-comp', 'xz',
                     '-b', '262144', '-no-xattrs', '-processors', '6', '-no-progress'], check=True)
 
@@ -171,7 +224,9 @@ if __name__ == '__main__':
         parser.add_argument(name, type=Path)
     parser.add_argument('--build', type=int, default=1)
     parser.add_argument('--po2lmo', default='po2lmo')
+    parser.add_argument('--packages', type=Path, required=True)
+    parser.add_argument('--apk', default='apk')
     args = parser.parse_args()
     if not 1 <= args.build <= 999999:
         parser.error('Invalid OTA build')
-    repack(args.base, args.stock, args.work, args.build, args.po2lmo)
+    repack(args.base, args.stock, args.work, args.build, args.po2lmo, args.packages, args.apk)

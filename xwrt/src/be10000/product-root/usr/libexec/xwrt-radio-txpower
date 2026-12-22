@@ -1,0 +1,64 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+
+. /lib/functions.sh
+
+read_radio_limit() {
+	local section="$1" phy radio limit
+	config_get phy "$section" phy
+	config_get radio "$section" radio
+	[ "$phy" = "$current_phy" ] && [ -n "$radio" ] || return 0
+	case " $current_radios " in
+		*" $radio "*) ;;
+		*) return 0 ;;
+	esac
+	config_get limit "$section" txpower
+	case "$limit" in
+		''|*[!0-9]*) return 0 ;;
+	esac
+	[ "$limit" -gt 0 ] && [ "$limit" -le 100 ] || return 0
+	if [ -z "$current_limit" ] || [ "$limit" -lt "$current_limit" ]; then
+		current_limit="$limit"
+	fi
+}
+
+apply_device() {
+	local ifname="$1" target_phy="$2" target_radio="$3"
+	local current_phy current_radios current_limit
+	current_phy=$(cat "/sys/class/net/$ifname/phy80211/name" 2>/dev/null) || return 0
+	[ -z "$target_phy" ] || [ "$target_phy" = "$current_phy" ] || return 0
+	current_radios=$(iw dev "$ifname" info 2>/dev/null |
+		sed -n 's/^[[:space:]]*Radios: //p')
+	[ -n "$current_radios" ] || return 0
+	if [ -n "$target_radio" ]; then
+		case " $current_radios " in
+			*" $target_radio "*) ;;
+			*) return 0 ;;
+		esac
+	fi
+
+	current_limit=
+	config_foreach read_radio_limit wifi-device
+	if [ -n "$current_limit" ]; then
+		iw dev "$ifname" set txpower limit "${current_limit}00" ||
+			logger -t xwrt-radio "Unable to apply transmit power for $ifname"
+	else
+		iw dev "$ifname" set txpower auto ||
+			logger -t xwrt-radio "Unable to restore automatic transmit power for $ifname"
+	fi
+}
+
+config_load wireless
+case "$1" in
+	--device)
+		apply_device "$2" "" ""
+		;;
+	--radio)
+		for device in /sys/class/net/*/phy80211; do
+			[ -e "$device" ] || continue
+			ifname=${device%/phy80211}
+			apply_device "${ifname##*/}" "$2" "$3"
+		done
+		;;
+	*) exit 2 ;;
+esac

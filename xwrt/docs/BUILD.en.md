@@ -42,7 +42,7 @@ The ttyd and OpenClash inputs, dashboard archives, public R9 and RAM R9 are sepa
 
 ## R18 — factory BDF build
 
-[The R18 inputs](../sources/xr10000-26.12.22/SHA256SUMS) include the signed XWRT R17 image (OTA build 3) and RC01 MiWiFi 1.1.56 or 1.1.16. Run [r18/repack.py](../src/k6.18.68/r18/repack.py) with the R17 image, MiWiFi image, new working directory and `--po2lmo <path to po2lmo>`. It verifies the inputs, builds the new SquashFS and imports the three factory BDFs. Pass the R17 image hash as `--base-sha256` and `--release-version 26.12.22_XR10000 --ota-revision 18 --ota-build 1` to `sign_rootfs.py`. Image verification uses the 26.12.20 RAM FIT.
+[The R18 inputs](../sources/xr10000-26.12.22/SHA256SUMS) include the signed XWRT R17 image (OTA build 3) and RC01 MiWiFi 1.1.56 or 1.1.16. Apply [r18/stage.py](../src/k6.18.68/r18/stage.py) to the prepared R17 tree and rebuild `package/kernel/mac80211`. Check [the r83 APKs](../sources/xr10000-26.12.22/APK.SHA256SUMS). Run [r18/repack.py](../src/k6.18.68/r18/repack.py) with the R17 image, MiWiFi image, new working directory and `--po2lmo <path to po2lmo> --packages <r83 APK directory> --apk <path to apk> --build 2`. It verifies the inputs, builds the new SquashFS and imports the three factory BDFs. Pass the R17 image hash as `--base-sha256` and `--release-version 26.12.22_XR10000 --ota-revision 18 --ota-build 2` to `sign_rootfs.py`. Image verification uses the 26.12.20 RAM FIT.
 
 ## Verifying the published sysupgrade
 

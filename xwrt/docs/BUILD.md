@@ -42,7 +42,7 @@ python3 "$src/be10000/stage_offload.py" "$build" "$board" "$inputs/qcn9274-regdb
 
 ## R18 — сборка с заводскими BDF
 
-[Входы R18](../sources/xr10000-26.12.22/SHA256SUMS) включают подписанный XWRT R17 (OTA-сборка 3) и MiWiFi RC01 1.1.56 или 1.1.16. Запустите [r18/repack.py](../src/k6.18.68/r18/repack.py) с путями к образу R17, файлу MiWiFi, новому рабочему каталогу и `--po2lmo <путь к po2lmo>`. Скрипт проверяет входы, собирает новый SquashFS и переносит три заводских BDF. Для `sign_rootfs.py` укажите `--base-sha256` из манифеста R18 и `--release-version 26.12.22_XR10000 --ota-revision 18 --ota-build 1`. При проверке образа используется RAM FIT 26.12.20.
+[Входы R18](../sources/xr10000-26.12.22/SHA256SUMS) включают подписанный XWRT R17 (OTA-сборка 3) и MiWiFi RC01 1.1.56 или 1.1.16. Примените [r18/stage.py](../src/k6.18.68/r18/stage.py) к подготовленному дереву R17 и пересоберите `package/kernel/mac80211`. Сверьте [APK r83](../sources/xr10000-26.12.22/APK.SHA256SUMS). Запустите [r18/repack.py](../src/k6.18.68/r18/repack.py) с путями к образу R17, файлу MiWiFi, новому рабочему каталогу и `--po2lmo <путь к po2lmo> --packages <каталог APK r83> --apk <путь к apk> --build 2`. Скрипт проверяет входы, собирает новый SquashFS и переносит три заводских BDF. Для `sign_rootfs.py` укажите `--base-sha256` из манифеста R18 и `--release-version 26.12.22_XR10000 --ota-revision 18 --ota-build 2`. При проверке образа используется RAM FIT 26.12.20.
 
 ## Проверка опубликованного sysupgrade
 

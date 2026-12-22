@@ -444,11 +444,20 @@ def verify_product(paths, get, version, public_wifi=False):
             "www/luci-static/resources/view/network/wireless.js": b"xwrtChannels.filter",
             "www/luci-static/resources/xwrt/channels.js": b"no_ht40+",
             "usr/lib/lua/luci/i18n/xwrt-wifi.ru.lmo": b"\x00",
+            "usr/libexec/xwrt-radio-txpower": b'iw dev "$ifname" set txpower limit',
+            "etc/hotplug.d/net/10-xwrt-radio-txpower": b"/usr/libexec/xwrt-radio-txpower --device",
+            "www/luci-static/resources/view/system/led-trigger/netdev.js": b"link-supported",
         }.items():
             require(marker in get(path), f"Missing R18 integration in {path}")
         mac80211 = get("lib/netifd/wireless/mac80211.sh")
         require(b"iw phy ${phy} set rts ${rts}${radio}" in mac80211 and
                 b"` radio ${config.radio}`" in mac80211, "Missing per-radio RTS")
+        require(b'"/usr/libexec/xwrt-radio-txpower", "--radio"' in mac80211 and
+                b"iw phy ${phy} set txpower" not in mac80211, "Missing per-radio transmit power handling")
+        installed = get("lib/apk/db/installed")
+        for package in (b"kmod-ath", b"kmod-ath12k", b"kmod-cfg80211", b"kmod-mac80211", b"kmod-qcom-qmi-helpers"):
+            require(b"\nP:" + package + b"\nV:6.18.68.7.2-r83\n" in installed,
+                    f"Missing r83 radio package {package.decode()}")
 
 
 def main():
