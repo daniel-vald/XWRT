@@ -13,6 +13,46 @@ XWRT uses the `qualcommbe/ipq95xx` target, the `DEVICE_xiaomi_be10000` profile, 
 
 The exact source tree for build 3 is pinned at [`XWRT_26.12.22_XR10000-R18-build3`](https://github.com/daniel-vald/XWRT/tree/XWRT_26.12.22_XR10000-R18-build3). [Download the pinned source ZIP](https://github.com/daniel-vald/XWRT/archive/refs/tags/XWRT_26.12.22_XR10000-R18-build3.zip) or check out that tag in Git.
 
+## Full build from source
+
+To compile Linux, the toolchain, OpenWrt packages, NAND and RAM FIT, use Ubuntu on a case-sensitive filesystem. For build 3 use the current `main` branch with the corrected R18 source preparation scripts. Use Python 3.12+ and a new directory without spaces on a disk with enough free space for the toolchain, sources and intermediate files. Install the Ubuntu prerequisites.
+
+```sh
+sudo apt update
+sudo apt install build-essential bison flex gawk gettext git gperf cpio curl file \
+  libelf-dev libncurses-dev libssl-dev python3 python3-dev python3-setuptools \
+  rsync unzip wget zlib1g-dev zstd pahole kmod squashfs-tools \
+  device-tree-compiler u-boot-tools
+```
+
+Run the following as an unprivileged user.
+
+```sh
+git clone --filter=blob:none --single-branch https://github.com/daniel-vald/XWRT.git
+cd XWRT
+repo="$PWD"
+work="$(dirname "$repo")/xwrt-r18-build"
+bash xwrt/src/k6.18.68/r18/prepare_source.sh "$work"
+cd "$work/openwrt"
+export FORCE_UNSAFE_CONFIGURE=1
+make -j"$(nproc)" download V=s
+make -j"$(nproc)" V=s
+bash "$repo/xwrt/src/k6.18.68/r18/finish_source.sh" "$work"
+```
+
+[`prepare_source.sh`](../src/k6.18.68/r18/prepare_source.sh) creates the working tree and carries out the following steps.
+
+1. Downloads the two R18 input archives and the official MiWiFi 1.1.16 RC01 firmware. Verifies the SHA-256 values of the archives and extracted files.
+2. Creates a separate OpenWrt tree at commit `2e42fc0fd297ffd7290d438edd038efcb2a629d6` and records its revision in `.xwrt-openwrt-revision`.
+3. Fetches the pinned Packages and LuCI revisions into `$work/feeds/`, records the actual full commit hashes in each feed's `.xwrt-revision`, and builds `po2lmo`. Links the local directories in `feeds.conf` using `src-link`. After `./scripts/feeds update packages luci`, runs `stage_web.py "$work/openwrt"`, followed by `./scripts/feeds install -a`.
+4. Applies `kernel-6.18.patch`, selected OpenWrt generic patches from `$work/inputs/openwrt-0e2b0b68295c.patch`, and `ppe-conntrack.patch`. The file `openwrt-0e2b0b68295c.patch` is part of the main build-inputs ZIP. The exclusions for the generic kernel patches are specified in the script.
+5. Copies `BUILD.config` to `.config` and runs `r10/stage.py "$work/openwrt" --from-source`. This mode accounts for the prepared DTS, MAC addresses, Wi-Fi and firewall4 changes. The script applies `r11/pppossh-service-home.patch` directly. Next, `r18/stage.py "$work/openwrt"` updates mac80211 from r82 to r83 and adds three ath12k patches.
+6. Stages pinned build 3 package recipe updates, the factory BDF, AdGuard Home 1.0.3, LuCI and OTA changes. Selects the `xiaomi_be10000` profile, includes 6in4, Fail2ban and NFC in ROM and runs `make defconfig`.
+
+[`finish_source.sh`](../src/k6.18.68/r18/finish_source.sh) takes the NAND and RAM FIT from `bin/targets/qualcommbe/ipq95xx/`, creates a separate local signing key pair and checks the signed sysupgrade. The `$work/output/` directory contains `XWRT_26.12.22_XR10000-local.bin`, `recovery.itb`, `SHA256SUMS` and the local build keys. Keep the private key secure. Configure trust in its public key and check `sysupgrade -T` before installing the local build.
+
+The official release was assembled from pinned R17 binary inputs with updated R18 packages. Full compilation regenerates the kernel ABI, APKs and signature, so the local image's checksums differ from the official release. The archive includes several pinned third-party binary applications and radio data. The local image can be verified without the maintainer's private key.
+
 ## Downloading the build inputs
 
 Use Linux with a case-sensitive filesystem, Python 3.12+, `curl`, `unzip`, `squashfs-tools`, `device-tree-compiler` and `u-boot-tools`. For compilation, install the [OpenWrt build prerequisites](https://openwrt.org/docs/guide-developer/build-system/install-buildsystem).
@@ -112,31 +152,6 @@ python3 "$src/be10000/verify_artifacts.py" "$work/XWRT_R18-local.bin" "$release_
 ```
 
 The official OTA channel trusts the XWRT maintainer's signature. To run your own build, configure trust in your build key separately and check `sysupgrade -T` on the device.
-
-## Preparing the board tree from source
-
-Use an unprivileged user for normal OpenWrt compilation. The recipes target the pinned `main` commit. Once the main archive has been downloaded:
-
-```sh
-build=$(mktemp -d /tmp/xwrt-build.XXXXXX)
-board="$repo/xwrt/sources/be10000"
-src="$repo/xwrt/src"
-git worktree add --detach "$build" 2e42fc0fd297ffd7290d438edd038efcb2a629d6
-git -C "$build" rev-parse HEAD > "$build/.xwrt-openwrt-revision"
-python3 "$src/be10000/board.py" "$build" "$board" "$inputs/board-xiaomi_be10000.qcn9274"
-python3 "$src/be10000/stage_offload.py" "$build" "$board" "$inputs/qcn9274-regdb.bin"
-translation="$src/home-luci"
-mkdir -p "$translation/root/usr/lib/lua/luci/i18n"
-po2lmo "$translation/openclash.ru.po" "$translation/root/usr/lib/lua/luci/i18n/openclash.ru.lmo"
-python3 "$src/be10000/stage_home.py" "$build" "$inputs"
-git -C "$build" diff --stat
-```
-
-The scripts verify pinned SHA-256 values and revisions. Download the [pinned Packages and LuCI revisions](SOURCES.en.md), link them with `src-link` in `feeds.conf` and record each feed revision in its `.xwrt-revision` file before running `stage_web.py`. The update to Linux 6.18.68 uses `kernel-6.18.patch`, the generic patches in `openwrt-0e2b0b68295c.patch` (except `target/linux/generic/kernel-6.18` and `target/linux/generic/hack-6.18/904-debloat_dma_buf.patch`), then `ppe-conntrack.patch`.
-
-The `r10/stage.py` and `r18/stage.py` scripts target prepared trees from previous revisions. To rebuild ath12k from a prepared R17 tree, apply `r18/stage.py <OpenWrt tree>`, then run `make package/kernel/mac80211/clean` and `make -j8 V=s package/kernel/mac80211/compile` in that tree. Use the resulting five `6.18.68.7.2-r83` APKs when running `r18/repack.py`.
-
-To reproduce the R9 base chain, fetch additional inputs with `get_inputs r9-nand`, `get_inputs r9-ram` and `get_inputs base-cpio`. The `release_inputs/base` directory contains `BUILD.config`, APKs, NAND FIT and RAM CPIO. The `r10/repack.py` and `r10/build_fit.sh` scripts build the SquashFS and FIT images using these inputs. A complete compilation of the entire tree from scratch remains unverified. Board staging and the R18 rebuild using published inputs were tested separately.
 
 ## Verifying the published sysupgrade
 

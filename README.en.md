@@ -10,7 +10,7 @@
 
 [Download](https://github.com/daniel-vald/XWRT/releases/latest) · [Release notes](xwrt/releases/XWRT_26.12.22_XR10000/README.en.md) · [Sources and build](xwrt/docs/BUILD.en.md)
 
-For your own build, download the [R18 build inputs](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18) using the [`xwrt/inputs/` setup instructions](xwrt/docs/BUILD.en.md#downloading-the-build-inputs).
+For a [full build from source](xwrt/docs/BUILD.en.md#full-build-from-source), use the pinned revisions and clean-tree preparation script. R18 build inputs are available on the [release page](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18).
 
 | Feature | How it works |
 | --- | --- |

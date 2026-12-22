@@ -10,7 +10,7 @@
 
 [Скачать](https://github.com/daniel-vald/XWRT/releases/latest) · [Что изменилось](xwrt/releases/XWRT_26.12.22_XR10000/README.md) · [Исходники и сборка](xwrt/docs/BUILD.md)
 
-Для самостоятельной сборки скачайте [входные файлы R18](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18) по инструкции [подготовки `xwrt/inputs/`](xwrt/docs/BUILD.md#получение-сборочных-входов).
+Для [полной сборки из исходников](xwrt/docs/BUILD.md#полная-сборка-из-исходников) используйте закреплённые версии и сценарий подготовки чистого дерева. Сборочные входы R18 доступны на [странице выпуска](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18).
 
 | Возможность | Как работает |
 | --- | --- |
