@@ -14,15 +14,15 @@ mkdir "$build_dir"
 inputs="$build_dir/inputs"
 mkdir "$inputs" "$build_dir/downloads" "$build_dir/feeds"
 
-release_url=https://github.com/daniel-vald/XWRT/releases/download/XWRT_26.12.22_XR10000-R18
+inputs_url=https://raw.githubusercontent.com/daniel-vald/XWRT/40521ceb0b679150d7dd8db7ec60789bb1520d30/R18
 archive=XWRT_26.12.22_XR10000-R18-build-inputs.zip
-curl -fL --retry 5 --retry-all-errors "$release_url/$archive" -o "$build_dir/downloads/$archive"
+curl -fL --retry 5 --retry-all-errors "$inputs_url/$archive" -o "$build_dir/downloads/$archive"
 (cd "$build_dir/downloads" && grep -F "  $archive" "$release/BUILD_INPUTS.SHA256" | sha256sum -c -)
 unzip -oq "$build_dir/downloads/$archive" -d "$inputs"
 (cd "$inputs" && sha256sum -c build-inputs.SHA256SUMS)
 archive=XWRT_26.12.22_XR10000-R18-build3-inputs.zip
-curl -fL --retry 5 --retry-all-errors "$release_url/$archive" -o "$build_dir/downloads/$archive"
-(cd "$build_dir/downloads" && grep -F "  $archive" "$repo/xwrt/releases/XWRT_26.12.22_XR10000/SHA256SUMS" | sha256sum -c -)
+curl -fL --retry 5 --retry-all-errors "$inputs_url/$archive" -o "$build_dir/downloads/$archive"
+(cd "$build_dir/downloads" && grep -F "  $archive" "$release/BUILD_INPUTS.SHA256" | sha256sum -c -)
 mkdir "$inputs/build3"
 unzip -oq "$build_dir/downloads/$archive" -d "$inputs/build3"
 (cd "$inputs/build3" && sha256sum -c SHA256SUMS)
