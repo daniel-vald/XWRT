@@ -19,7 +19,8 @@ To compile Linux, the toolchain, OpenWrt packages, NAND and RAM FIT, use Ubuntu 
 
 ```sh
 sudo apt update
-sudo apt install build-essential bison flex gawk gettext git gperf cpio curl file \
+sudo apt install build-essential bc bison flex gawk gettext git gperf cpio curl file \
+  ca-certificates diffutils patch tar \
   libelf-dev libncurses-dev libssl-dev python3 python3-dev python3-setuptools \
   rsync unzip wget zlib1g-dev zstd pahole kmod squashfs-tools \
   device-tree-compiler u-boot-tools
@@ -30,14 +31,11 @@ Run the following as an unprivileged user.
 ```sh
 git clone --filter=blob:none --single-branch https://github.com/daniel-vald/XWRT.git
 cd XWRT
-repo="$PWD"
-work="$(dirname "$repo")/xwrt-r18-build"
+work="$(dirname "$PWD")/xwrt-r18-build"
 bash xwrt/src/k6.18.68/r18/prepare_source.sh "$work"
-cd "$work/openwrt"
-export FORCE_UNSAFE_CONFIGURE=1
-make -j"$(nproc)" download V=s
-make -j"$(nproc)" V=s
-bash "$repo/xwrt/src/k6.18.68/r18/finish_source.sh" "$work"
+bash xwrt/src/k6.18.68/r18/compile_source.sh "$work"
+bash xwrt/src/k6.18.68/r18/finish_source.sh "$work"
+(cd "$work/output" && sha256sum -c SHA256SUMS)
 ```
 
 [`prepare_source.sh`](../src/k6.18.68/r18/prepare_source.sh) creates the working tree and carries out the following steps.
@@ -49,9 +47,13 @@ bash "$repo/xwrt/src/k6.18.68/r18/finish_source.sh" "$work"
 5. Copies `BUILD.config` to `.config` and runs `r10/stage.py "$work/openwrt" --from-source`. This mode accounts for the prepared DTS, MAC addresses, Wi-Fi and firewall4 changes. The script applies `r11/pppossh-service-home.patch` directly. Next, `r18/stage.py "$work/openwrt"` updates mac80211 from r82 to r83 and adds three ath12k patches.
 6. Stages pinned build 3 package recipe updates, the factory BDF, AdGuard Home 1.0.3, LuCI and OTA changes. Selects the `xiaomi_be10000` profile, includes 6in4, Fail2ban and NFC in ROM and runs `make defconfig`.
 
+[`compile_source.sh`](../src/k6.18.68/r18/compile_source.sh) runs `make -j"$(nproc)" download V=s` and the complete NAND compilation with `CONFIG_TARGET_ROOTFS_INITRAMFS=`. It then creates a separate recovery root from the newly built packages, excluding Fail2ban and its Python dependencies as in the pinned R17 RAM FIT, and runs `make target/linux/install CONFIG_TARGET_ROOTFS_SQUASHFS=`. This keeps the uncompressed RAM Image within the 67.1 MB U-Boot limit while retaining the complete NAND package set.
+
 [`finish_source.sh`](../src/k6.18.68/r18/finish_source.sh) takes the NAND and RAM FIT from `bin/targets/qualcommbe/ipq95xx/`, creates a separate local signing key pair and checks the signed sysupgrade. The `$work/output/` directory contains `XWRT_26.12.22_XR10000-local.bin`, `recovery.itb`, `SHA256SUMS` and the local build keys. Keep the private key secure. Configure trust in its public key and check `sysupgrade -T` before installing the local build.
 
-The official release was assembled from pinned R17 binary inputs with updated R18 packages. Full compilation regenerates the kernel ABI, APKs and signature, so the local image's checksums differ from the official release. The archive includes several pinned third-party binary applications and radio data. The local image can be verified without the maintainer's private key.
+The official release was assembled from pinned R17 binary inputs with updated R18 packages. Full compilation regenerates the kernel, APKs and firmware signature. The local image has different checksums from the official release. The archive includes several pinned third-party binary applications and radio data. The local image can be verified without the maintainer's private key.
+
+On 23 December 2026 the clean GitHub clone build was validated on Ubuntu 26.04.1 ARM64 with eight vCPUs. It produced a 66.69 MB NAND image and a 56.84 MB recovery FIT. All 335 NAND package names and 301 full versions matched, including the R18 kernel ABI. The remaining 34 versions are base-files and LuCI packages with different Git-derived identifiers. RAM contains 323 packages. The model, FIT, SquashFS, signature, all kmod ABI dependencies and image SHA-256 values were checked. Validation took place in the build environment without booting the router.
 
 ## Downloading the build inputs
 

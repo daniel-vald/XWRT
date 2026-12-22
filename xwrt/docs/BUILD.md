@@ -19,7 +19,8 @@
 
 ```sh
 sudo apt update
-sudo apt install build-essential bison flex gawk gettext git gperf cpio curl file \
+sudo apt install build-essential bc bison flex gawk gettext git gperf cpio curl file \
+  ca-certificates diffutils patch tar \
   libelf-dev libncurses-dev libssl-dev python3 python3-dev python3-setuptools \
   rsync unzip wget zlib1g-dev zstd pahole kmod squashfs-tools \
   device-tree-compiler u-boot-tools
@@ -30,14 +31,11 @@ sudo apt install build-essential bison flex gawk gettext git gperf cpio curl fil
 ```sh
 git clone --filter=blob:none --single-branch https://github.com/daniel-vald/XWRT.git
 cd XWRT
-repo="$PWD"
-work="$(dirname "$repo")/xwrt-r18-build"
+work="$(dirname "$PWD")/xwrt-r18-build"
 bash xwrt/src/k6.18.68/r18/prepare_source.sh "$work"
-cd "$work/openwrt"
-export FORCE_UNSAFE_CONFIGURE=1
-make -j"$(nproc)" download V=s
-make -j"$(nproc)" V=s
-bash "$repo/xwrt/src/k6.18.68/r18/finish_source.sh" "$work"
+bash xwrt/src/k6.18.68/r18/compile_source.sh "$work"
+bash xwrt/src/k6.18.68/r18/finish_source.sh "$work"
+(cd "$work/output" && sha256sum -c SHA256SUMS)
 ```
 
 Сценарий [`prepare_source.sh`](../src/k6.18.68/r18/prepare_source.sh) создаёт рабочее дерево и выполняет следующие этапы.
@@ -49,9 +47,13 @@ bash "$repo/xwrt/src/k6.18.68/r18/finish_source.sh" "$work"
 5. Копирует `BUILD.config` в `.config` и запускает `r10/stage.py "$work/openwrt" --from-source`. Этот режим учитывает уже подготовленные DTS, MAC-адреса, Wi-Fi и firewall4. Скрипт сам применяет `r11/pppossh-service-home.patch`. Затем `r18/stage.py "$work/openwrt"` повышает mac80211 с r82 до r83 и добавляет три патча ath12k.
 6. Подключает закреплённые обновления рецептов пакетов сборки 3, заводской BDF, AdGuard Home 1.0.3, изменения LuCI и OTA. Выбирает профиль `xiaomi_be10000`, добавляет 6in4, Fail2ban и NFC в ROM и выполняет `make defconfig`.
 
+[`compile_source.sh`](../src/k6.18.68/r18/compile_source.sh) запускает `make -j"$(nproc)" download V=s` и полную компиляцию NAND с `CONFIG_TARGET_ROOTFS_INITRAMFS=`. Затем создаёт отдельный корень recovery из вновь собранных пакетов без Fail2ban и его зависимостей Python, как в закреплённом RAM FIT R17, и вызывает `make target/linux/install CONFIG_TARGET_ROOTFS_SQUASHFS=`. Это позволяет соблюсти лимит загрузчика для несжатого RAM Image в 67,1 МБ при полном составе NAND.
+
 [`finish_source.sh`](../src/k6.18.68/r18/finish_source.sh) берёт NAND и RAM FIT из `bin/targets/qualcommbe/ipq95xx/`, создаёт отдельную пару ключей для локальной сборки и проверяет подписанный sysupgrade. В `$work/output/` появляются `XWRT_26.12.22_XR10000-local.bin`, `recovery.itb`, `SHA256SUMS` и ключи сборки. Храните закрытый ключ отдельно. Для установки локальной сборки настройте доверие к её открытому ключу и проверьте `sysupgrade -T`.
 
-Официальный выпуск построен на закреплённых бинарных входах R17 с обновлёнными пакетами R18. При полной компиляции заново формируются ABI ядра, APK и подпись, поэтому контрольные суммы локального образа отличаются от официальных. Архив содержит несколько закреплённых сторонних бинарных приложений и данные радио. Собственный образ можно проверять без закрытого ключа сопровождающего.
+Официальный выпуск построен на закреплённых бинарных входах R17 с обновлёнными пакетами R18. Полная компиляция заново создаёт ядро, APK и подпись образа. Контрольные суммы локальной сборки отличаются от официальных. Архив содержит несколько закреплённых сторонних бинарных приложений и данные радио. Собственный образ можно проверять без закрытого ключа сопровождающего.
+
+23.12.2026 цепочка из чистого клона GitHub проверена в Ubuntu 26.04.1 ARM64 на восьми vCPU. Собраны NAND 66,69 МБ и recovery FIT 56,84 МБ. В NAND совпали все 335 имён пакетов и 301 полная версия, включая ABI ядра R18. Остальные 34 версии относятся к base-files и LuCI и отличаются форматом идентификаторов Git. В RAM – 323 пакета. Проверены модель, FIT, SquashFS, подпись, все зависимости kmod от ABI и SHA-256 образов. Тест выполнен в среде сборки без загрузки на роутере.
 
 ## Получение сборочных входов
 
