@@ -11,7 +11,7 @@ XWRT uses the `qualcommbe/ipq95xx` target, the `DEVICE_xiaomi_be10000` profile, 
 | XWRT tools and applications | [Auto WAN](../src/be10000/autowan), [NFC](../src/be10000/nfc), [indicators](../src/be10000/leds), [OTA](../src/be10000/ota), [LuCI and services](../src/be10000/product-root) |
 | Configuration and hashes | [XWRT configuration](../sources/xr10000-26.12.22/base/BUILD.config), [APK](../sources/xr10000-26.12.22/base/APK.SHA256SUMS), [input images](../sources/xr10000-26.12.22/base/SHA256SUMS), [application archives](../sources/xr10000-26.12.22/base/APPLICATIONS.SHA256) |
 
-The exact source tree for build 3 is pinned at [`XWRT_26.12.22_XR10000-R18-build3`](https://github.com/daniel-vald/XWRT/tree/XWRT_26.12.22_XR10000-R18-build3). The matching source ZIP and its SHA-256 are available on the [R18 release page](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18).
+The exact source tree for build 3 is pinned at [`XWRT_26.12.22_XR10000-R18-build3`](https://github.com/daniel-vald/XWRT/tree/XWRT_26.12.22_XR10000-R18-build3). [Download the pinned source ZIP](https://github.com/daniel-vald/XWRT/archive/refs/tags/XWRT_26.12.22_XR10000-R18-build3.zip) or check out that tag in Git.
 
 ## Downloading the build inputs
 
