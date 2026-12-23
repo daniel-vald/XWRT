@@ -1,6 +1,6 @@
 # XWRT 26.12.22 XR10000 R18, latest
 
-Актуальная сборка доступна в [GitHub Releases](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18). Переход с предыдущих версий проверен в OTA-клиенте, образ принят командой `sysupgrade -T` на рабочем роутере. Обновление по OTA на BE10000 с USB extroot проверено. Приёмка на чистом NAND ожидается.
+Актуальная сборка доступна в [GitHub Releases](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18). Переход с предыдущих версий проверен в OTA-клиенте, образ принят командой `sysupgrade -T` на рабочем роутере. Обновление по OTA на BE10000 с USB extroot проверено.
 
 ## Что изменилось
 
