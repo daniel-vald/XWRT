@@ -1,6 +1,6 @@
 # XWRT 26.12.22 XR10000 R18, latest
 
-The latest build is available in [GitHub Releases](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18). Upgrading from earlier versions has been checked in the OTA client, and `sysupgrade -T` accepted the image on the working router. Clean NAND acceptance is pending.
+The latest build is available in [GitHub Releases](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18). Upgrading from earlier versions has been checked in the OTA client, and `sysupgrade -T` accepted the image on the working router. The OTA upgrade on a BE10000 with USB extroot has been verified. Clean NAND acceptance is pending.
 
 ## Changes
 
