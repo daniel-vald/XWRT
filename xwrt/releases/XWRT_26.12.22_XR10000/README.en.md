@@ -1,12 +1,10 @@
-# XWRT 26.12.22 XR10000 R18, build 4
+# XWRT 26.12.22 XR10000 R18, latest
 
-Signed build 4 is available in [GitHub Releases](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18). HTTPS, APK index updates, FIT, SquashFS and `sysupgrade -T` have been verified. Clean NAND acceptance is pending.
+The latest build is available in [GitHub Releases](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18). Upgrading from earlier versions has been checked in the OTA client, and `sysupgrade -T` accepted the image on the working router. Clean NAND acceptance is pending.
 
-## Changes in build 4
+## Changes
 
 - Fixed TLS verification in `apk` and `uclient-fetch` after the `libustream-ssl` ABI change. Rebuilt `libustream-mbedTLS` 2026.12.16~56be6cb4-r2, `libuclient` and `uclient-fetch` 2026.12.14~33d346a8-r3 together. Verified trusted certificates and rejection of an untrusted CA and a mismatched hostname.
-
-## Changes in build 3
 
 - Fixed USB extroot rollback cleanup after an upgrade with OpenClash disabled in LuCI. XWRT records the OpenClash setting during migration and respects its UCI override. If an enabled service fails to start, XWRT keeps the previous overlay and logs the reason.
 - Review overlays from earlier upgrades against the active data and a backup. Automatic cleanup validates the overlay saved by the current upgrade.
@@ -29,9 +27,44 @@ Signed build 4 is available in [GitHub Releases](https://github.com/daniel-vald/
 
 On the existing network with the AP operating at 160 MHz, each BDF passed 25 WPA2 and 25 WPA3 reconnections. Both delivered 900 of 900 packets in the continuous run. The client used 80 MHz. Median connection times were 0.41–0.42 seconds.
 
+## Auto WAN / LAN
+
+Under **Network → Interfaces → WAN → Edit → General Settings**,
+**WAN port** allows you to keep automatic mode or select one of the six
+ports manually. In automatic mode, the status shows the assigned port or
+that it is waiting for an uplink. To apply changes, use **Save & Apply**.
+A wired client may reconnect after the bridge membership changes.
+
+Automatic mode is enabled on a clean installation and when upgrading
+from the standard BE10000 layout. Uplink detection uses the selected WAN
+protocol. DHCP looks for DHCPOFFER, and PPPoE looks for PADO. The port is
+temporarily separated from LAN. One confirmed uplink is assigned to the
+`wan` logical interface. If multiple ports respond during detection,
+LuCI reports the ambiguity. Client ports join `br-lan` after detection.
+Before the first response, probing each connected port may take up to 33
+seconds. If the link goes down, the last confirmed WAN remains outside
+`br-lan`. Auto WAN continues probing for a DHCP or PPPoE response on the
+same port or another port. In manual mode, all ports other than the
+selected WAN belong to LAN. The selected WAN retains the original WAN MAC
+address, and the **Internet** LED shows the link on that port. When the
+port returns to LAN, the service restores its original MAC address.
+
+| Physical port | Device name |
+| --- | --- |
+| 1 | `wan` |
+| 2 | `lan2` |
+| 3 | `lan3` |
+| 4 | `lan4` |
+| 5 · 10GE | `lan10g` |
+| 6 · 10G SFP+ | `sfp` |
+
+For WAN with a static address, select the port manually. Configurations
+with VLANs, additional bridges or custom port assignments are preserved
+when upgrading. They can be configured using LuCI's standard tools.
+
 ## Installation and verification
 
-LuCI offers build 4 to devices on build 3 and earlier releases. Use the build 4 ZIP for manual installation.
+LuCI offers the latest build to devices running earlier releases. Use the ZIP for manual installation.
 
 Verify the SHA-256, extract the matching `.bin` file and upload it under **System → Backup / Flash Firmware**. Leave **Keep settings** selected and keep the USB drive connected if you use extroot. Installation and migration of the USB overlay normally take two boots.
 
