@@ -4,13 +4,14 @@
   "variant": "public",
   "version": "26.12.22_XR10000",
   "revision": 18,
-  "build": 3,
-  "archive_size": 66904594,
-  "archive_sha256": "811c922ddd9994d5d84d768d5e5ae6271ed0ff33a6e03cc8929cd11126384d4a",
+  "build": 4,
+  "archive_size": 66950416,
+  "archive_sha256": "de4e31b2ee466502c06f168b5d87858344850a913735c69974d7a9854b605060",
   "image_size": 66949976,
-  "image_sha256": "7c5305370cee9c0e46d165e85183adc30e95b576872bab0257bc761afd0cc176",
+  "image_sha256": "1914e1755fdaf89165ec2495d2e9e978b0936bddd10467055bfa1c5d88aba008",
   "changes": {
     "ru": [
+      "Исправлена проверка TLS-сертификатов в apk и uclient-fetch. libuclient и libustream-mbedTLS пересобраны с совместимым ABI.",
       "Исправлена очистка USB extroot после обновления с выключенным в LuCI OpenClash. Если включённая служба не запускается, предыдущий слой сохраняется, а причина записывается в журнал.",
       "AdGuard Home обновлён до 1.0.3.",
       "Обновлены zsh до 5.9.3, набор корневых сертификатов, libelf, OpenSSL, PCRE2 и libustream-mbedTLS.",
@@ -20,6 +21,7 @@
       "Настройки Ethernet и расширенных индикаторов показывают поддерживаемые скорости и дуплекс."
     ],
     "en": [
+      "Fixed TLS certificate verification in apk and uclient-fetch by rebuilding libuclient and libustream-mbedTLS with a matching ABI.",
       "Fixed USB extroot cleanup after an upgrade with OpenClash disabled in LuCI. If an enabled service fails to start, XWRT keeps the previous overlay and logs the reason.",
       "Updated AdGuard Home to 1.0.3.",
       "Updated zsh to 5.9.3, the CA bundle, libelf, OpenSSL, PCRE2 and libustream-mbedTLS.",

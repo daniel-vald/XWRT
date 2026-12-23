@@ -1,6 +1,10 @@
-# XWRT 26.12.22 XR10000 R18, build 3
+# XWRT 26.12.22 XR10000 R18, build 4
 
-The signed build 3 is available in [GitHub Releases](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18). The OTA client accepted the offer from build 2 and `sysupgrade -T` accepted the image on the working router. Clean NAND acceptance is pending.
+Signed build 4 is available in [GitHub Releases](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.22_XR10000-R18). HTTPS, APK index updates, FIT, SquashFS and `sysupgrade -T` have been verified. Clean NAND acceptance is pending.
+
+## Changes in build 4
+
+- Fixed TLS verification in `apk` and `uclient-fetch` after the `libustream-ssl` ABI change. Rebuilt `libustream-mbedTLS` 2026.12.16~56be6cb4-r2, `libuclient` and `uclient-fetch` 2026.12.14~33d346a8-r3 together. Verified trusted certificates and rejection of an untrusted CA and a mismatched hostname.
 
 ## Changes in build 3
 
@@ -27,7 +31,7 @@ On the existing network with the AP operating at 160 MHz, each BDF passed 25 WPA
 
 ## Installation and verification
 
-LuCI offers build 3 to devices on build 2 and earlier releases. Use the build 3 ZIP for manual installation.
+LuCI offers build 4 to devices on build 3 and earlier releases. Use the build 4 ZIP for manual installation.
 
 Verify the SHA-256, extract the matching `.bin` file and upload it under **System → Backup / Flash Firmware**. Leave **Keep settings** selected and keep the USB drive connected if you use extroot. Installation and migration of the USB overlay normally take two boots.
 

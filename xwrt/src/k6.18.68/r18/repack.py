@@ -35,6 +35,14 @@ BUILD3_PACKAGES = {
         '2026.12.16~56be6cb4-r1', 'd6b828cd6a99d29a9df4472dc08428db373509877b334c01fd6429f4741387d7'),
     'zsh': ('5.9.3-r1', 'b2634b0479259a9b219c4bb134c3513170dbe2fe17c50932cbbf93c789d2a9ff'),
 }
+BUILD4_TLS_PACKAGES = {
+    'libustream-mbedtls20201210': (
+        '2026.12.16~56be6cb4-r2', 'f4387dc039eb17e1bf686c9c2a102b3ca471cac0d4233cbb334f7dd94fcb4f89'),
+    'libuclient20201210': (
+        '2026.12.14~33d346a8-r3', '2e6cc74586a976d16a49e0d509b022a06b6897cb330c5649d6808086cc31117f'),
+    'uclient-fetch': (
+        '2026.12.14~33d346a8-r3', 'cd5123328f4b9d6ea631e1c2d8adcf78af60a1aea1c7ab9ab454f3acafbee6a3'),
+}
 
 
 def replace(source, old, new):
@@ -189,7 +197,7 @@ def build_adguardhome(root, archive, work, apk):
     return package
 
 
-def install_packages(root, original, package_dir, apk, work, updates):
+def install_packages(root, original, package_dir, apk, work, updates, tls_updates):
     packages = [package_dir / f'{name}-{RADIO_VERSION}.apk' for name in RADIO_PACKAGES]
     require(all(package.is_file() for package in packages), 'Missing rebuilt r83 radio packages')
     expected = original.copy()
@@ -200,9 +208,11 @@ def install_packages(root, original, package_dir, apk, work, updates):
         require(original['adguardhome'] == '1.0.2-r1', 'Unexpected R17 AdGuard Home version')
         packages.append(build_adguardhome(root, updates / 'AdGuardHome_linux_arm64.tar.gz', work, apk))
         expected['adguardhome'] = ADGUARDHOME_VERSION
-        for name, (version, checksum) in BUILD3_PACKAGES.items():
+        update_packages = BUILD3_PACKAGES | (BUILD4_TLS_PACKAGES if tls_updates else {})
+        for name, (version, checksum) in update_packages.items():
             require(name in original, f'{name} is missing from R17')
-            package = updates / f'{name}-{version}.apk'
+            directory = tls_updates if tls_updates and name in BUILD4_TLS_PACKAGES else updates
+            package = directory / f'{name}-{version}.apk'
             with package.open('rb') as stream:
                 require(hashlib.file_digest(stream, 'sha256').hexdigest() == checksum,
                         f'Unexpected input APK: {package.name}')
@@ -230,7 +240,7 @@ def install_packages(root, original, package_dir, apk, work, updates):
     return expected
 
 
-def repack(base, stock, work, build, po2lmo, package_dir, apk, updates):
+def repack(base, stock, work, build, po2lmo, package_dir, apk, updates, tls_updates):
     work.mkdir()
     unpack(base, BASE_SHA, TAR_BOARD, work / 'input')
     root = work / 'root'
@@ -245,7 +255,7 @@ def repack(base, stock, work, build, po2lmo, package_dir, apk, updates):
         path.write_text(source.replace(OLD, VERSION).replace(OLD.lower(), VERSION.lower()))
     (root / 'etc/xwrt-ota-revision').write_text(f'{REVISION}\n')
     (root / 'etc/xwrt-ota-build').write_text(f'{build}\n')
-    expected = install_packages(root, original, package_dir, apk, work, updates)
+    expected = install_packages(root, original, package_dir, apk, work, updates, tls_updates)
     scratch = work / 'stock'
     scratch.mkdir()
     board = root / 'lib/firmware/ath12k/QCN9274/hw2.0/board-2.bin'
@@ -285,9 +295,12 @@ if __name__ == '__main__':
     parser.add_argument('--packages', type=Path, required=True)
     parser.add_argument('--apk', default='apk')
     parser.add_argument('--updates', type=Path, help='Pinned AdGuard Home archive and OpenWrt APKs for R18 build 3')
+    parser.add_argument('--tls-updates', type=Path, help='Pinned coordinated TLS APKs for R18 build 4')
     args = parser.parse_args()
     if not 1 <= args.build <= 999999:
         parser.error('Invalid OTA build')
     if (args.build >= 3) != bool(args.updates):
         parser.error('--updates is available for R18 build 3 and later, where it is required')
-    repack(args.base, args.stock, args.work, args.build, args.po2lmo, args.packages, args.apk, args.updates)
+    if (args.build >= 4) != bool(args.tls_updates):
+        parser.error('--tls-updates is required for R18 build 4 and later')
+    repack(args.base, args.stock, args.work, args.build, args.po2lmo, args.packages, args.apk, args.updates, args.tls_updates)

@@ -187,10 +187,10 @@ libubox20261127 - 2026.11.27~18441876-r1
 libubus-lua - 2026.11.23~faa929a7-r1
 libubus20261123 - 2026.11.23~faa929a7-r1
 libuci20250120 - 2026.03.12~74f6277a-r1
-libuclient20201210 - 2026.12.14~33d346a8-r2
+libuclient20201210 - 2026.12.14~33d346a8-r3
 libucode20261009 - 2026.12.13~fda347dd-r1
 libudebug - 2026.09.25~6726e98a
-libustream-mbedtls20201210 - 2026.12.16~56be6cb4-r1
+libustream-mbedtls20201210 - 2026.12.16~56be6cb4-r2
 libuuid1 - 2.42.4-r1
 libxtables12 - 1.8.10-r3
 libyaml - 0.2.5-r2
@@ -301,7 +301,7 @@ ubus - 2026.11.23~faa929a7-r1
 ubusd - 2026.11.23~faa929a7-r1
 ucert - 2025.10.03~57270b24-r1
 uci - 2026.03.12~74f6277a-r1
-uclient-fetch - 2026.12.14~33d346a8-r2
+uclient-fetch - 2026.12.14~33d346a8-r3
 ucode - 2026.12.13~fda347dd-r1
 ucode-mod-digest - 2026.12.13~fda347dd-r1
 ucode-mod-fs - 2026.12.13~fda347dd-r1
