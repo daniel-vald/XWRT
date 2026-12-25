@@ -1,0 +1,2988 @@
+{
+  "packages": [
+    {
+      "name": "kmod-asn1-decoder",
+      "version": "6.18.71-r1",
+      "hashes": "097411a92468396b7b71a35fe623f1e750f1c880f2fd99aa83a2dacd1074b0cc",
+      "description": "Simple ASN1 decoder",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 5157,
+      "file-size": 2980,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-asn1-decoder-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-ath",
+      "version": "6.18.71.7.2-r83",
+      "hashes": "9ff5d7aa20738afbde9e544c803c9282c10411206771c9ea4ee06c50c743bbba",
+      "description": "This module contains some common parts needed by Atheros Wireless drivers.",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/mac80211",
+      "maintainer": "Felix Fietkau <nbd@nbd.name>",
+      "url": "https://wireless.wiki.kernel.org/",
+      "installed-size": 38772,
+      "file-size": 14056,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-mac80211"
+      ],
+      "provides": [
+        "kmod-ath-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel"
+      ]
+    }, {
+      "name": "kmod-ath12k",
+      "version": "6.18.71.7.2-r83",
+      "hashes": "c36982db2f9386b241ce85bfcc7cbff8a559659e9ffc874c4eddbb8f6348949e",
+      "description": "This module adds support for Qualcomm Technologies 802.11be family of chipsets with PCI bus.",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/mac80211",
+      "maintainer": "Felix Fietkau <nbd@nbd.name>",
+      "url": "https://wireless.wiki.kernel.org/en/users/drivers/ath12k",
+      "installed-size": 1067718,
+      "file-size": 334966,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-ath",
+        "kmod-crypto-michael-mic",
+        "kmod-qcom-ppe",
+        "kmod-qcom-qmi-helpers",
+        "kmod-qrtr-mhi"
+      ],
+      "provides": [
+        "kmod-ath12k-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel"
+      ]
+    }, {
+      "name": "kmod-cfg80211",
+      "version": "6.18.71.7.2-r83",
+      "hashes": "5ce904525d1ef9f590017d71a6ab4273ab8de6ae3616de02b2896ac02c070d02",
+      "description": "cfg80211 is the Linux wireless LAN (802.11) configuration API.",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/mac80211",
+      "maintainer": "Felix Fietkau <nbd@nbd.name>",
+      "url": "https://wireless.wiki.kernel.org/",
+      "installed-size": 660216,
+      "file-size": 231817,
+      "provider-priority": 10,
+      "depends": [
+        "iw",
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "wifi-scripts",
+        "wireless-regdb"
+      ],
+      "provides": [
+        "kmod-cfg80211-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-aead",
+      "version": "6.18.71-r1",
+      "hashes": "7935be2d243b9cc1876e4d6d873a0519e5fed400071c2ce0902232c0dbe316e7",
+      "description": "CryptoAPI AEAD support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 70,
+      "file-size": 980,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-null"
+      ],
+      "provides": [
+        "kmod-crypto-aead-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-ccm",
+      "version": "6.18.71-r1",
+      "hashes": "a71ca935f2a39337f1057451a5302ed1ba2a2b2800021c1d7ef17e7f2aad4a1c",
+      "description": "Support for Counter with CBC MAC (CCM)",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 33,
+      "file-size": 948,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-aead",
+        "kmod-crypto-ctr"
+      ],
+      "provides": [
+        "kmod-crypto-ccm-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-cmac",
+      "version": "6.18.71-r1",
+      "hashes": "c91f20f3f5456bedad521ad5b5a34caddbf313ebc88d7795ec827fa84894456f",
+      "description": "Support for Cipher-based Message Authentication Code (CMAC)",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 6912,
+      "file-size": 2942,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-hash"
+      ],
+      "provides": [
+        "kmod-crypto-cmac-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-crc32c",
+      "version": "6.18.71-r1",
+      "hashes": "62524834e9a933da79d924591e9822b8ff84d340011a7d3b35e847e5fe154c6c",
+      "description": "CRC32c CRC module",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 5007,
+      "file-size": 2052,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-hash"
+      ],
+      "provides": [
+        "kmod-crypto-crc32c-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-ctr",
+      "version": "6.18.71-r1",
+      "hashes": "ec7c782dced536d79b22564bf05138849159b3bbe81cda5dfd98fcc4772fc5c2",
+      "description": "Counter Mode CryptoAPI module",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 33,
+      "file-size": 947,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-manager",
+        "kmod-crypto-seqiv"
+      ],
+      "provides": [
+        "kmod-crypto-ctr-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-des",
+      "version": "6.18.71-r1",
+      "hashes": "4cea8a640273e75efb48b7362bfb541a479d87a5146d46fdb173d2b69c42a422",
+      "description": "DES/3DES cipher CryptoAPI module",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 23860,
+      "file-size": 9393,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-crypto-des-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-ecb",
+      "version": "6.18.71-r1",
+      "hashes": "f534f2f0a8df089c724d64adaadf5d6dd57e9b5aeeb2b2c37bcb3d4fedd85d39",
+      "description": "Electronic CodeBook CryptoAPI module",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 33,
+      "file-size": 932,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-manager"
+      ],
+      "provides": [
+        "kmod-crypto-ecb-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-gcm",
+      "version": "6.18.71-r1",
+      "hashes": "a7ef91a04e56ea0952130ccad68755e92849650847077e90c84848f37555e382",
+      "description": "GCM/GMAC CryptoAPI module",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 33,
+      "file-size": 945,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-ctr",
+        "kmod-crypto-ghash",
+        "kmod-crypto-null"
+      ],
+      "provides": [
+        "kmod-crypto-gcm-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-geniv",
+      "version": "6.18.71-r1",
+      "hashes": "0c3865f18df39bfb6fa024c5aafc741c7aba52aba1438aa4c88c99c5efa3997c",
+      "description": "CryptoAPI Shared IV generator",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 5499,
+      "file-size": 2513,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-aead",
+        "kmod-crypto-rng"
+      ],
+      "provides": [
+        "kmod-crypto-geniv-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-gf128",
+      "version": "6.18.71-r1",
+      "hashes": "54cef422323c150b563c54871b55e088d3002776a7874a156b91023133e759d3",
+      "description": "GF(2^128) multiplication functions CryptoAPI module",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 40,
+      "file-size": 935,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-crypto-gf128-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-ghash",
+      "version": "6.18.71-r1",
+      "hashes": "1e23afa5f24a8b8b2d230f38e6debad35145fe16cdfc31d11584500d9d6e49a2",
+      "description": "GHASH digest CryptoAPI module",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 45,
+      "file-size": 949,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-gf128",
+        "kmod-crypto-hash"
+      ],
+      "provides": [
+        "kmod-crypto-ghash-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-hash",
+      "version": "6.18.71-r1",
+      "hashes": "e8205c04f0e9cbbea25cf5d6ceb01a28feb960ec9ff1983b8b107d2becfe842e",
+      "description": "CryptoAPI hash support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 77,
+      "file-size": 970,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-crypto-hash-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-hmac",
+      "version": "6.18.71-r1",
+      "hashes": "8efb980f31b0e23e9be8ea7b4d21557bef34895348683fe3cb2be0995ffcc08e",
+      "description": "HMAC digest CryptoAPI module",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 13624,
+      "file-size": 4837,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-hash",
+        "kmod-crypto-manager"
+      ],
+      "provides": [
+        "kmod-crypto-hmac-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-kpp",
+      "version": "6.18.71-r1",
+      "hashes": "fdb290e959bb6fc823c6673b0c91c075fa1d373e77d126504ea3b0cf2ec067ce",
+      "description": "Key-agreement Protocol Primitives",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 1,
+      "file-size": 792,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-crypto-kpp-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-lib-chacha20",
+      "version": "6.18.71-r1",
+      "hashes": "73e77a5915c50db7d09de4f6e0ddd8cec7e9532269137267b9567c526be73cdc",
+      "description": "ChaCha library interface",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 9602,
+      "file-size": 4432,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-crypto-lib-chacha20-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-lib-chacha20poly1305",
+      "version": "6.18.71-r1",
+      "hashes": "674453403fdc944c2c37ba5b18408b03d90a3c129acd097085bb098001805574",
+      "description": "ChaCha20-Poly1305 AEAD support (8-byte nonce library version)",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 10628,
+      "file-size": 4213,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-lib-chacha20",
+        "kmod-crypto-lib-poly1305"
+      ],
+      "provides": [
+        "kmod-crypto-lib-chacha20poly1305-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-lib-curve25519",
+      "version": "6.18.71-r1",
+      "hashes": "8882a08eac1d6ce92fa2486e834d2e7acb399a9bedc3a680a8a5a9539d29c165",
+      "description": "Curve25519 scalar multiplication library",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 27358,
+      "file-size": 18001,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-kpp"
+      ],
+      "provides": [
+        "kmod-crypto-lib-curve25519-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-lib-poly1305",
+      "version": "6.18.71-r1",
+      "hashes": "b50ae7960e88c20551ab0349d1067ac704eeb4ae8ddf6fa5b7344507983bfa33",
+      "description": "Poly1305 library interface",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 10260,
+      "file-size": 4585,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-hash"
+      ],
+      "provides": [
+        "kmod-crypto-lib-poly1305-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-manager",
+      "version": "6.18.71-r1",
+      "hashes": "86ebb2873b32fff036003f12ea338fe8e5d97e217d3ed4467f433eebaf0e7346",
+      "description": "CryptoAPI algorithm manager",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 81,
+      "file-size": 1001,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-aead",
+        "kmod-crypto-hash"
+      ],
+      "provides": [
+        "kmod-crypto-manager-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-md5",
+      "version": "6.18.71-r1",
+      "hashes": "caaa809d1b072ffefe2212a492aee161f73e03d0354ea8750270b8d2e14efb48",
+      "description": "MD5 digest CryptoAPI module",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 18579,
+      "file-size": 6574,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-hash"
+      ],
+      "provides": [
+        "kmod-crypto-md5-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-michael-mic",
+      "version": "6.18.71-r1",
+      "hashes": "70c779b90fe8e13f754caa48e953c24dd976333a9285a69c9fcd55b28c9a113f",
+      "description": "Michael MIC keyed digest CryptoAPI module",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 6213,
+      "file-size": 2659,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-hash"
+      ],
+      "provides": [
+        "kmod-crypto-michael-mic-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-null",
+      "version": "6.18.71-r1",
+      "hashes": "98b0f1d651bdbc53cd6b3df59dee110ef38426dfb6d35183a8291e6c241ce964",
+      "description": "Null CryptoAPI module",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 42,
+      "file-size": 923,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-hash"
+      ],
+      "provides": [
+        "kmod-crypto-null-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-rng",
+      "version": "6.18.71-r1",
+      "hashes": "b14c0f8b1c910bdcf062ff4696108c333b794c2929600c258307f877951cd0d8",
+      "description": "CryptoAPI random number generation",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 28023,
+      "file-size": 10141,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-hash",
+        "kmod-crypto-hmac",
+        "kmod-crypto-sha3",
+        "kmod-crypto-sha512"
+      ],
+      "provides": [
+        "kmod-crypto-rng-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-seqiv",
+      "version": "6.18.71-r1",
+      "hashes": "cc4ff71fcc48c504c84749957c46736c933759256c70f50dd6bc0cb42c1ad599",
+      "description": "CryptoAPI Sequence Number IV Generator",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 5811,
+      "file-size": 2634,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-aead",
+        "kmod-crypto-geniv",
+        "kmod-crypto-rng"
+      ],
+      "provides": [
+        "kmod-crypto-seqiv-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-sha256",
+      "version": "6.18.71-r1",
+      "hashes": "1611bd27d74a2e5090fe24d38824a743ef42ff1805c2540a2eea2c9c896587ba",
+      "description": "SHA224 SHA256 digest CryptoAPI module",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 39,
+      "file-size": 938,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-hash"
+      ],
+      "provides": [
+        "kmod-crypto-sha256-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-sha3",
+      "version": "6.18.71-r1",
+      "hashes": "205e881f697382cd94f4a49d53e0248a12cf6b763b845ec8139ce2519ea1089c",
+      "description": "SHA3 digest CryptoAPI module",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 8840,
+      "file-size": 3266,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-hash"
+      ],
+      "provides": [
+        "kmod-crypto-sha3-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-crypto-sha512",
+      "version": "6.18.71-r1",
+      "hashes": "7c845e9af52ee926b339da624d93581a25d4e2c590c644a81638fa6411f506ba",
+      "description": "SHA512 digest CryptoAPI module",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 33968,
+      "file-size": 10810,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-hash"
+      ],
+      "provides": [
+        "kmod-crypto-sha512-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-fs-exfat",
+      "version": "6.18.71-r1",
+      "hashes": "88e18665f8c265a532141b190d397964394877f29c82bf397b0913ea79c23361",
+      "description": "Kernel module for exFAT filesystem support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 108127,
+      "file-size": 43151,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nls-base"
+      ],
+      "provides": [
+        "kmod-fs-exfat-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-fs-ext4",
+      "version": "6.18.71-r1",
+      "hashes": "c75c988b90732bb5223b8b7c3e396c5e6f2c63f032792c06ff0681e31b0d377c",
+      "description": "Kernel module for EXT4 filesystem support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 875893,
+      "file-size": 313652,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-crc32c",
+        "kmod-crypto-hash",
+        "kmod-lib-crc16"
+      ],
+      "provides": [
+        "kmod-fs-ext4-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-fs-ksmbd",
+      "version": "6.18.71-r1",
+      "hashes": "a490b4678bff7076eaa09635617c400a9fad2cca6690122e621b0dc8d95a234d",
+      "description": "Kernel module for SMB kernel server support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 361543,
+      "file-size": 123046,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-asn1-decoder",
+        "kmod-crypto-aead",
+        "kmod-crypto-ccm",
+        "kmod-crypto-cmac",
+        "kmod-crypto-des",
+        "kmod-crypto-ecb",
+        "kmod-crypto-gcm",
+        "kmod-crypto-hmac",
+        "kmod-crypto-md5",
+        "kmod-crypto-sha256",
+        "kmod-crypto-sha512",
+        "kmod-fs-smbfs-common",
+        "kmod-nls-base",
+        "kmod-nls-utf8",
+        "kmod-oid-registry"
+      ],
+      "provides": [
+        "kmod-fs-ksmbd-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-fs-netfs",
+      "version": "6.18.71-r1",
+      "hashes": "f269d5974581d4dc8ed92a5b94e259e2ea025ac2633730afb04e82a914f37018",
+      "description": "Network Filesystems support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 1,
+      "file-size": 785,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-fs-netfs-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-fs-ntfs3",
+      "version": "6.18.71-r1",
+      "hashes": "39125374ed070e9bdab0263a9c514c55686d0d1304741fd06e6b964a6a6c7cd9",
+      "description": "Kernel module for fully functional NTFS filesystem support. It allows reading as well as writing. It supports NTFS versions up to 3.1.",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 288135,
+      "file-size": 119843,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nls-base"
+      ],
+      "provides": [
+        "kmod-fs-ntfs3-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-fs-smbfs-common",
+      "version": "6.18.71-r1",
+      "hashes": "7fd9feaa2b6ef57c78b9ece976afe7978f8399bf1beba6c7a5dfc9d7e4c3477b",
+      "description": "Kernel module dependency for CIFS or SMB_SERVER support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 6505,
+      "file-size": 3497,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-fs-netfs",
+        "kmod-nls-ucs2-utils"
+      ],
+      "provides": [
+        "kmod-fs-smbfs-common-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-fs-vfat",
+      "version": "6.18.71-r1",
+      "hashes": "44620b818c0527707bb06f004c37981b56c5fa7fcc25fe8007ec0380a5efec02",
+      "description": "Kernel module for VFAT filesystem support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 132115,
+      "file-size": 46702,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nls-base",
+        "kmod-nls-cp437",
+        "kmod-nls-iso8859-1",
+        "kmod-nls-utf8"
+      ],
+      "provides": [
+        "kmod-fs-vfat-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-gpio-button-hotplug",
+      "version": "6.18.71-r8",
+      "hashes": "d81e22937c93bdef897327186c925cd1e13d6a9f3d09e7e95f077c533e3f5e93",
+      "description": "This is a replacement for the following in-kernel drivers: 1) gpio_keys (KEYBOARD_GPIO) 2) gpio_keys_polled (KEYBOARD_GPIO_POLLED) Instead of generating input events (like in-kernel drivers do) it generates uevent-s and broadcasts them. This allows disabling input subsystem which is an overkill for OpenWrt simple needs.",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0",
+      "origin": "feeds/base/kernel/gpio-button-hotplug",
+      "installed-size": 18481,
+      "file-size": 6917,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-gpio-button-hotplug-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel"
+      ]
+    }, {
+      "name": "kmod-hwmon-core",
+      "version": "6.18.71-r1",
+      "hashes": "eb8840e561d2c25b6402edaf59b4291bd8d5fde6e43bdf365a9acbd50457b0b7",
+      "description": "Kernel modules for hardware monitoring",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 1,
+      "file-size": 808,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-i2c-core"
+      ],
+      "provides": [
+        "kmod-hwmon-core-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-hwmon-emc2305",
+      "version": "6.18.71-r1",
+      "hashes": "a1c911fce478c1e90170daee72694c4589b7b6e1c36b1009d1f6c2f67c2ffbb9",
+      "description": "Kernel module for Microchip EMC2301/EMC2302/EMC2303/EMC2305 fan controllers",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 11517,
+      "file-size": 4887,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-hwmon-core",
+        "kmod-i2c-core",
+        "kmod-regmap-i2c"
+      ],
+      "provides": [
+        "kmod-hwmon-emc2305-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-hwmon-lm63",
+      "version": "6.18.71-r1",
+      "hashes": "dc561467211f489616f491de726c65143797c4236fb5e2435b4a3d8dba787d58",
+      "description": "Kernel module for lm63 and lm64 thermal monitor chip",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 27724,
+      "file-size": 8381,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-hwmon-core",
+        "kmod-i2c-core",
+        "kmod-regmap-i2c"
+      ],
+      "provides": [
+        "kmod-hwmon-lm63-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-i2c-core",
+      "version": "6.18.71-r1",
+      "hashes": "a80527dd2cbe49721ea0d457316fffb7f52c02721e456a379b4bdfba84559e8d",
+      "description": "Kernel modules for I2C support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 44,
+      "file-size": 913,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-i2c-core-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-ifb",
+      "version": "6.18.71-r1",
+      "hashes": "ede71f4abb228270c412a8e0ae7e0ffc898dce1cd168d9d75dae9bb3c69627f8",
+      "description": "The Intermediate Functional Block",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 11648,
+      "file-size": 4476,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-ifb-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-inet-diag",
+      "version": "6.18.71-r1",
+      "hashes": "8e22b6ab3c901ae9cb362a0696b3d3c7e147d62e98d7863b1893070738a46e41",
+      "description": "Support for INET (TCP, DCCP, etc) socket monitoring interface used by native Linux tools such as ss.",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 41214,
+      "file-size": 13749,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-inet-diag-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-ip6-tunnel",
+      "version": "6.18.71-r1",
+      "hashes": "f439991620d45d0826fa0dd0ed5d9109ecb76934f9e9d9cbfa3065aa3953d226",
+      "description": "Kernel modules for IPv6-in-IPv6 and IPv4-in-IPv6 tunnelling",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 48763,
+      "file-size": 20349,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-iptunnel6"
+      ],
+      "provides": [
+        "kmod-ip6-tunnel-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-ipt-conntrack",
+      "version": "6.18.71-r1",
+      "hashes": "19e9f8118a29450ed0afadfed5b17e4e4f7cc5487a939621d9643f18ce131a52",
+      "description": "Netfilter (IPv4) kernel modules for connection tracking Includes: - conntrack - defrag - iptables_raw - NOTRACK - state",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 12161,
+      "file-size": 3726,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-ipt-core",
+        "kmod-nf-conntrack"
+      ],
+      "provides": [
+        "kmod-ipt-conntrack-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-ipt-conntrack-extra",
+      "version": "6.18.71-r1",
+      "hashes": "fa2ee9ace38e5066dbda4bb00e861f28ab9efad24073df866ba541c3001c65e3",
+      "description": "Netfilter (IPv4) extra kernel modules for connection tracking Includes: - connbytes - connmark/CONNMARK - conntrack - helper - recent",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 45687,
+      "file-size": 12449,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-ipt-conntrack",
+        "kmod-ipt-core",
+        "kmod-nf-conncount"
+      ],
+      "provides": [
+        "kmod-ipt-conntrack-extra-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-ipt-core",
+      "version": "6.18.71-r1",
+      "hashes": "9522ce6dabfa6bb2aa0cea8c7ce46f2b6cd04b68fc9565f27d86a31e15ce5079",
+      "description": "Netfilter core kernel modules Includes: - comment - limit - LOG - mac - multiport - REJECT - TCPMSS",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 59556,
+      "file-size": 12034,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nf-ipt",
+        "kmod-nf-log",
+        "kmod-nf-reject",
+        "kmod-nf-xtables"
+      ],
+      "provides": [
+        "kmod-ipt-core-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-iptunnel",
+      "version": "6.18.71-r1",
+      "hashes": "3286374abe4319e77a0ca410df2eca65a82e88ca22cfa8d8d4b57132de70ba00",
+      "description": "Kernel module for generic IP tunnel support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 30855,
+      "file-size": 13015,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-iptunnel-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-iptunnel4",
+      "version": "6.18.71-r1",
+      "hashes": "96da25217e8b254a3b12dd8db9bf107f2f2688bf941cee60e2c274c9b4529b09",
+      "description": "Kernel modules for IPv4 tunneling",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 7660,
+      "file-size": 2846,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-iptunnel4-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-iptunnel6",
+      "version": "6.18.71-r1",
+      "hashes": "4b04bf03837d91d22949246963805e90d1f8c69fb1667143cc1122ec23759a17",
+      "description": "Kernel modules for IPv6 tunneling",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 8100,
+      "file-size": 2999,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-iptunnel6-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-l2tp",
+      "version": "6.18.71-r1",
+      "hashes": "ca75f7119f6b7322553bbfb50819cbefd992c696ec57a1244b809909809d2fd5",
+      "description": "Kernel modules for L2TP V3 Support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 52389,
+      "file-size": 17218,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-udptunnel4",
+        "kmod-udptunnel6"
+      ],
+      "provides": [
+        "kmod-l2tp-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-leds-gpio",
+      "version": "6.18.71-r1",
+      "hashes": "d96070cd1c04ee1f0a7b841a46afb5401935de059408c4cf8137e96817d3d4f6",
+      "description": "Kernel module for LEDs on GPIO lines",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 9737,
+      "file-size": 4084,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-leds-gpio-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-leds-pwm",
+      "version": "6.18.71-r1",
+      "hashes": "d26f0c5067b3937d16df3d8b5d759bc8467bb225c9ccf331f0290deb4e331a78",
+      "description": "This option enables support for pwm driven LEDs",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 7725,
+      "file-size": 3305,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-leds-pwm-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-lib-crc-ccitt",
+      "version": "6.18.71-r1",
+      "hashes": "67a8d733fd6288090d24da2666aa9b13a45a268a9c0748abdef7140293e21fba",
+      "description": "Kernel module for CRC-CCITT support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 3689,
+      "file-size": 2216,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-lib-crc-ccitt-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-lib-crc-itu-t",
+      "version": "6.18.71-r1",
+      "hashes": "05531cbab8f69789da4185e67c64d198e2eba7a1ef95b06d3bef61d60e444f1c",
+      "description": "Kernel module for CRC ITU-T V.41 support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 39,
+      "file-size": 918,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-lib-crc-itu-t-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-lib-crc16",
+      "version": "6.18.71-r1",
+      "hashes": "56720659d717e75cfef4a9c7fb94bff6cbc7cd6d20512bcf6e1822fb987b8415",
+      "description": "Kernel module for CRC16 support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 67,
+      "file-size": 972,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-lib-crc16-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-libphy",
+      "version": "6.18.71-r1",
+      "hashes": "e5d16f7e5ac34ea9e709c6f741a3634ff97c5443a6f91446f777564d928fd72f",
+      "description": "PHY library",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 71,
+      "file-size": 956,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-libphy-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-mac80211",
+      "version": "6.18.71.7.2-r83",
+      "hashes": "3f49739ac1e4baf24e679d1a93b2d06948c62053f2e250e89b8222082aafbcd7",
+      "description": "Generic IEEE 802.11 Networking Stack (mac80211)",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/mac80211",
+      "maintainer": "Felix Fietkau <nbd@nbd.name>",
+      "url": "https://wireless.wiki.kernel.org/",
+      "installed-size": 1155241,
+      "file-size": 437303,
+      "provider-priority": 10,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-cfg80211",
+        "kmod-crypto-ccm",
+        "kmod-crypto-cmac",
+        "kmod-crypto-gcm"
+      ],
+      "provides": [
+        "kmod-mac80211-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel"
+      ]
+    }, {
+      "name": "kmod-mdio-devres",
+      "version": "6.18.71-r1",
+      "hashes": "5637be2bdb7b48d3006fbbd9039d8f4f99af4b0d5b20ec07eb6b38fc4133284d",
+      "description": "Supports MDIO device registration",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 39,
+      "file-size": 928,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-libphy"
+      ],
+      "provides": [
+        "kmod-mdio-devres-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-mhi-bus",
+      "version": "6.18.71-r1",
+      "hashes": "2e9280729fd909c05ff97e80ba528cbe35a2d3bda619b764656fd24dd67775e0",
+      "description": "Kernel module for the Qualcomm MHI bus.",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 104575,
+      "file-size": 34083,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-mhi-bus-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-mii",
+      "version": "6.18.71-r1",
+      "hashes": "b7b1444604f300969ca23e5ed748a792b32d983b4078b3c2edbbbce53ec2eca5",
+      "description": "MII library",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 9865,
+      "file-size": 4463,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-mii-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nat46",
+      "version": "6.18.71.2026.12.14~14efd846-r1",
+      "hashes": "08ec5660616013a4c239452afe00409360ea4e5f8165ed383a526273632a8aab",
+      "description": "Stateless NAT46 translation kernel module",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0",
+      "origin": "feeds/base/kernel/nat46",
+      "maintainer": "Hans Dedecker <dedeckeh@gmail.com>",
+      "installed-size": 48164,
+      "file-size": 18100,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nf-conntrack"
+      ],
+      "provides": [
+        "kmod-nat46-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel"
+      ]
+    }, {
+      "name": "kmod-net-selftests",
+      "version": "6.18.71-r1",
+      "hashes": "9a4b3b78b4b8bb9d8d11968da0f77ececc7f6bab1d1aa9c1e3f63af08e9e937c",
+      "description": "Kernel modules for the generic selftest support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 42,
+      "file-size": 938,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-libphy"
+      ],
+      "provides": [
+        "kmod-net-selftests-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-netlink-diag",
+      "version": "6.18.71-r1",
+      "hashes": "4c21f5ffb18c087190654837ae7b4b509ba58737e858610b07ded90ad9763ea2",
+      "description": "Netlink diag is a module made for use with iproute2's ss utility",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 7385,
+      "file-size": 3386,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-netlink-diag-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nf-conncount",
+      "version": "6.18.71-r1",
+      "hashes": "5878cda1d486c13170190d3c907b651f9c79569d4ef5ed03f5bd6a075e31bca3",
+      "description": "Netfilter conncount support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 19462,
+      "file-size": 7383,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nf-conntrack"
+      ],
+      "provides": [
+        "kmod-nf-conncount-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nf-conntrack",
+      "version": "6.18.71-r1",
+      "hashes": "f63f2fadcebaa5a1ac65162ed9be359568ba9859be11aa35104d2911d181fa92",
+      "description": "Netfilter connection tracking",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 182539,
+      "file-size": 57635,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-nf-conntrack-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nf-conntrack-netlink",
+      "version": "6.18.71-r1",
+      "hashes": "7a71998855f5f4b94cdc06ab12d02dcbfe61b01b0748c8533a83897ff6ede9fb",
+      "description": "Kernel modules support for a netlink-based connection tracking userspace interface",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 48206,
+      "file-size": 17834,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nf-conntrack",
+        "kmod-nfnetlink"
+      ],
+      "provides": [
+        "kmod-nf-conntrack-netlink-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nf-flow",
+      "version": "6.18.71-r1",
+      "hashes": "9a4ff95e7ccafbcc355bcf7c69c6e58e15cee00d8e63eae06e7caa87beaa74ea",
+      "description": "Netfilter flowtable support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 55755,
+      "file-size": 23364,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nf-conntrack",
+        "kmod-nft-core"
+      ],
+      "provides": [
+        "kmod-nf-flow-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nf-ipt",
+      "version": "6.18.71-r1",
+      "hashes": "179da1365ea5b5c9853d40aa6531d71832b7999a8962eec61c8dcbe56207150b",
+      "description": "Iptables core",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 22154,
+      "file-size": 9033,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nf-xtables"
+      ],
+      "provides": [
+        "kmod-nf-ipt-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nf-log",
+      "version": "6.18.71-r1",
+      "hashes": "3609557ae212f76ba66b326f7292abb3279d90c72d9a490ff8df579a0c6db62f",
+      "description": "Netfilter Logging",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 25594,
+      "file-size": 8698,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-nf-log-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nf-nat",
+      "version": "6.18.71-r1",
+      "hashes": "c63a8ea3a039441f6983be434775d86362cb8ef3b6ab6fd3514fef310761707f",
+      "description": "Netfilter NAT",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 45396,
+      "file-size": 16868,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nf-conntrack"
+      ],
+      "provides": [
+        "kmod-nf-nat-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nf-reject",
+      "version": "6.18.71-r1",
+      "hashes": "6c0e967b41d809679ee2995fe96677d8640403b6d38eba26d5877b5aa283a065",
+      "description": "Netfilter IPv4 reject support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 8855,
+      "file-size": 4406,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-nf-reject-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nf-reject6",
+      "version": "6.18.71-r1",
+      "hashes": "4320c0e6fc8900214db2c8d5cf7ec731d9ecaeabe26da840f5e9273cdb4b909a",
+      "description": "Netfilter IPv6 reject support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 9704,
+      "file-size": 4788,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-nf-reject6-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nf-socket",
+      "version": "6.18.71-r1",
+      "hashes": "44d0fdcdd6e00ff9e045105a78d939c0954d53f925d5bcf9e4cafc8be8ac7477",
+      "description": "Netfilter socket lookup support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 8277,
+      "file-size": 3373,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-nf-socket-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nf-tproxy",
+      "version": "6.18.71-r1",
+      "hashes": "a52ee297311d765185a6dbff8b62d68a7fb2dc9b132a466554e196fc719a24b7",
+      "description": "Netfilter tproxy support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 11189,
+      "file-size": 3823,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-nf-tproxy-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nf-xtables",
+      "version": "6.18.71-r1",
+      "hashes": "ff42ebcecda608723b3f97984790358f45a51c9f8bf8dc94f2878abe398d5db5",
+      "description": "Netfilter Xtables support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 56608,
+      "file-size": 16057,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-nf-xtables-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nfnetlink",
+      "version": "6.18.71-r1",
+      "hashes": "ccfe7ed749a4d27e493af29c606d74ac969fb68a1764b1c94e83023f42c14b2a",
+      "description": "Kernel modules support for a netlink-based userspace interface",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 17445,
+      "file-size": 6480,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-nfnetlink-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nfnetlink-queue",
+      "version": "6.18.71-r1",
+      "hashes": "d909efb396f34903513300d23a059326fb7c059cc3384fbef633bb7dae6ed30c",
+      "description": "Kernel modules support for queueing packets via NFNETLINK Includes: - NFQUEUE",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 29015,
+      "file-size": 12351,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nfnetlink"
+      ],
+      "provides": [
+        "kmod-nfnetlink-queue-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nft-core",
+      "version": "6.18.71-r1",
+      "hashes": "398e71b1efcb0c6045161fc1b525b592aa46ee68537798b302183b391246dd70",
+      "description": "Kernel module support for nftables",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 404956,
+      "file-size": 137200,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nf-log",
+        "kmod-nf-nat",
+        "kmod-nf-reject",
+        "kmod-nf-reject6",
+        "kmod-nfnetlink"
+      ],
+      "provides": [
+        "kmod-nft-core-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nft-fib",
+      "version": "6.18.71-r1",
+      "hashes": "d7d99c9940c268a4f860cd3abd67190454148e5155246c28e181017168acc4a6",
+      "description": "Netfilter nf_tables fib support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 27293,
+      "file-size": 7021,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nft-core"
+      ],
+      "provides": [
+        "kmod-nft-fib-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nft-nat",
+      "version": "6.18.71-r1",
+      "hashes": "120fd570eb6bf1bb575a8e6b055dc3c52d4800e1d128b838358851744298121c",
+      "description": "Netfilter nf_tables NAT support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 21829,
+      "file-size": 5704,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nf-nat",
+        "kmod-nft-core"
+      ],
+      "provides": [
+        "kmod-nft-nat-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nft-offload",
+      "version": "6.18.71-r1",
+      "hashes": "49bb0c9c82cc6fb003a4538e089d25dddf4b1535fac90b52f146e042fdcda595",
+      "description": "Netfilter nf_tables routing/NAT offload support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 14075,
+      "file-size": 4539,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nf-flow",
+        "kmod-nft-nat"
+      ],
+      "provides": [
+        "kmod-nft-offload-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nft-queue",
+      "version": "6.18.71-r1",
+      "hashes": "45abecdb034a50e13c0b32dd8ba8a3df0f3f6c54f8ed7da54ebc524c54dd52df",
+      "description": "Netfilter nf_tables queue support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 7845,
+      "file-size": 3470,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nfnetlink-queue",
+        "kmod-nft-core"
+      ],
+      "provides": [
+        "kmod-nft-queue-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nft-socket",
+      "version": "6.18.71-r1",
+      "hashes": "51cae1736f95cc4f3a26b736f6de7ee22d5030a787ef841d13a48cdf7885ec23",
+      "description": "Netfilter nf_tables socket support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 7416,
+      "file-size": 3205,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nf-socket",
+        "kmod-nft-core"
+      ],
+      "provides": [
+        "kmod-nft-socket-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nft-tproxy",
+      "version": "6.18.71-r1",
+      "hashes": "ae52986f0a78df9d194e3405104aab715e4a7826c8ca74c4ca357a1b6190a5a4",
+      "description": "Netfilter nf_tables tproxy support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 8688,
+      "file-size": 3730,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nf-conntrack",
+        "kmod-nf-tproxy",
+        "kmod-nft-core"
+      ],
+      "provides": [
+        "kmod-nft-tproxy-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nls-base",
+      "version": "6.18.71-r1",
+      "hashes": "c6c3b639150199dac610bf09580159bc8a3cc4a91d33d9b41eb2dbb91db74ec7",
+      "description": "Kernel module for NLS (Native Language Support)",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 1,
+      "file-size": 804,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-nls-base-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nls-cp437",
+      "version": "6.18.71-r1",
+      "hashes": "6db40a62604da10ca5b6ad7a7b55817a2af355b06068b08a11655741aa31d394",
+      "description": "Kernel module for NLS Codepage 437 (United States, Canada)",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 9424,
+      "file-size": 3049,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nls-base"
+      ],
+      "provides": [
+        "kmod-nls-cp437-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nls-iso8859-1",
+      "version": "6.18.71-r1",
+      "hashes": "fc15f6854781a4c966fd725996f9051fd408b0a6125b291b4aad3b6dd3b31637",
+      "description": "Kernel module for NLS ISO 8859-1 (Latin 1)",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 7772,
+      "file-size": 2723,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nls-base"
+      ],
+      "provides": [
+        "kmod-nls-iso8859-1-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nls-ucs2-utils",
+      "version": "6.18.71-r1",
+      "hashes": "4c781924d71059406b91f8b4167217ea736417562057741722c00e10e47bb239",
+      "description": "UCS-2 common library",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 4487,
+      "file-size": 1718,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nls-base"
+      ],
+      "provides": [
+        "kmod-nls-ucs2-utils-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-nls-utf8",
+      "version": "6.18.71-r1",
+      "hashes": "99004c0e9e7239ee3d9c100bcc536efc1410c5b0a5bf515b45b92dc9111a693f",
+      "description": "Kernel module for NLS UTF-8",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 4389,
+      "file-size": 1990,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nls-base"
+      ],
+      "provides": [
+        "kmod-nls-utf8-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-oid-registry",
+      "version": "6.18.71-r1",
+      "hashes": "05c2d41d27a786980a2e258ccef2adcf09f3258dd7990a04adb8d72f3ad798eb",
+      "description": "Object identifier registry",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 5841,
+      "file-size": 3162,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-oid-registry-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-pcs-qcom-ipq9574",
+      "version": "6.18.71-r1",
+      "hashes": "29a3c640aebf26206b92710d9eb71aa369321cd281e265514289a45c74bd5010",
+      "description": "Qualcomm IPQ9574 PCS driver",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 23583,
+      "file-size": 7999,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-phylink"
+      ],
+      "provides": [
+        "kmod-pcs-qcom-ipq9574-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-phy-aquantia",
+      "version": "6.18.71-r1",
+      "hashes": "e61882d690a2f349cf12ecb6371a5692b56e66592ce667d49dd8d016e5842cb6",
+      "description": "Kernel modules for Aquantia Ethernet PHYs",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 76,
+      "file-size": 1029,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-hwmon-core",
+        "kmod-lib-crc-itu-t",
+        "kmod-libphy"
+      ],
+      "provides": [
+        "kmod-phy-aquantia-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-phy-ax88796b",
+      "version": "6.18.71-r1",
+      "hashes": "87caec39bcd2eea0c48896b76bdaadab9fedb41e84302597d5574b7f030617b5",
+      "description": "Currently supports the Asix Electronics PHY found in the X-Surf 100 AX88796B package.",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 7230,
+      "file-size": 2409,
+      "provider-priority": 100,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-libphy"
+      ],
+      "provides": [
+        "kmod-phy-ax88796b-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-phylink",
+      "version": "6.18.71-r1",
+      "hashes": "178c58a42ffc2da74c1a3aafef35402e2b05ba5856d0a87c1dbc2a506ba04991",
+      "description": "Model for MAC to optional PHY connection",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 65,
+      "file-size": 982,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-libphy"
+      ],
+      "provides": [
+        "kmod-phylink-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-ppp",
+      "version": "6.18.71-r1",
+      "hashes": "ec357f60acb766c5f247141cfd40fb335a71c825ddc01a0ce1468cf75e6aa397",
+      "description": "Kernel modules for PPP support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 82235,
+      "file-size": 27862,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-lib-crc-ccitt",
+        "kmod-slhc"
+      ],
+      "provides": [
+        "kmod-ppp-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-pppoe",
+      "version": "6.18.71-r1",
+      "hashes": "4760f88b4ecba5477e4f59f53974579b655612aa54cf17d7ef15641668eadba4",
+      "description": "Kernel module for PPPoE (PPP over Ethernet) support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 22201,
+      "file-size": 8675,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-ppp",
+        "kmod-pppox"
+      ],
+      "provides": [
+        "kmod-pppoe-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-pppol2tp",
+      "version": "6.18.71-r1",
+      "hashes": "8d1027745c8c4094fbc01a58738375b4033907f751fa0032d0ef04d4fab02844",
+      "description": "Kernel modules for PPPoL2TP (PPP over L2TP) support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 28026,
+      "file-size": 10478,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-l2tp",
+        "kmod-ppp",
+        "kmod-pppox"
+      ],
+      "provides": [
+        "kmod-pppol2tp-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-pppox",
+      "version": "6.18.71-r1",
+      "hashes": "56ee25dfd551b5c874f9a2a48b3ea8d299ab76e82fb70531bb724c827dc679e0",
+      "description": "Kernel helper module for PPPoE and PPTP support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 8214,
+      "file-size": 3142,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-ppp"
+      ],
+      "provides": [
+        "kmod-pppox-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-qcom-ppe",
+      "version": "6.18.71-r1",
+      "hashes": "90a313ee4336d0404a8cc441eddbac840d03c0ea720e14f5915a9969d85438bb",
+      "description": "This driver supports Qualcomm PPE ethternet controller devices.",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 346655,
+      "file-size": 123228,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-libphy",
+        "kmod-nf-flow",
+        "kmod-pcs-qcom-ipq9574"
+      ],
+      "provides": [
+        "kmod-qcom-ppe-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-qcom-qmi-helpers",
+      "version": "6.18.71.7.2-r83",
+      "hashes": "c088bf451723e3c20e6ec6955d4291956307ad1c97b07ad0d4e7e2b5b147c85c",
+      "description": "Qualcomm QMI backports helpers",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/mac80211",
+      "maintainer": "Felix Fietkau <nbd@nbd.name>",
+      "url": "https://wireless.wiki.kernel.org/",
+      "installed-size": 22672,
+      "file-size": 8899,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-qcom-qmi-helpers-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel"
+      ]
+    }, {
+      "name": "kmod-qrtr",
+      "version": "6.18.71-r1",
+      "hashes": "2985f8d2329ff271a4ad98fa73b075db111acead9b11a6ea601de9b03bbf5e5a",
+      "description": "Qualcomm IPC Router support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 36822,
+      "file-size": 13181,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-qrtr-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-qrtr-mhi",
+      "version": "6.18.71-r1",
+      "hashes": "7c6d04e6215ac5375be41462981f81e3019b9fc10fdf6852553c7052824155ca",
+      "description": "MHI IPC Router channels",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 8138,
+      "file-size": 3116,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-mhi-bus",
+        "kmod-qrtr"
+      ],
+      "provides": [
+        "kmod-qrtr-mhi-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-regmap-core",
+      "version": "6.18.71-r1",
+      "hashes": "0db0c8dbf44b689f20f017bd3e477d538bc943aa5c50ca7f46dbfad630ffd729",
+      "description": "Generic register map support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 1,
+      "file-size": 782,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-regmap-core-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-regmap-i2c",
+      "version": "6.18.71-r1",
+      "hashes": "da3bf70b82862a24fd55ec318d96209127d9c3494bb4ef0839019f40fee1a286",
+      "description": "I2C register map support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 1,
+      "file-size": 813,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-i2c-core",
+        "kmod-regmap-core"
+      ],
+      "provides": [
+        "kmod-regmap-i2c-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-sched-cake",
+      "version": "6.18.71-r1",
+      "hashes": "63c1bc637e81ad4a309b14c37271a8e9b03a5b68d77303b6ca2ce64893e1181f",
+      "description": "Common Applications Kept Enhanced fq_codel/blue derived shaper",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 39988,
+      "file-size": 18638,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-sched-core"
+      ],
+      "provides": [
+        "kmod-sched-cake-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-sched-core",
+      "version": "6.18.71-r1",
+      "hashes": "dbaf89da8bfb2c2805316a30bfa7b2f3d07993d08d7cb42d2c335f25744e8492",
+      "description": "Core kernel scheduler support for IP traffic",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 241351,
+      "file-size": 73149,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-sched-core-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-scsi-core",
+      "version": "6.18.71-r1",
+      "hashes": "b299100d5d1283e7566cebc305d06032d860ce074a548c3b170d42e9ac0e35e7",
+      "description": "SCSI device support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 89,
+      "file-size": 970,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-scsi-core-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-sfp",
+      "version": "6.18.71-r1",
+      "hashes": "a69e8abe45325599e76ba9fc9fa12830522c70c4aae62d1e85e4376aa229c9ac",
+      "description": "Kernel module to support SFP cages",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 56469,
+      "file-size": 19470,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-hwmon-core",
+        "kmod-i2c-core",
+        "kmod-phylink"
+      ],
+      "provides": [
+        "kmod-sfp-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-sit",
+      "version": "6.18.71-r1",
+      "hashes": "9254c9a412e0c6adf7a5ea4423476cc48334629a9ea1e06398171e6835a9b5b4",
+      "description": "Kernel modules for IPv6-in-IPv4 tunnelling",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 33694,
+      "file-size": 13614,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-iptunnel",
+        "kmod-iptunnel4"
+      ],
+      "provides": [
+        "kmod-sit-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-slhc",
+      "version": "6.18.71-r1",
+      "hashes": "d3761e11d0040c8622edbc4a1f6c804d7032263b056252e1a45642a043de0cf7",
+      "description": "Serial Line Header Compression",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 8637,
+      "file-size": 4528,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-slhc-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-tcp-bbr",
+      "version": "6.18.71-r1",
+      "hashes": "14a76e12d1ab4a291582df7b484e30379785948e5a9ab8fac787f67389e6aaec",
+      "description": "Kernel module for BBR (Bottleneck Bandwidth and RTT) TCP congestion control. It requires the fq (\"Fair Queue\") pacing packet scheduler. For kernel 4.13+, TCP internal pacing is implemented as fallback.",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 11555,
+      "file-size": 6065,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-tcp-bbr-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-tun",
+      "version": "6.18.71-r1",
+      "hashes": "a1b88473d189820b1135f3fc1fc7c11e0b1055a78fb23e40761fc94086193be3",
+      "description": "Kernel support for the TUN/TAP tunneling device",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 75694,
+      "file-size": 29142,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-tun-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-udptunnel4",
+      "version": "6.18.71-r1",
+      "hashes": "46d8e04f776b39b491d7116c562027942755434aeee4d8047e3e1e9936794756",
+      "description": "IPv4 UDP tunneling support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 26419,
+      "file-size": 9853,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-udptunnel4-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-udptunnel6",
+      "version": "6.18.71-r1",
+      "hashes": "1b166e65e4514a122415f481409153e39587d7189ac7980ae5b552ee8e0e46db",
+      "description": "IPv6 UDP tunneling support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 7675,
+      "file-size": 3623,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-udptunnel6-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-usb-common",
+      "version": "6.18.71-r1",
+      "hashes": "00429c893d2f58e28614f4d9c2a581a26d31cbb75acc432d16401953161e3509",
+      "description": "USB common",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 74,
+      "file-size": 958,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-usb-common-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-usb-core",
+      "version": "6.18.71-r1",
+      "hashes": "9c072f9c174a4d1605766a83992655e579c02800969afed93c26d9ea1a53c057",
+      "description": "Kernel support for USB",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 67,
+      "file-size": 995,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-nls-base",
+        "kmod-usb-common"
+      ],
+      "provides": [
+        "kmod-usb-core-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-usb-dwc3",
+      "version": "6.18.71-r1",
+      "hashes": "a43d25ecbf905be7eb059729fed16e54f3499bc039ff0049357a47cf1b527cf8",
+      "description": "This driver provides support for the Dual Role SuperSpeed USB Controller based on the Synopsys DesignWare USB3 IP Core",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 87381,
+      "file-size": 24589,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-usb-core",
+        "kmod-usb-roles"
+      ],
+      "provides": [
+        "kmod-usb-dwc3-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-usb-dwc3-qcom",
+      "version": "6.18.71-r1",
+      "hashes": "b23ade7c5e1fa00c0ee8e4f7e9198b414037464380de72ce0d2c3892edf96534",
+      "description": "Some Qualcomm SoCs use DesignWare Core IP for USB2/3 functionality. This driver also handles Qscratch wrapper which is needed for peripheral mode support.",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 38579,
+      "file-size": 10462,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-usb-core",
+        "kmod-usb-dwc3"
+      ],
+      "provides": [
+        "kmod-usb-dwc3-qcom-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-usb-ledtrig-usbport",
+      "version": "6.18.71-r1",
+      "hashes": "381c4760d1e3b54c9abfa73db0b0faf1c208092fe3524c20df273563a45486c8",
+      "description": "This driver allows LEDs to be controlled by USB events. Enabling this trigger allows specifying list of USB ports that should turn on LED when some USB device gets connected. If possible it should be prefered over similar ledtrig-usbdev.",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 9414,
+      "file-size": 4070,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-usb-core"
+      ],
+      "provides": [
+        "kmod-usb-ledtrig-usbport-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-usb-net",
+      "version": "6.18.71-r1",
+      "hashes": "7c283c3b7a75dbebaef9089548aedfbfa979b9c788787d70e3b8e60b5e7744a9",
+      "description": "Kernel modules for USB-to-Ethernet convertors",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 44485,
+      "file-size": 15002,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-mii",
+        "kmod-usb-core"
+      ],
+      "provides": [
+        "kmod-usb-net-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-usb-net-asix",
+      "version": "6.18.71-r1",
+      "hashes": "d9c4dc717f32a45c98a9203b8e2a1f80b60c7c4467a2eda9c7ac591c87692e9b",
+      "description": "Kernel module for USB-to-Ethernet Asix convertors",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 55734,
+      "file-size": 15183,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-libphy",
+        "kmod-mdio-devres",
+        "kmod-net-selftests",
+        "kmod-phy-ax88796b",
+        "kmod-phylink",
+        "kmod-usb-net"
+      ],
+      "provides": [
+        "kmod-usb-net-asix-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-usb-net-asix-ax88179",
+      "version": "6.18.71-r1",
+      "hashes": "e9c68c75c48a1d0b5681f41e4bb5364073a3edf4f71de123220e119256af714c",
+      "description": "Kernel module for USB-to-Ethernet ASIX AX88179 based USB 3.0/2.0 to Gigabit Ethernet adapters.",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 29638,
+      "file-size": 10081,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-libphy",
+        "kmod-usb-net"
+      ],
+      "provides": [
+        "kmod-usb-net-asix-ax88179-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-usb-net-cdc-ether",
+      "version": "6.18.71-r1",
+      "hashes": "da7fdca77d5bee16e785805d770566e78982e859d6106ed5535d1914f4563f0a",
+      "description": "Kernel support for USB CDC Ethernet devices",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 17861,
+      "file-size": 5333,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-usb-net"
+      ],
+      "provides": [
+        "kmod-usb-net-cdc-ether-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-usb-net-cdc-mbim",
+      "version": "6.18.71-r1",
+      "hashes": "5392326fa42795b292e5163514b63309719cb5046fc717ca639585eef303dbdd",
+      "description": "Kernel module for CDC MBIM (Mobile Broadband Interface Model) devices",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 13730,
+      "file-size": 5137,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-usb-net",
+        "kmod-usb-net-cdc-ncm",
+        "kmod-usb-wdm"
+      ],
+      "provides": [
+        "kmod-usb-net-cdc-mbim-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-usb-net-cdc-ncm",
+      "version": "6.18.71-r1",
+      "hashes": "eaa89b6ab1a435cfaeff14038e2b460e9ed7f6656091870f68b740f2a970cb24",
+      "description": "Kernel support for CDC NCM connections",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 36023,
+      "file-size": 11963,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-usb-net",
+        "kmod-usb-net-cdc-ether"
+      ],
+      "provides": [
+        "kmod-usb-net-cdc-ncm-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-usb-net-qmi-wwan",
+      "version": "6.18.71-r1",
+      "hashes": "6b0df306ae299f6b0c776540539dd45d691a9a3f20a7929e9041f06318bc80e0",
+      "description": "QMI WWAN driver for Qualcomm MSM based 3G and LTE modems",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 66186,
+      "file-size": 12182,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-usb-net",
+        "kmod-usb-wdm"
+      ],
+      "provides": [
+        "kmod-usb-net-qmi-wwan-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-usb-net-rndis",
+      "version": "6.18.71-r1",
+      "hashes": "ed540482e3f5d1d83496472c6d975c0317cba2500de163e964796982f9f58a30",
+      "description": "Kernel support for RNDIS connections",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 16115,
+      "file-size": 5568,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-usb-net",
+        "kmod-usb-net-cdc-ether"
+      ],
+      "provides": [
+        "kmod-usb-net-rndis-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-usb-net-rtl8152",
+      "version": "6.18.71-r1",
+      "hashes": "25cef78d00849f3be776eeabc0609cf3079a189b4118fb840b8ef25173a84892",
+      "description": "Kernel module for USB-to-Ethernet Realtek 8152 USB2.0/3.0 convertors",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 134387,
+      "file-size": 47139,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-sha256",
+        "kmod-libphy",
+        "kmod-mii",
+        "kmod-usb-core",
+        "r8152-firmware"
+      ],
+      "provides": [
+        "kmod-usb-net-rtl8152-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-usb-roles",
+      "version": "6.18.71-r1",
+      "hashes": "26b72c9b11929043e3256db1446f4e4775af0918f7ad41214c218cec0c2af0bd",
+      "description": "Support for USB Role Switch",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 14990,
+      "file-size": 4626,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1"
+      ],
+      "provides": [
+        "kmod-usb-roles-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-usb-storage",
+      "version": "6.18.71-r1",
+      "hashes": "98d3709cd10f392bbedaad2c1eef5d5f985ab45b1f362121f7859f5b60304771",
+      "description": "Kernel support for USB Mass Storage devices",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 123355,
+      "file-size": 30342,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-scsi-core",
+        "kmod-usb-core"
+      ],
+      "provides": [
+        "kmod-usb-storage-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-usb-storage-uas",
+      "version": "6.18.71-r1",
+      "hashes": "5d697779ae5bcfd0c4a11d629b85af3e2c4a80f337de2f1d991878dfb9245f5e",
+      "description": "Say Y here if you want to include support for USB Attached SCSI (UAS/UASP), a higher performance protocol available on many newer USB 3.0 storage devices",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 28691,
+      "file-size": 10674,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-usb-storage"
+      ],
+      "provides": [
+        "kmod-usb-storage-uas-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-usb-wdm",
+      "version": "6.18.71-r1",
+      "hashes": "aa486d0b55ca5ccacc278b269faa482ecf0eed6a97fe81a86baaefeb637fcb04",
+      "description": "USB Wireless Device Management support",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 24919,
+      "file-size": 8760,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-usb-core"
+      ],
+      "provides": [
+        "kmod-usb-wdm-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-usb-xhci-hcd",
+      "version": "6.18.71-r1",
+      "hashes": "a6309ae70221e031cad700e50774130d45a20e2f824f17189df541f42e613afc",
+      "description": "The eXtensible Host Controller Interface (xHCI) is standard for USB 3.0 \"SuperSpeed\" host controller hardware.",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 219613,
+      "file-size": 78994,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-usb-core"
+      ],
+      "provides": [
+        "kmod-usb-xhci-hcd-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-usb3",
+      "version": "6.18.71-r1",
+      "hashes": "9ccc7c2fe6f2bfa05b3c805ac7da2fc023e862bcc090c02b722e4b6598cb1b0c",
+      "description": "Kernel support for USB3 (XHCI) controllers",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 39313,
+      "file-size": 11974,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-usb-core",
+        "kmod-usb-xhci-hcd"
+      ],
+      "provides": [
+        "kmod-usb3-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "kmod-wireguard",
+      "version": "6.18.71-r1",
+      "hashes": "8c564200910db3320933a930366ea5cfe8e43f0d5ebde9c30956d06680b3cc6a",
+      "description": "WireGuard is a novel VPN that runs inside the Linux Kernel and utilizes state-of-the-art cryptography. It aims to be faster, simpler, leaner, and more useful than IPSec, while avoiding the massive headache. It intends to be considerably more performant than OpenVPN. WireGuard is designed as a general purpose VPN for running on embedded interfaces and super computers alike, fit for many different circumstances. It uses UDP.",
+      "arch": "aarch64_cortex-a53",
+      "license": "GPL-2.0-only",
+      "origin": "feeds/base/kernel/linux",
+      "installed-size": 99677,
+      "file-size": 36483,
+      "depends": [
+        "kernel=6.18.71~aab5cd623b532e51cb279b92db245e87-r1",
+        "kmod-crypto-lib-chacha20poly1305",
+        "kmod-crypto-lib-curve25519",
+        "kmod-udptunnel4",
+        "kmod-udptunnel6"
+      ],
+      "provides": [
+        "kmod-wireguard-any"
+      ],
+      "tags": [
+        "openwrt:section=kernel",
+        "openwrt:cpe=cpe:/o:linux:linux_kernel"
+      ]
+    }, {
+      "name": "r8152-firmware",
+      "version": "20261124-r4",
+      "hashes": "430d395c911ecaf859057f80b0777680e0c88c2f881d0992367d7bf48559e1aa",
+      "description": "RealTek RTL8152 firmware",
+      "arch": "aarch64_cortex-a53",
+      "origin": "feeds/base/firmware/linux-firmware",
+      "maintainer": "Felix Fietkau <nbd@nbd.name>",
+      "url": "https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git",
+      "installed-size": 17156,
+      "file-size": 11028,
+      "depends": [
+        "libc"
+      ],
+      "provides": [
+        "r8152-firmware-any"
+      ],
+      "tags": [
+        "openwrt:section=firmware"
+      ]
+    }
+  ]
+}
