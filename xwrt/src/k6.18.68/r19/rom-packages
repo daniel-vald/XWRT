@@ -1,0 +1,8 @@
+kmod-fs-vfat
+kmod-ifb
+kmod-nls-cp437
+kmod-nls-iso8859-1
+kmod-nls-utf8
+kmod-usb-storage-uas
+kmod-wireguard
+wireguard-tools

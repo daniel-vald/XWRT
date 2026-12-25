@@ -8,7 +8,7 @@
 
 Прошивка на базе **OpenWrt** для **Xiaomi Router 10000 (RC01)**. XWRT поддерживает три радиомодуля Wi-Fi 7, проводные порты, 10GE и 10G SFP+. Назначением WAN, аппаратным ускорением, охлаждением и подсветкой можно управлять из LuCI.
 
-[Скачать](https://github.com/daniel-vald/XWRT/releases/latest) · [Что изменилось](xwrt/releases/XWRT_26.12.22_XR10000/README.md) · [Исходники и сборка](xwrt/docs/BUILD.md)
+[Скачать](https://github.com/daniel-vald/XWRT/releases/latest) · [Что изменилось](xwrt/releases/XWRT_26.12.26_XR10000/README.md) · [Исходники и сборка](xwrt/docs/BUILD.md)
 
 | Возможность | Как работает |
 | --- | --- |
@@ -25,6 +25,5 @@
 ## Подробнее
 
 - [Сеть, Wi-Fi, драйверы и функции LuCI](xwrt/docs/FEATURES.md)
-- [Ревизии исходников, сборка и проверка образа](xwrt/docs/BUILD.md)
 - [Происхождение компонентов и лицензии](xwrt/docs/SOURCES.md)
 - [Документация OpenWrt](https://openwrt.org/docs/start)

@@ -1,0 +1,46 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+set -eu
+
+saved=/etc/xwrt-kmods.list
+
+optional_packages() {
+	awk '
+		FILENAME == ARGV[1] {
+			match($0, /^kmod-[a-zA-Z0-9+_.-]+/)
+			if (RLENGTH > 0) builtin[substr($0, RSTART, RLENGTH)] = 1
+			next
+		}
+		{
+			match($0, /^kmod-[a-zA-Z0-9+_.-]+/)
+			if (RLENGTH <= 0) next
+			name = substr($0, RSTART, RLENGTH)
+			if (!builtin[name]) print name
+		}
+	' /rom/etc/apk/world "$@" | sort -u
+}
+
+case "${1:-list}" in
+	list)
+		[ ! -f "$saved" ] || optional_packages "$saved"
+		;;
+	save)
+		work=$(mktemp /etc/.xwrt-kmods.XXXXXX)
+		trap 'rm -f "$work"' EXIT
+		if [ -f "$saved" ]; then
+			optional_packages "$saved" /etc/apk/world > "$work"
+		else
+			optional_packages /etc/apk/world > "$work"
+		fi
+		if [ -f "$saved" ] && cmp -s "$work" "$saved"; then
+			exit 0
+		fi
+		if [ -s "$work" ]; then
+			mv -f "$work" "$saved"
+		fi
+		;;
+	*)
+		echo "Usage: xwrt-kmods [list|save]" >&2
+		exit 2
+		;;
+esac

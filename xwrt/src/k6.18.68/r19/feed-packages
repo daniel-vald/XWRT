@@ -1,0 +1,12 @@
+kmod-fs-exfat
+kmod-fs-ksmbd
+kmod-fs-ntfs3
+kmod-tcp-bbr
+kmod-usb-net-asix
+kmod-usb-net-asix-ax88179
+kmod-usb-net-cdc-ether
+kmod-usb-net-cdc-mbim
+kmod-usb-net-cdc-ncm
+kmod-usb-net-qmi-wwan
+kmod-usb-net-rndis
+kmod-usb-net-rtl8152

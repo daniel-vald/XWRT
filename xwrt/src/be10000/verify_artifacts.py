@@ -20,7 +20,7 @@ from stage_offload import REGDB_SHA256
 RELEASE = "26.12.16_BE10000"
 RELEASE_20 = "26.12.20_XR10000"
 RELEASE_22 = "26.12.22_XR10000"
-RETAIL_ART_RELEASES = (RELEASE_20, RELEASE_22)
+RETAIL_ART_RELEASES = (RELEASE_20, RELEASE_22, "26.12.26_XR10000")
 KERNEL_VERSION = "6.18.68"
 BOARD = "sysupgrade-xiaomi_be10000"
 XR_LUCI_FIXES = (
@@ -475,10 +475,12 @@ def main():
     parser.add_argument("--product", action="store_true", help="Require the production LuCI views and RAM loader")
     parser.add_argument("--public-wifi", action="store_true", help="Check the public Wi-Fi defaults in the NAND ROM")
     parser.add_argument("--ram-r6", action="store_true", help="Check the r6 LuCI and 6in4 parity in the RAM FIT")
-    parser.add_argument("--kernel-version", default=KERNEL_VERSION, help="Expected kernel version in both images")
+    parser.add_argument("--kernel-version", default=KERNEL_VERSION, help="Expected NAND kernel version")
+    parser.add_argument("--ram-kernel-version", help="Expected recovery kernel version if different from NAND")
     parser.add_argument("--release-version", help="Expected NAND version when checking the production image")
     parser.add_argument("--ram-release-version", default=RELEASE, help="Expected version of the RAM recovery image")
     args = parser.parse_args()
+    ram_kernel_version = args.ram_kernel_version or args.kernel_version
     if (args.public_wifi or args.ram_r6) and not args.product:
         parser.error("--public-wifi and --ram-r6 require --product")
     with tempfile.TemporaryDirectory(prefix="xwrt-verify-") as temporary:
@@ -493,7 +495,7 @@ def main():
             b"Xiaomi Router BE10000",
         )
         ram = verify_fit(args.ram, work, ram=True, offload=args.offload, product=args.product,
-                         kernel_version=args.kernel_version, models=recovery_models,
+                         kernel_version=ram_kernel_version, models=recovery_models,
                          retail_art=args.ram_release_version in RETAIL_ART_RELEASES)
         modules = verify_root(work / "root", version)
         if args.autowan:
@@ -518,7 +520,7 @@ def main():
 
             if args.offload:
                 verify_offload(modules, squashfs_file, work, args.kernel_version)
-                verify_offload(initramfs, ram_file, work, args.kernel_version)
+                verify_offload(initramfs, ram_file, work, ram_kernel_version)
             if args.hardware:
                 verify_hardware(squashfs_file)
                 verify_hardware(ram_file)

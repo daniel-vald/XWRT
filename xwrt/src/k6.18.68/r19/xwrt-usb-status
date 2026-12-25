@@ -1,0 +1,28 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+set -eu
+
+printf 'Kernel: %s\n' "$(uname -r)"
+awk '$2 == "/overlay" { printf "Overlay: %s (%s)\n", $1, $3 }' /proc/mounts
+for controller in /sys/kernel/debug/usb/xhci/*; do
+	for file in "$controller"/ports/*/portsc; do
+		[ -r "$file" ] || continue
+		port=${file%/portsc}
+		printf '%s %s: %s\n' "${controller##*/}" "${port##*/}" "$(cat "$file")"
+	done
+done
+for device in /sys/bus/usb/devices/*; do
+	[ -r "$device/idVendor" ] && [ -r "$device/idProduct" ] || continue
+	printf '%s %s:%s %s Mbit/s\n' "${device##*/}" \
+		"$(cat "$device/idVendor")" "$(cat "$device/idProduct")" "$(cat "$device/speed")"
+	for interface in "$device":*; do
+		[ -L "$interface/driver" ] || continue
+		driver=$(readlink "$interface/driver")
+		printf '  %s: %s\n' "${interface##*/}" "${driver##*/}"
+	done
+done
+for port in /sys/bus/usb/devices/*-0:*/usb*-port*; do
+	[ -r "$port/state" ] || continue
+	printf '%s: %s, over-current %s\n' "${port##*/}" \
+		"$(cat "$port/state")" "$(cat "$port/over_current_count")"
+done

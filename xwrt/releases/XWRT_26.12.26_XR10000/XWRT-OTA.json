@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "board": "xiaomi,be10000",
+  "variant": "public",
+  "version": "26.12.26_XR10000",
+  "revision": 19,
+  "build": 1,
+  "archive_size": 68483957,
+  "archive_sha256": "078d882ad392ad003fe6000a63381d2ef70571e464cefcc2067d402bcc47f716",
+  "image_size": 68526936,
+  "image_sha256": "0b49bab6c37b08b7dbf87c310e134dee5f8a4fe6188a38e2c7ac3112e1411999",
+  "changes": {
+    "ru": [
+      "Ядро обновлено до Linux 6.18.71 LTS с исправлениями xHCI.",
+      "Исправлено повторное снятие флага аппаратного ускорения при удалении потока. Драйверы PPE и PCS загружаются до входа в failsafe.",
+      "В образ добавлены UAS, WireGuard, IFB и VFAT. Дополнительные модули доступны в подписанном APK-репозитории для ABI этой сборки.",
+      "Команда xwrt-usb-status показывает состояние USB-портов, устройств и extroot.",
+      "Обновлены dnsmasq, Dropbear, netifd, firewall4, libelf и другие системные пакеты. Mihomo обновлён до 1.19.36."
+    ],
+    "en": [
+      "Updated the kernel to Linux 6.18.71 LTS with xHCI fixes.",
+      "Fixed repeated clearing of the hardware offload flag during flow teardown. PPE and PCS drivers now load before failsafe.",
+      "Added UAS, WireGuard, IFB and VFAT to the image. Additional modules are available from the signed APK repository for this build's ABI.",
+      "The xwrt-usb-status command reports USB port and device state and the extroot mount.",
+      "Updated dnsmasq, Dropbear, netifd, firewall4, libelf and other system packages. Updated Mihomo to 1.19.36."
+    ]
+  }
+}
