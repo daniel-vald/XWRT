@@ -2,7 +2,7 @@
 
 [Русский](SOURCES.md) · **English**
 
-XWRT is maintained by **DV**. The base tree and Git history come from OpenWrt `main`. The revisions below describe the published XWRT build.
+The base tree and Git history come from OpenWrt `main`. The revisions below describe the published XWRT build.
 
 | Component | Origin |
 | --- | --- |
