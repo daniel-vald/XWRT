@@ -12,6 +12,8 @@ Open **System → Backup / Flash Firmware**. Under **Online update**, choose **C
 
 You can upgrade from R19 to R20 over the air and keep your settings. Both use version `26.12.26_XR10000`. The signed manifest identifies the revision.
 
+If the download times out after 10 minutes on R19, download the ZIP on your computer, verify the SHA-256 checksum and select the extracted `.bin` in LuCI. R20 allows up to one hour for downloads. If a download fails, click **Retry**.
+
 For a manual update, extract the ZIP, check `SHA256SUMS` and select the matching `.bin` under **Flash image**. LuCI has a separate section for uploading files. It stores them in `/tmp/xwrt-uploads/`.
 
 When keeping your settings, leave the USB extroot drive connected. The first boot prepares a new upper layer. After reboot, XWRT checks the ROM, root and USB build identifiers, USB UUID and service health. It removes the previous layer after these checks pass. If the drive is unavailable, the router boots from NAND and can resume the migration when you reconnect the same drive.

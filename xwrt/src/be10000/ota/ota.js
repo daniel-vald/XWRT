@@ -11,7 +11,7 @@ const t = (english, russian) => ru ? russian : english;
 async function call(action, digest) {
 	const result = await fs.exec(command, digest ? [action, digest] : [action]);
 	if (result.code !== 0)
-		throw new Error(result.stderr?.trim() || t('The update operation failed.', 'Операция обновления не удалась.'));
+		throw Object.assign(new Error(result.stderr?.trim() || t('The update operation failed.', 'Операция обновления не удалась.')), { otaFailure: true });
 	return (result.stdout ?? '').trim();
 }
 
@@ -23,9 +23,19 @@ function button(name, handler, important) {
 	}, name);
 }
 
-function error(err) {
-	ui.hideModal();
-	ui.addNotification(null, E('p', {}, err.message));
+function error(err, offer) {
+	if (!offer) {
+		ui.hideModal();
+		ui.addNotification(null, E('p', {}, err.message));
+		return;
+	}
+	ui.showModal(t('Update failed', 'Ошибка обновления'), [
+		E('p', {}, err.message),
+		E('div', { class: 'right' }, [
+			button(_('Close'), () => ui.hideModal()), ' ',
+			button(t('Retry', 'Повторить'), () => download(offer), true)
+		])
+	]);
 }
 
 async function install(offer) {
@@ -39,21 +49,27 @@ async function install(offer) {
 		if (result !== 'scheduled')
 			throw new Error(t('The router did not confirm the update.', 'Роутер не подтвердил запуск обновления.'));
 		// The server acknowledged installation and will now reboot. Give it time to go offline.
-		window.setTimeout(() => ui.awaitReconnect(window.location.host), 5000);
+		await new Promise(resolve => window.setTimeout(resolve, 5000));
+		// If sysupgrade returned an error before rebooting, let the user retry.
+		if (await call('status', offer.sha256).catch(err => {
+			if (err.otaFailure) throw err;
+			return 'installing';
+		}) === 'installing')
+			ui.awaitReconnect(window.location.host);
 	} catch (err) {
-		error(err);
+		error(err, offer);
 	}
 }
 
 async function download(offer) {
 	const title = t('Downloading firmware…', 'Загрузка прошивки…');
 	ui.showModal(title, [
-		E('p', { class: 'spinning' }, t('The router is downloading and verifying the firmware.',
-			'Роутер загружает и проверяет прошивку.'))
+		E('p', { class: 'spinning' }, t('The router is downloading and verifying the firmware. On a slow connection, the download can take up to an hour.',
+			'Роутер загружает и проверяет прошивку. При медленном соединении загрузка может занять до часа.'))
 	]);
 	try {
 		await call('prepare', offer.sha256);
-		const deadline = Date.now() + 640000;
+		const deadline = Date.now() + 3660000;
 		let state;
 		while ((state = await call('status', offer.sha256)) === 'running') {
 			if (Date.now() >= deadline)
@@ -72,7 +88,7 @@ async function download(offer) {
 			])
 		]);
 	} catch (err) {
-		error(err);
+		error(err, offer);
 	}
 }
 

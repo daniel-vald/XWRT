@@ -122,8 +122,13 @@ prepare_image() {
 	free=$(df -k /tmp | awk 'END { print $4 }')
 	[ "${free:-0}" -ge "$(((archive_size + image_size + 32000000 + 1023) / 1024))" ] ||
 		fail 'Недостаточно места в /tmp для загрузки обновления.'
-	fetch_asset "$work" "$archive" 600 "$archive_size" "$work/release.zip" ||
-		fail 'GitHub не отдал архив прошивки.'
+	if ! fetch_asset "$work" "$archive" 3600 "$archive_size" "$work/release.zip"; then
+		local received=0
+		if [ -f "$work/release.zip" ]; then
+			received=$(wc -c < "$work/release.zip")
+		fi
+		fail "Загрузка с GitHub прервана. Получено $received из $archive_size байт. Повторите загрузку или выберите локальный образ."
+	fi
 	check_file "$work/release.zip" "$archive_size" "$archive_sha" ||
 		fail 'Контрольная сумма архива не совпала.'
 	(ulimit -f "$(((image_size + 511) / 512))"; unzip -p "$work/release.zip" "$image" > "$work/firmware.bin") &&
@@ -181,35 +186,69 @@ fi
 [ "$#" -eq 2 ] && valid_digest "$2" || fail 'Некорректный запрос обновления.'
 request=$2
 
+same_request() {
+	[ "$(cat "$cache/request" 2>/dev/null || :)" = "$request" ]
+}
+
+state() {
+	cat "$cache/state" 2>/dev/null || :
+}
+
+# Only remove OTA data while holding the lock. Never unlink the lock itself.
+clear_images() {
+	rm -rf -- "$cache"/download.??????
+	rm -f "$cache/firmware.bin" "$cache/install.log"
+}
+
+record_failure() {
+	tail -c 2048 "$1" > "$cache/error" || :
+	clear_images
+	printf '%s\n' failed > "$cache/state"
+}
+
 case "$1" in
 	prepare)
 		exec 9>"$cache/lock"
-		flock -n 9 || fail 'На роутере уже выполняется операция обновления.'
-		if [ "$(cat "$cache/request" 2>/dev/null || :)" = "$request" ] &&
-			[ "$(cat "$cache/state" 2>/dev/null || :)" = ready ] && [ -f "$cache/firmware.bin" ]; then
+		if ! flock -n 9; then
+			if same_request && [ "$(state)" = running ]; then
+				exit 0
+			fi
+			fail 'На роутере уже выполняется операция обновления.'
+		fi
+		[ "$(state)" != installing ] || fail 'Обновление уже устанавливается.'
+		if same_request && [ "$(state)" = ready ] && [ -f "$cache/firmware.bin" ] &&
+			printf '%s  %s\n' "$request" "$cache/firmware.bin" | sha256sum -c >/dev/null 2>&1; then
 			exit 0
 		fi
+		clear_images
+		rm -f "$cache/error" "$cache/state"
 		check_extroot
-		rm -f "$cache/firmware.bin" "$cache/error"
+		work=$(mktemp -d "$cache/download.XXXXXX")
 		printf '%s\n' "$request" > "$cache/request"
 		printf '%s\n' running > "$cache/state"
-		work=$(mktemp -d "$cache/download.XXXXXX")
 		(
-			trap 'rm -rf -- "$work"' EXIT
 			if (prepare_image "$request" "$work") > "$work/log" 2>&1; then
+				rm -rf -- "$work"
 				printf '%s\n' ready > "$cache/state"
 			else
-				tail -c 2048 "$work/log" > "$cache/error"
-				printf '%s\n' failed > "$cache/state"
+				record_failure "$work/log"
 			fi
 		) </dev/null >/dev/null 2>&1 &
 		;;
 	status)
-		[ "$(cat "$cache/request" 2>/dev/null || :)" = "$request" ] ||
-			fail 'Запрос загрузки устарел.'
-		state=$(cat "$cache/state" 2>/dev/null || :)
-		case "$state" in
-			running|ready|installing) printf '%s\n' "$state" ;;
+		same_request || fail 'Запрос загрузки устарел.'
+		if [ "$(state)" = running ]; then
+			exec 9>"$cache/lock"
+			if flock -n 9 && same_request && [ "$(state)" = running ]; then
+				printf '%s\n' 'Загрузка была прервана.' > "$cache/error"
+				clear_images
+				printf '%s\n' failed > "$cache/state"
+			fi
+		fi
+		same_request || fail 'Запрос загрузки устарел.'
+		current=$(state)
+		case "$current" in
+			running|ready|installing) printf '%s\n' "$current" ;;
 			failed) fail "$(cat "$cache/error")" ;;
 			*) fail 'Загрузка была прервана.' ;;
 		esac
@@ -217,19 +256,23 @@ case "$1" in
 	install)
 		exec 9>"$cache/lock"
 		flock -n 9 || fail 'На роутере уже выполняется операция обновления.'
-		[ "$(cat "$cache/request" 2>/dev/null || :)" = "$request" ] &&
-			[ "$(cat "$cache/state" 2>/dev/null || :)" = ready ] &&
+		same_request && [ "$(state)" = ready ] || fail 'Проверенный образ больше недоступен.'
+		log="$cache/install.log"
+		if ! (
 			printf '%s  %s\n' "$request" "$cache/firmware.bin" | sha256sum -c >/dev/null 2>&1 ||
-			fail 'Проверенный образ больше недоступен.'
-		check_extroot
-		sysupgrade -T "$cache/firmware.bin" > "$cache/install.log" 2>&1 || fail 'XWRT отклонил образ прошивки.'
+				fail 'Контрольная сумма образа не совпала.'
+			check_extroot
+			sysupgrade -T "$cache/firmware.bin" || fail 'XWRT отклонил образ прошивки.'
+		) > "$log" 2>&1; then
+			record_failure "$log"
+			fail "$(cat "$cache/error")"
+		fi
 		printf '%s\n' installing > "$cache/state"
 		(
 			# Let rpcd return the acknowledgement before the network is stopped.
 			sleep 3
-			if ! sysupgrade "$cache/firmware.bin" >> "$cache/install.log" 2>&1; then
-				tail -c 2048 "$cache/install.log" > "$cache/error"
-				printf '%s\n' failed > "$cache/state"
+			if ! sysupgrade "$cache/firmware.bin" >> "$log" 2>&1; then
+				record_failure "$log"
 			fi
 		) </dev/null >/dev/null 2>&1 &
 		printf '%s\n' scheduled

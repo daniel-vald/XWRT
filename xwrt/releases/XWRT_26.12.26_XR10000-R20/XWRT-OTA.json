@@ -4,22 +4,24 @@
   "variant": "public",
   "version": "26.12.26_XR10000",
   "revision": 20,
-  "build": 2,
-  "archive_size": 68508619,
-  "archive_sha256": "fdfdc5168d3082a65a3c6e166dd2501cf7fc87d804cddded7909e07e8674637b",
+  "build": 3,
+  "archive_size": 68509011,
+  "archive_sha256": "a7dcc93e16e3c18dcba2199bd4e01370aee8476ef2edeafca90799c1384a9dbe",
   "image_size": 68547416,
-  "image_sha256": "64def5c15bc147cce18fc9e83a9a56e05bb532e12b46015c86d8825d745535ae",
+  "image_sha256": "0c11d3d023e7bc39104ed681d045a4744c2c6ed22ba061a410b99b762d267f5f",
   "changes": {
     "ru": [
-      "В LuCI добавлена отправка обращения и выбранных журналов разработчику через Telegram. Длинные обращения приходят пронумерованными частями.",
+      "Внизу страницы LuCI появилась ссылка «Написать разработчику». Сообщение и ZIP-архив с выбранными журналами отправляются разработчику в Telegram.",
       "В обзоре LuCI показывается температура CPU, Ethernet и доступных датчиков Wi-Fi.",
+      "На медленных соединениях OTA ждёт загрузку до часа. После ошибки LuCI удаляет файлы обновления и предлагает повторить попытку.",
       "В драйвере Qualcomm QPIC добавлена проверка почти стёртых страниц при ошибке ECC. UBI и ubihealthd сообщают о неподдающихся коррекции чтениях.",
       "На неподдерживаемых PPPoE-путях PPE оставляет обработку программному маршруту.",
       "Обновлены Python 3.14.11, BusyBox, wifi-scripts и отдельные компоненты LuCI."
     ],
     "en": [
-      "LuCI can send a feedback report and selected logs to the developer via Telegram. Long reports arrive in numbered parts.",
+      "The “Write to the developer” link at the bottom of LuCI lets you send a message and a ZIP archive of selected logs to the developer on Telegram.",
       "LuCI Overview shows CPU, Ethernet, and available Wi-Fi temperatures.",
+      "OTA allows up to one hour for slow downloads. After an error, the router clears the update files and LuCI offers a retry.",
       "The Qualcomm QPIC driver checks nearly erased codewords after ECC errors. UBI and ubihealthd report uncorrectable reads.",
       "PPE falls back to software processing for unsupported PPPoE paths.",
       "Updated Python to 3.14.11 and refreshed BusyBox, wifi-scripts, and selected LuCI components."

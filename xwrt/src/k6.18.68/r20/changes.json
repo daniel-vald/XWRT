@@ -1,14 +1,16 @@
 {
   "ru": [
-    "В LuCI добавлена отправка обращения и выбранных журналов разработчику через Telegram. Длинные обращения приходят пронумерованными частями.",
+    "Внизу страницы LuCI появилась ссылка «Написать разработчику». Сообщение и ZIP-архив с выбранными журналами отправляются разработчику в Telegram.",
     "В обзоре LuCI показывается температура CPU, Ethernet и доступных датчиков Wi-Fi.",
+    "На медленных соединениях OTA ждёт загрузку до часа. После ошибки LuCI удаляет файлы обновления и предлагает повторить попытку.",
     "В драйвере Qualcomm QPIC добавлена проверка почти стёртых страниц при ошибке ECC. UBI и ubihealthd сообщают о неподдающихся коррекции чтениях.",
     "На неподдерживаемых PPPoE-путях PPE оставляет обработку программному маршруту.",
     "Обновлены Python 3.14.11, BusyBox, wifi-scripts и отдельные компоненты LuCI."
   ],
   "en": [
-    "LuCI can send a feedback report and selected logs to the developer via Telegram. Long reports arrive in numbered parts.",
+    "The “Write to the developer” link at the bottom of LuCI lets you send a message and a ZIP archive of selected logs to the developer on Telegram.",
     "LuCI Overview shows CPU, Ethernet, and available Wi-Fi temperatures.",
+    "OTA allows up to one hour for slow downloads. After an error, the router clears the update files and LuCI offers a retry.",
     "The Qualcomm QPIC driver checks nearly erased codewords after ECC errors. UBI and ubihealthd report uncorrectable reads.",
     "PPE falls back to software processing for unsupported PPPoE paths.",
     "Updated Python to 3.14.11 and refreshed BusyBox, wifi-scripts, and selected LuCI components."

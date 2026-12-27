@@ -8,6 +8,7 @@ Release for Xiaomi Router 10000 (RC01).
 ## LuCI and feedback
 - The **Write to the developer** link at the bottom of the LuCI page opens a feedback form. Enter your name, an email address for replies, a subject and your message. Your message and a ZIP archive of the logs you select will be sent to the developer on Telegram. We recommend keeping your message to 500 characters or fewer.
 - In **Status → Overview**, the row below CPU load shows temperature readings for the CPU, Ethernet and Wi-Fi radios with available sensors.
+- Online updates allow up to an hour for downloads. After a failure, the router removes temporary files and LuCI offers **Retry**.
 
 ## NAND, networking and packages
 - After an ECC error, the Qualcomm QPIC driver checks for nearly erased areas of NAND. If the error cannot be corrected, UBI logs the block number and the cause of the failure.
