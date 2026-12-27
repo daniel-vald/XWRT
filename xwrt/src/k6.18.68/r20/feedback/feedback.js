@@ -96,7 +96,6 @@ const english = {
     archive: 'Download logs',
     cancel: 'Close',
     temperature: 'Temperature °C',
-    topic: 'Feedback',
 };
 const russian = {
     link: 'Написать разработчику',
@@ -129,7 +128,6 @@ const russian = {
     archive: 'Скачать логи',
     cancel: 'Закрыть',
     temperature: 'Температура °C',
-    topic: 'Обратная связь',
 };
 
 function language() {
@@ -236,13 +234,12 @@ function button(label, type, callback) {
 
 function showFeedback() {
     const t = language();
-    const defaultSubject = t.topic + ' ' + targetRelease;
     const email = E('input', { id: 'xwrt-feedback-email', type: 'email', autocomplete: 'email',
         spellcheck: 'false', maxlength: 254, style: 'width:100%;margin-top:.25rem', value: savedEmail() });
     const name = E('input', { id: 'xwrt-feedback-name', type: 'text', autocomplete: 'name',
         maxlength: 100, style: 'width:100%;margin-top:.25rem' });
     const subject = E('input', { id: 'xwrt-feedback-subject', type: 'text', maxlength: 130,
-        style: 'width:100%;margin-top:.25rem', value: defaultSubject });
+        style: 'width:100%;margin-top:.25rem', value: targetRelease });
     const body = E('textarea', { id: 'xwrt-feedback-message', rows: 7, maxlength: 24000,
         style: 'width:100%;margin-top:.25rem;resize:vertical' }, t.body);
     const options = ['system', 'kernel', 'updates', 'services'].map((name, i) => {
@@ -252,7 +249,7 @@ function showFeedback() {
     const status = E('p', { role: 'status', 'aria-live': 'polite', style: 'margin-bottom:.5rem' });
     const verification = E('div', { hidden: true });
     const close = new AbortController();
-    const currentSubject = () => subject.value.trim() || defaultSubject;
+    const currentSubject = () => subject.value.trim() || targetRelease;
 
     function feedbackParams() {
         const params = new URLSearchParams({ token: L.env.token });

@@ -4,11 +4,11 @@
   "variant": "public",
   "version": "26.12.26_XR10000",
   "revision": 20,
-  "build": 3,
-  "archive_size": 68509011,
-  "archive_sha256": "a7dcc93e16e3c18dcba2199bd4e01370aee8476ef2edeafca90799c1384a9dbe",
+  "build": 4,
+  "archive_size": 68509008,
+  "archive_sha256": "abeda24b3fe90d53c75e5a043108fb621472e7fabfa1250fcf45db26a2fa136f",
   "image_size": 68547416,
-  "image_sha256": "0c11d3d023e7bc39104ed681d045a4744c2c6ed22ba061a410b99b762d267f5f",
+  "image_sha256": "c8f0641a90e6573767bce6a5f31cf5e7f9023aabdd050b24f8275e2e9fb879e3",
   "changes": {
     "ru": [
       "Внизу страницы LuCI появилась ссылка «Написать разработчику». Сообщение и ZIP-архив с выбранными журналами отправляются разработчику в Telegram.",
