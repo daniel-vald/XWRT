@@ -13,4 +13,4 @@ Packages и LuCI закреплены в сценариях R19.
 RAM FIT с Linux 6.18.68 остаётся частью комплекта восстановления.
 SHA-256 `dcc5f1e5708bf1b0324082e1be6442952dce5c6295e7f98f9769504c409ef211`.
 Установочный ZIP MiWiFi совпадает с закреплённым комплектом Factory.
-[Комплект и контрольные суммы](../../releases/XWRT_26.12.26_XR10000/SHA256SUMS).
+[Опубликованный комплект R19](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.26_XR10000-R19).
