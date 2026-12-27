@@ -42,7 +42,7 @@ bsdtar -xOf "$native" sysupgrade-xiaomi_be10000/root > "$stage/root.squashfs"
 python3 "$src/be10000/sign_rootfs.py" "$native" "$stage/root.squashfs" "$stage/$release.bin" \
     --secret-key "$key.sec" --public-key "$pub" --certificate "$key.ucert" \
     --base-sha256 "$(shasum -a 256 "$native" | cut -d' ' -f1)" \
-    --release-version 26.12.26_XR10000 --ota-revision 20 --ota-build 4
+    --release-version 26.12.26_XR10000 --ota-revision 20 --ota-build 5
 (
     cd "$stage"
     shasum -a 256 "$release.bin" > SHA256SUMS

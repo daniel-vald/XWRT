@@ -72,9 +72,8 @@ const english = {
     enterEmail: 'Enter your e-mail address.',
     enterName: 'Enter your name.',
     enterMessage: 'Enter your message.',
-    verifying: 'Complete the verification to send the report.',
-    verificationFailed: 'Verification failed. Try sending again.',
-    challengeLabel: 'Cloudflare verification',
+    verificationFailed: 'Could not verify this submission. Try sending it again.',
+    challengeLabel: 'Background verification',
     sending: 'Sending to the developer on Telegram…',
     sent: 'Sent to the developer on Telegram.',
     sentWithFullArchive: 'Sent. The full message is available in the ZIP.',
@@ -104,9 +103,8 @@ const russian = {
     enterEmail: 'Введите ваш e-mail.',
     enterName: 'Введите ваше имя.',
     enterMessage: 'Введите текст сообщения.',
-    verifying: 'Пройдите проверку, чтобы отправить сообщение.',
     verificationFailed: 'Не удалось пройти проверку. Попробуйте отправить снова.',
-    challengeLabel: 'Проверка Cloudflare',
+    challengeLabel: 'Фоновая проверка',
     sending: 'Отправляем разработчику в Telegram…',
     sent: 'Отправлено разработчику в Telegram.',
     sentWithFullArchive: 'Отправлено. Полный текст доступен в ZIP.',
@@ -247,7 +245,6 @@ function showFeedback() {
         return { name, input, label: E('label', { for: input.id }, [input, E('span', {}, t.sources[i])]) };
     });
     const status = E('p', { role: 'status', 'aria-live': 'polite', style: 'margin-bottom:.5rem' });
-    const verification = E('div', { hidden: true });
     const close = new AbortController();
     const currentSubject = () => subject.value.trim() || targetRelease;
 
@@ -265,25 +262,22 @@ function showFeedback() {
         const frame = E('iframe', {
             title: t.challengeLabel, src: relayOrigin + '/challenge?lang=' + lang,
             sandbox: 'allow-scripts allow-same-origin',
-            style: 'border:0;width:100%;height:90px;display:block',
+            'aria-hidden': 'true', tabindex: -1,
+            style: 'position:absolute;width:1px;height:1px;border:0;clip-path:inset(50%);pointer-events:none',
             referrerpolicy: 'no-referrer',
         });
-        verification.appendChild(frame);
-        verification.hidden = false;
-
         return new Promise((resolve, reject) => {
             const listeners = new AbortController();
             const finish = (token) => {
                 window.clearTimeout(timeout);
                 listeners.abort();
                 frame.remove();
-                verification.hidden = true;
                 if (token)
                     resolve(token);
                 else
                     reject(new Error('Verification did not complete'));
             };
-            const timeout = window.setTimeout(() => finish(), 120000);
+            const timeout = window.setTimeout(() => finish(), 20000);
             const options = { signal: listeners.signal };
             close.signal.addEventListener('abort', () => finish(), options);
             frame.addEventListener('error', () => finish(), options);
@@ -294,6 +288,7 @@ function showFeedback() {
                 const token = event.data.token;
                 finish(typeof token === 'string' && token.length <= 2048 ? token : null);
             }, options);
+            document.body.appendChild(frame);
         });
     }
 
@@ -329,7 +324,7 @@ function showFeedback() {
         params.set('lang', t === russian ? 'ru' : 'en');
 
         sendButton.disabled = archiveButton.disabled = true;
-        status.textContent = t.verifying;
+        status.textContent = t.sending;
         try {
             params.set('verification', await verifySender());
         } catch {
@@ -337,7 +332,6 @@ function showFeedback() {
             sendButton.disabled = archiveButton.disabled = false;
             return;
         }
-        status.textContent = t.sending;
         try {
             const response = await fetch(L.url('admin', 'xwrt-feedback', 'send'), {
                 method: 'POST', credentials: 'same-origin', cache: 'no-store', body: params,
@@ -416,7 +410,7 @@ function showFeedback() {
             [E('legend', { class: 'xwrt-feedback-label', style: 'font-size:inherit;margin-bottom:.3rem' }, t.logs),
                 E('div', { class: 'xwrt-feedback-options' }, options.map(option => option.label))]),
         E('p', { class: 'cbi-value-description', style: 'margin-bottom:.5rem' }, t.sendHelp),
-        verification, status, footer,
+        status, footer,
     ], 'xwrt-feedback-dialog');
     (email.value ? name : email).focus({ preventScroll: true });
 }

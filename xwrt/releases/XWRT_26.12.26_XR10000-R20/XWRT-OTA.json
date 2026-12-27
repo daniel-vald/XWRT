@@ -4,14 +4,14 @@
   "variant": "public",
   "version": "26.12.26_XR10000",
   "revision": 20,
-  "build": 4,
-  "archive_size": 68509008,
-  "archive_sha256": "abeda24b3fe90d53c75e5a043108fb621472e7fabfa1250fcf45db26a2fa136f",
+  "build": 5,
+  "archive_size": 68508859,
+  "archive_sha256": "e93cd3cb14e2af8dc3cf3e4e027fd6158e815236d16f5da6b4e20bec8555a314",
   "image_size": 68547416,
-  "image_sha256": "c8f0641a90e6573767bce6a5f31cf5e7f9023aabdd050b24f8275e2e9fb879e3",
+  "image_sha256": "f831f30d8bb5e331d45aca7b01bbf29935078533ea1768ecb6be57ac07767493",
   "changes": {
     "ru": [
-      "Внизу страницы LuCI появилась ссылка «Написать разработчику». Сообщение и ZIP-архив с выбранными журналами отправляются разработчику в Telegram.",
+      "Внизу страницы LuCI появилась ссылка «Написать разработчику». Сообщение и ZIP-архив с выбранными журналами отправляются разработчику в Telegram. Проверка отправки проходит в фоне, без капчи в форме.",
       "В обзоре LuCI показывается температура CPU, Ethernet и доступных датчиков Wi-Fi.",
       "На медленных соединениях OTA ждёт загрузку до часа. После ошибки LuCI удаляет файлы обновления и предлагает повторить попытку.",
       "В драйвере Qualcomm QPIC добавлена проверка почти стёртых страниц при ошибке ECC. UBI и ubihealthd сообщают о неподдающихся коррекции чтениях.",
@@ -19,7 +19,7 @@
       "Обновлены Python 3.14.11, BusyBox, wifi-scripts и отдельные компоненты LuCI."
     ],
     "en": [
-      "The “Write to the developer” link at the bottom of LuCI lets you send a message and a ZIP archive of selected logs to the developer on Telegram.",
+      "The “Write to the developer” link at the bottom of LuCI lets you send a message and a ZIP archive of selected logs to the developer on Telegram. Verification runs in the background without an interactive challenge.",
       "LuCI Overview shows CPU, Ethernet, and available Wi-Fi temperatures.",
       "OTA allows up to one hour for slow downloads. After an error, the router clears the update files and LuCI offers a retry.",
       "The Qualcomm QPIC driver checks nearly erased codewords after ECC errors. UBI and ubihealthd report uncorrectable reads.",

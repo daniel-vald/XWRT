@@ -48,9 +48,9 @@ install -m 644 "$here/900-ubihealthd-report-read-errors.patch" package/utils/mtd
 sed -i 's/^PKG_RELEASE:=1$/PKG_RELEASE:=2/' package/utils/mtd-utils/Makefile
 sed -i 's/^# CONFIG_ATH12K_THERMAL is not set$/CONFIG_ATH12K_THERMAL=y/' .config
 sed -i 's/-R19-build1\//-R20-build3\//' include/feeds.mk
-sed -i 's/^PKG_RELEASE:=1$/PKG_RELEASE:=5/' package/xwrt-home/Makefile
+sed -i 's/^PKG_RELEASE:=1$/PKG_RELEASE:=6/' package/xwrt-home/Makefile
 printf '20\n' > "$home/etc/xwrt-ota-revision"
-printf '4\n' > "$home/etc/xwrt-ota-build"
+printf '5\n' > "$home/etc/xwrt-ota-build"
 ota="$here/../../be10000/ota"
 install -m 755 "$ota/xwrt-ota" "$home/usr/libexec/xwrt-ota"
 install -m 644 "$ota/ota.js" "$home/www/luci-static/resources/xwrt/ota.js"

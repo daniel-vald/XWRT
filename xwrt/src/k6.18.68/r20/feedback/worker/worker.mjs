@@ -123,10 +123,11 @@ function loadVerification() {
         sitekey: '${env.TURNSTILE_SITE_KEY}',
         action: 'xwrt_feedback',
         language: '${lang}',
-        size: 'flexible',
         callback: reply,
         'error-callback': () => reply(null),
         'expired-callback': () => reply(null),
+        'timeout-callback': () => reply(null),
+        'unsupported-callback': () => reply(null),
     });
 }
 </script>
