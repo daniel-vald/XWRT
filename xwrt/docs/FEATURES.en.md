@@ -37,7 +37,7 @@ For a static WAN address or a VLAN uplink, select the port in **Network → Inte
 | **Terminal and packages** | ttyd runs inside an authenticated LuCI session with a separate system login. zsh has history and suggestions, and ash tracks its own history. Dropbear supports Ed25519 and SFTP through openssh-sftp-server. Packages use APK and signed OpenWrt feeds. |
 | **Interface** | XWRT branding on Bootstrap, additional Russian translations, a port overview and client names. LuCI reloads its menu on page load. Fixes close unused ubus connections and monitor rpcd health. |
 | **Temperature** | Status → Overview shows CPU, Ethernet and available Wi-Fi temperature readings below CPU load. |
-| **Feedback** | The **Write to the developer** link at the bottom of the LuCI page opens a feedback form. Enter your name, an email address for replies, a subject and your message. The bot sends your feedback and a ZIP archive of the logs you select to the developer’s Telegram group. We recommend keeping your message to 500 characters or fewer. |
+| **Feedback** | The **Write to the developer** link at the bottom of the LuCI page opens a feedback form. Enter your name, an email address for replies, a subject and your message. Your message and a ZIP archive of the logs you select will be sent to the developer’s Telegram group. We recommend keeping your message to 500 characters or fewer. |
 
 ## Boot and updates
 
