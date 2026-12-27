@@ -226,11 +226,11 @@ async function deliver(data, env, fetcher, pause) {
         { type: 'blockquote', offset: 0, length: title.length },
         { type: 'bold', offset: 0, length: title.length },
     ];
-    const subject = data.subject.trim();
+    const subjectLabel = russian ? 'Тема' : 'Subject';
     const fields = [
         [russian ? 'Имя' : 'Name', data.name.trim()],
         ['Email', data.email],
-        [russian ? 'Тема' : 'Subject', subject === targetRelease ? subject.replace(' R20', '\u00a0R20') : subject],
+        [subjectLabel, data.subject.trim()],
         [russian ? 'Сообщение' : 'Message', ''],
     ];
     for (const [label, value] of fields) {
@@ -253,7 +253,12 @@ async function deliver(data, env, fetcher, pause) {
         files.unshift({ name: 'message.txt', contents: header + message + '\n' });
     }
     const part = russian ? 'Часть' : 'Part';
-    const caption = header + parts[0] + (parts.length > 1 ? '\n\n' + part + ' 1/' + parts.length : '');
+    const subjectPrefix = '\n' + subjectLabel + ':';
+    const captionHeader = header.replace(
+        subjectPrefix + ' ' + targetRelease + '\n',
+        subjectPrefix + '\u2009' + targetRelease.replaceAll(' ', '\u202f') + '\n',
+    );
+    const caption = captionHeader + parts[0] + (parts.length > 1 ? '\n\n' + part + ' 1/' + parts.length : '');
     files.unshift({
         name: 'release.txt',
         contents: 'Target: ' + targetRelease + '\nRunning release: ' + targetRelease + '\nCollected: ' +
