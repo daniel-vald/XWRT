@@ -1,0 +1,174 @@
+spi: qpic-snand: verify erased codewords after a BCH read failure
+
+--- a/drivers/spi/spi-qpic-snand.c
++++ b/drivers/spi/spi-qpic-snand.c
+@@ -590,13 +590,11 @@
+ 	return 0;
+ }
+ 
+-static int qcom_spi_read_last_cw(struct qcom_nand_controller *snandc,
+-				 const struct spi_mem_op *op)
++static int qcom_spi_read_raw_codeword(struct qcom_nand_controller *snandc,
++				      int cw)
+ {
+ 	struct qpic_ecc *ecc_cfg = snandc->qspi->ecc;
+-	struct mtd_info *mtd = snandc->qspi->mtd;
+-	int size, ret = 0;
+-	int col,  bbpos;
++	int size, ret, col;
+ 	u32 cfg0, cfg1, ecc_bch_cfg;
+ 	u32 num_cw = snandc->qspi->num_cw;
+ 
+@@ -604,7 +602,7 @@
+ 	qcom_clear_read_regs(snandc);
+ 
+ 	size = ecc_cfg->cw_size;
+-	col = ecc_cfg->cw_size * (num_cw - 1);
++	col = ecc_cfg->cw_size * cw;
+ 
+ 	memset(snandc->data_buffer, 0xff, size);
+ 	snandc->regs->addr0 = (snandc->qspi->addr1 | cpu_to_le32(col));
+@@ -615,7 +613,9 @@
+ 	cfg1 = ecc_cfg->cfg1_raw;
+ 	ecc_bch_cfg = ECC_CFG_ECC_DISABLE;
+ 
+-	snandc->regs->cmd = snandc->qspi->cmd;
++	/* A single raw codeword uses the last-codeword locations. */
++	snandc->regs->cmd = cpu_to_le32(PAGE_ACC | LAST_PAGE | SPI_TRANSFER_MODE_x1 |
++				       SPI_WP | SPI_HOLD | OP_PAGE_READ);
+ 	snandc->regs->cfg0 = cpu_to_le32(cfg0);
+ 	snandc->regs->cfg1 = cpu_to_le32(cfg1);
+ 	snandc->regs->ecc_bch_cfg = cpu_to_le32(ecc_bch_cfg);
+@@ -629,11 +629,22 @@
+ 
+ 	ret = qcom_submit_descs(snandc);
+ 	if (ret) {
+-		dev_err(snandc->dev, "failed to read last cw\n");
++		dev_err(snandc->dev, "failed to read raw cw %d\n", cw);
+ 		return ret;
+ 	}
+ 
+-	ret = qcom_spi_check_raw_flash_errors(snandc, 1);
++	return qcom_spi_check_raw_flash_errors(snandc, 1);
++}
++
++static int qcom_spi_read_last_cw(struct qcom_nand_controller *snandc,
++				 const struct spi_mem_op *op)
++{
++	struct qpic_ecc *ecc_cfg = snandc->qspi->ecc;
++	struct mtd_info *mtd = snandc->qspi->mtd;
++	int bbpos, ret;
++	u32 num_cw = snandc->qspi->num_cw;
++
++	ret = qcom_spi_read_raw_codeword(snandc, num_cw - 1);
+ 	if (ret)
+ 		return ret;
+ 
+@@ -653,10 +664,47 @@
+ 
+ 	memcpy(op->data.buf.in, snandc->data_buffer + bbpos, op->data.nbytes);
+ 
++	return 0;
++}
++
++static int qcom_spi_recover_erased_cw(struct qcom_nand_controller *snandc,
++				      u8 *data, u8 *oob, int cw)
++{
++	struct qpic_ecc *cfg = snandc->qspi->ecc;
++	struct mtd_info *mtd = snandc->qspi->mtd;
++	int num_cw = snandc->qspi->num_cw;
++	int data1 = mtd->writesize - cfg->cw_size * (num_cw - 1);
++	int oob_data = cw == num_cw - 1 ? num_cw * 4 : 0;
++	int data_size = cfg->cw_data - oob_data;
++	u8 *raw = snandc->data_buffer;
++	int ret;
++
++	ret = qcom_spi_read_raw_codeword(snandc, cw);
++	if (ret)
++		return ret;
++
++	/*
++	 * QPIC splits the protected bytes around the bad-block marker.
++	 * The second part holds the remaining data, free OOB in the last
++	 * codeword, and BCH bytes. Spare bytes are outside the ECC span.
++	 */
++	ret = nand_check_erased_ecc_chunk(raw, data1, raw + data1 + cfg->bbm_size,
++					 cfg->cw_data - data1 + cfg->ecc_bytes_hw,
++					 NULL, 0, cfg->strength);
++	if (ret < 0)
++		return ret;
++
++	if (data)
++		memset(data + cw * cfg->cw_data, 0xff, data_size);
++	if (oob)
++		memset(oob + cw * cfg->bytes + cfg->bbm_size, 0xff,
++		       oob_data + cfg->ecc_bytes_hw);
++
+ 	return ret;
+ }
+ 
+-static int qcom_spi_check_error(struct qcom_nand_controller *snandc)
++static int qcom_spi_check_error(struct qcom_nand_controller *snandc,
++				 u8 *data, u8 *oob)
+ {
+ 	struct snandc_read_status *buf;
+ 	struct qpic_ecc *ecc_cfg = snandc->qspi->ecc;
+@@ -678,7 +726,9 @@
+ 		buffer = le32_to_cpu(buf->snandc_buffer);
+ 		erased_cw = le32_to_cpu(buf->snandc_erased_cw);
+ 
+-		if ((flash & FS_OP_ERR) && (buffer & BS_UNCORRECTABLE_BIT)) {
++		if (flash & FS_MPU_ERR) {
++			flash_op_err = true;
++		} else if ((flash & FS_OP_ERR) && (buffer & BS_UNCORRECTABLE_BIT)) {
+ 			if (ecc_cfg->bch_enabled)
+ 				erased = (erased_cw & ERASED_CW) == ERASED_CW;
+ 			else
+@@ -715,10 +765,25 @@
+ 	if (flash_op_err)
+ 		return -EIO;
+ 
+-	if (!uncorrectable_cws)
+-		snandc->qspi->ecc_stats.bitflips = max_bitflips;
+-	else
+-		snandc->qspi->ecc_stats.failed++;
++	for (i = 0; i < num_cw; i++) {
++		int ret;
++
++		if (!(uncorrectable_cws & BIT(i)))
++			continue;
++
++		ret = qcom_spi_recover_erased_cw(snandc, data, oob, i);
++		if (ret == -EBADMSG) {
++			snandc->qspi->ecc_stats.failed++;
++			continue;
++		}
++		if (ret < 0)
++			return ret;
++
++		snandc->qspi->ecc_stats.corrected += ret;
++		max_bitflips = max_t(unsigned int, max_bitflips, ret);
++	}
++
++	snandc->qspi->ecc_stats.bitflips = max_bitflips;
+ 
+ 	return 0;
+ }
+@@ -927,7 +992,7 @@
+ 		return ret;
+ 	}
+ 
+-	return qcom_spi_check_error(snandc);
++	return qcom_spi_check_error(snandc, op->data.buf.in, snandc->qspi->oob_buf);
+ }
+ 
+ static int qcom_spi_read_page_oob(struct qcom_nand_controller *snandc,
+@@ -1004,7 +1069,7 @@
+ 		return ret;
+ 	}
+ 
+-	return qcom_spi_check_error(snandc);
++	return qcom_spi_check_error(snandc, NULL, op->data.buf.in);
+ }
+ 
+ static int qcom_spi_read_page(struct qcom_nand_controller *snandc,

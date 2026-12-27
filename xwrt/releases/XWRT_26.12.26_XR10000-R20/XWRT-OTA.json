@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "board": "xiaomi,be10000",
+  "variant": "public",
+  "version": "26.12.26_XR10000",
+  "revision": 20,
+  "build": 2,
+  "archive_size": 68508619,
+  "archive_sha256": "fdfdc5168d3082a65a3c6e166dd2501cf7fc87d804cddded7909e07e8674637b",
+  "image_size": 68547416,
+  "image_sha256": "64def5c15bc147cce18fc9e83a9a56e05bb532e12b46015c86d8825d745535ae",
+  "changes": {
+    "ru": [
+      "В LuCI добавлена отправка обращения и выбранных журналов разработчику через Telegram. Длинные обращения приходят пронумерованными частями.",
+      "В обзоре LuCI показывается температура CPU, 10G Ethernet и доступных датчиков Wi-Fi.",
+      "В драйвере Qualcomm QPIC добавлена проверка почти стёртых страниц при ошибке ECC. UBI и ubihealthd сообщают о неподдающихся коррекции чтениях.",
+      "На неподдерживаемых PPPoE-путях PPE оставляет обработку программному маршруту.",
+      "Обновлены Python 3.14.11, BusyBox, wifi-scripts и отдельные компоненты LuCI. RAM-образ для восстановления собран без OpenClash, Mihomo и AdGuard Home."
+    ],
+    "en": [
+      "LuCI can send a feedback report and selected logs to the developer via Telegram. Long reports arrive in numbered parts.",
+      "LuCI Overview shows CPU, 10G Ethernet, and available Wi-Fi temperatures.",
+      "The Qualcomm QPIC driver checks nearly erased codewords after ECC errors. UBI and ubihealthd report uncorrectable reads.",
+      "PPE falls back to software processing for unsupported PPPoE paths.",
+      "Updated Python to 3.14.11 and refreshed BusyBox, wifi-scripts, and selected LuCI components. The RAM recovery image omits OpenClash, Mihomo, and AdGuard Home."
+    ]
+  }
+}

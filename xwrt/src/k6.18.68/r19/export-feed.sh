@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 set -euo pipefail
 
-if [[ $# != 2 ]]; then
-    echo "Usage: $0 BUILT_OPENWRT_TREE NEW_PAGES_DIRECTORY" >&2
+if (( $# < 2 || $# > 3 )); then
+    echo "Usage: $0 BUILT_OPENWRT_TREE NEW_PAGES_DIRECTORY [RELEASE_DIRECTORY]" >&2
     exit 2
 fi
 
@@ -17,7 +17,12 @@ if [[ ! $abi =~ ^(6\.18\.71)~([0-9a-f]{32})-r([0-9]+)$ ]]; then
     exit 1
 fi
 directory=${BASH_REMATCH[1]}-${BASH_REMATCH[3]}-${BASH_REMATCH[2]}
-relative=targets/qualcommbe/ipq95xx/kmods/XWRT_26.12.26_XR10000-R19-build1/$directory
+release=${3:-XWRT_26.12.26_XR10000-R19-build1}
+if [[ ! $release =~ ^XWRT_[0-9.]+_XR10000-R[0-9]+-build[0-9]+$ ]]; then
+    echo "Invalid feed release directory: $release" >&2
+    exit 1
+fi
+relative=targets/qualcommbe/ipq95xx/kmods/$release/$directory
 dest=$pages/$relative
 rom=$tree/build_dir/target-aarch64_cortex-a53_musl/root-qualcommbe
 url=https://daniel-vald.github.io/XWRT/$relative/packages.adb

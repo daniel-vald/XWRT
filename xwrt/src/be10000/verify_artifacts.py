@@ -296,9 +296,8 @@ def verify_root(root, version=RELEASE):
             "Missing zsh autosuggestions")
     require(not re.search(r"(?im)squashfs-root/etc/rc\.d/S\d+(ddns|pppoe-server|pppoe-relay|xl2tpd|vsftpd)\s", listing),
             "An unused service is enabled at boot")
-    menu = get("www/luci-static/resources/menu-bootstrap.js")
-    require(not re.search(rb"https?://[^\s'\"]+/adguard-home/", menu, re.I),
-            "External AdGuard Home address in Bootstrap")
+    require(not re.search(rb"(?:vald\.fun|dvserver\.[a-z][a-z0-9-]+)", get("www/luci-static/resources/menu-bootstrap.js"), re.I),
+            "Owner-specific AdGuard Home address in Bootstrap")
     require(b"admin/services/openclash" not in get("www/luci-static/resources/menu-bootstrap.js"),
             "Expected OpenClash to navigate in the same tab")
     require(b"xwrt-ttyd.locations" not in get("etc/nginx/conf.d/luci.locations"),
@@ -465,6 +464,36 @@ def verify_product(paths, get, version, public_wifi=False):
                     f"Missing r83 radio package {package.decode()}")
 
 
+def verify_r20_feedback(get):
+    resources = "www/luci-static/resources"
+    paths = {
+        f"{resources}/xwrt/feedback.js": (b"xwrt-feedback.xwrt-relay.workers.dev", b"verifySender"),
+        f"{resources}/view/status/include/10_system.js": (b"feedback.temperatureRow",),
+        "usr/share/ucode/luci/template/themes/bootstrap/footer.ut": (b"xwrt-feedback-link",),
+        "usr/share/ucode/xwrt_feedback.uc": (b"/sbin/logread", b"verification_failed", b"application/json"),
+        "usr/share/luci/menu.d/xwrt-feedback.json": (b"admin/xwrt-feedback/send", b'"post": true'),
+        "etc/xwrt-ota-revision": (b"20\n",),
+    }
+    for path, markers in paths.items():
+        contents = get(path)
+        require(all(marker in contents for marker in markers), f"Missing R20 feedback component in {path}")
+        require(not re.search(rb"mailto:|\.eml\b|Authorization: Bearer|[0-9]{6,}:[A-Za-z0-9_-]{20,}", contents),
+                f"Unexpected mail or relay credentials in {path}")
+
+
+def verify_r20_recovery(paths, get):
+    packages = set(re.findall(rb"^P:([^\n]+)", get("lib/apk/db/installed"), re.M))
+    excluded = {b"adguardhome", b"luci-app-openclash", b"mihomo", b"fail2ban", b"libpython3-3.14"}
+    require(not packages & excluded, "Unexpected service package in the R20 recovery root")
+    require(not any(re.search(rb"^(?:luci-app-)?(?:mi-?home|xiaomi-home|python3)(?:-|$)", package)
+                    for package in packages), "Unexpected MiHome or Python package in the R20 recovery root")
+    require({b"dropbear", b"kmod-fs-ext4", b"kmod-usb-storage", b"kmod-usb-storage-uas", b"ucert"} <= packages,
+            "Missing baseline recovery packages")
+    require(not any(path.startswith(("etc/openclash/", "opt/AdGuardHome/", "usr/share/openclash/"))
+                    for path in paths), "Unexpected OpenClash or AdGuard Home files in recovery")
+    require(get("etc/xwrt-ota-revision") == b"20\n", "Unexpected R20 recovery revision")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sysupgrade", type=Path)
@@ -474,6 +503,7 @@ def main():
     parser.add_argument("--hardware", action="store_true", help="Require the BE10000 fan and LED service")
     parser.add_argument("--product", action="store_true", help="Require the production LuCI views and RAM loader")
     parser.add_argument("--public-wifi", action="store_true", help="Check the public Wi-Fi defaults in the NAND ROM")
+    parser.add_argument("--r20", action="store_true", help="Check R20 feedback and the reduced recovery image")
     parser.add_argument("--ram-r6", action="store_true", help="Check the r6 LuCI and 6in4 parity in the RAM FIT")
     parser.add_argument("--kernel-version", default=KERNEL_VERSION, help="Expected NAND kernel version")
     parser.add_argument("--ram-kernel-version", help="Expected recovery kernel version if different from NAND")
@@ -481,8 +511,8 @@ def main():
     parser.add_argument("--ram-release-version", default=RELEASE, help="Expected version of the RAM recovery image")
     args = parser.parse_args()
     ram_kernel_version = args.ram_kernel_version or args.kernel_version
-    if (args.public_wifi or args.ram_r6) and not args.product:
-        parser.error("--public-wifi and --ram-r6 require --product")
+    if (args.public_wifi or args.ram_r6 or args.r20) and not args.product:
+        parser.error("--public-wifi, --ram-r6, and --r20 require --product")
     with tempfile.TemporaryDirectory(prefix="xwrt-verify-") as temporary:
         work = Path(temporary)
         version = unpack(args.sysupgrade, work)
@@ -537,6 +567,9 @@ def main():
                          for line in listing.splitlines() if "squashfs-root/" in line}
                 verify_product(paths, squashfs_file, version, args.public_wifi)
                 verify_product(initramfs, ram_file, args.ram_release_version)
+                if args.r20:
+                    verify_r20_feedback(squashfs_file)
+                    verify_r20_recovery(initramfs, ram_file)
                 if args.ram_r6:
                     verify_ram_r6(initramfs, ram_file, squashfs_file)
                 require(b"xwrt_extroot_upgrade && return" in squashfs_file("lib/preinit/80_mount_root"),

@@ -10,13 +10,15 @@ XWRT XR10000 images are for the **Xiaomi Router 10000 (RC01)**. Check the model 
 
 Open **System → Backup / Flash Firmware**. Under **Online update**, choose **Check for updates**. XWRT retrieves the manifest from [Latest on GitHub](https://github.com/daniel-vald/XWRT/releases/latest) and checks its signature, archive and image hashes, device model and compatibility with `sysupgrade -T`. Available updates display the release changes in Russian or English. After confirming installation, LuCI waits for the reboot and opens the home page.
 
+You can upgrade from R19 to R20 over the air and keep your settings. Both use version `26.12.26_XR10000`. The signed manifest identifies the revision.
+
 For a manual update, extract the ZIP, check `SHA256SUMS` and select the matching `.bin` under **Flash image**. LuCI has a separate section for uploading files. It stores them in `/tmp/xwrt-uploads/`.
 
 When keeping your settings, leave the USB extroot drive connected. The first boot prepares a new upper layer. After reboot, XWRT checks the ROM, root and USB build identifiers, USB UUID and service health. It removes the previous layer after these checks pass. If the drive is unavailable, the router boots from NAND and can resume the migration when you reconnect the same drive.
 
 Earlier R18 builds can upgrade directly to the latest build over OTA with the same version `26.12.22_XR10000`. The current build fixes TLS verification in APK and uclient-fetch and retains the rollback overlay cleanup fix for systems with OpenClash disabled in LuCI. Review overlays left by earlier upgrades separately.
 
-[Public release and SHA-256](../releases/XWRT_26.12.26_XR10000/README.en.md)
+[Public release and SHA-256](../releases/XWRT_26.12.26_XR10000-R20/README.en.md)
 
 ## First installation from MiWiFi
 
@@ -24,7 +26,7 @@ The RC01 kit is `XWRT_XR10000_STOCK_MIGRATION.zip`. It includes MIBIB, U-Boot, f
 
 The kit scripts use an existing administrative SSH session. They check the model and partition layout and back up the NAND. Web Recovery installs the factory image. Once factory is running, install compatible releases with the regular signed sysupgrade.
 
-[Migration kit sources](../src/stock-migration) · [Archive and checksum](../releases/XWRT_26.12.26_XR10000/README.en.md)
+[Migration kit sources](../src/stock-migration) · [Archive and checksum](../releases/XWRT_26.12.26_XR10000-R20/README.en.md)
 
 ## Diagnostic UART
 

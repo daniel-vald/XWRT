@@ -1,0 +1,13 @@
+ubi: preserve PEB read errors in UBI_IOCRPEB
+
+--- a/drivers/mtd/ubi/wl.c
++++ b/drivers/mtd/ubi/wl.c
+@@ -1620,8 +1620,6 @@
+ 
+ 		if (!err && !force)
+ 			err = -EUCLEAN;
+-	} else {
+-		err = 0;
+ 	}
+ 
+ out_resume:

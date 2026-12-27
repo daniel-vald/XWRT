@@ -1,0 +1,33 @@
+ubihealthd: report unreadable physical eraseblocks once per failure
+
+--- a/ubi-utils/ubihealthd.c
++++ b/ubi-utils/ubihealthd.c
+@@ -139,10 +139,11 @@
+ 	struct peb_state *ps = next_peb();
+ 
+ 	rc = ioctl(ubi_fd, UBI_IOCRPEB, &ps->pnum);
+-	if (!rc)
++	if (!rc) {
++		ps->last_errno = 0;
+ 		return 0;
+-	else
+-		rc = errno;
++	}
++	rc = errno;
+ 
+ 	switch (rc) {
+ 	case EINVAL: {
+@@ -162,6 +163,13 @@
+ 	case EAGAIN: {
+ 		if (ps->last_errno == rc)
+ 			dolog("Warning: PEB %i has bitflips, but cannot scrub!\n", ps->pnum);
++		break;
++	}
++	case EBADMSG:
++	case EIO: {
++		if (ps->last_errno != rc)
++			dolog("Warning: %s PEB %i read failed: %s (%i)\n",
++			      ubi_device, ps->pnum, strerror(rc), rc);
+ 		break;
+ 	}
+ 	case EUCLEAN: {

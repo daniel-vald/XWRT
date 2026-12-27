@@ -1,0 +1,16 @@
+net: ppe: fall back to software on unsupported PPPoE uplinks
+
+Adapted from ViKing (VIKINGYFY), ImmortalWrt donor 824a48b548324434c8787d07c1846d54b078c1c7.
+Preserve later resource, programming and teardown errors.
+
+--- a/drivers/net/ethernet/qualcomm/ppe/ppe_flowtable.c
++++ b/drivers/net/ethernet/qualcomm/ppe/ppe_flowtable.c
+@@ -1291,7 +1291,7 @@
+ 
+ 	ret = ppe_ft_pppoe_path(ppp_dev, &topo);
+ 	if (ret)
+-		return ret;
++		return ret == -EOPNOTSUPP ? 0 : ret;
+ 
+ 	mutex_lock(&ft->lock);
+ 	want.sid = topo.sid;

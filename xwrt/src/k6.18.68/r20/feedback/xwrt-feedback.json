@@ -1,0 +1,40 @@
+{
+    "admin/xwrt-feedback/temperatures": {
+        "action": {
+            "type": "function",
+            "module": "xwrt_feedback",
+            "function": "temperatures"
+        },
+        "depends": {
+            "acl": [
+                "luci-mod-status-index"
+            ]
+        }
+    },
+    "admin/xwrt-feedback/logs": {
+        "action": {
+            "type": "function",
+            "module": "xwrt_feedback",
+            "function": "logs",
+            "post": true
+        },
+        "depends": {
+            "acl": [
+                "luci-mod-status-logs"
+            ]
+        }
+    },
+    "admin/xwrt-feedback/send": {
+        "action": {
+            "type": "function",
+            "module": "xwrt_feedback",
+            "function": "send",
+            "post": true
+        },
+        "depends": {
+            "acl": [
+                "luci-mod-status-logs"
+            ]
+        }
+    }
+}
