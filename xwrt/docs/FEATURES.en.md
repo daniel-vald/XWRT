@@ -36,14 +36,13 @@ For a static WAN address or a VLAN uplink, select the port in **Network → Inte
 | **Applications** | AdGuard Home, OpenClash with Mihomo, DDNS, Fail2ban, UPnP IGD, NAT-PMP and PCP. The image includes PPPoE Server, PPPoE Relay, L2TP and FTPS. Local dashboards open in separate tabs. |
 | **Terminal and packages** | ttyd runs inside an authenticated LuCI session with a separate system login. zsh has history and suggestions, and ash tracks its own history. Dropbear supports Ed25519 and SFTP through openssh-sftp-server. Packages use APK and signed OpenWrt feeds. |
 | **Interface** | XWRT branding on Bootstrap, additional Russian translations, a port overview and client names. LuCI reloads its menu on page load. Fixes close unused ubus connections and monitor rpcd health. |
-| **Temperature** | Status → Overview shows CPU, 10G Ethernet and available Wi-Fi sensor readings. |
-| **Feedback** | The LuCI footer opens a form that sends a name, e-mail, subject, message and selected logs via Telegram. Long reports arrive in numbered parts. |
+| **Temperature** | Status → Overview shows CPU, Ethernet and available Wi-Fi temperature readings below CPU load. |
+| **Feedback** | The **Write to the developer** link at the bottom of the LuCI page opens a feedback form. Enter your name, an email address for replies, a subject and your message. The bot sends your feedback and a ZIP archive of the logs you select to the developer’s Telegram group. We recommend keeping your message to 500 characters or fewer. |
 
-## Boot and recovery
+## Boot and updates
 
 - **NAND and UBI.** Identical `ubi.mtd` parameters no longer attach the same partition twice. The initramfs XZ settings were corrected. QPIC checks nearly erased codewords after ECC errors. Sysupgrade verifies the device model, image and signature.
 - **USB 3.0 and extroot.** A new firmware creates a fresh upper layer, migrates settings and keeps the previous layer until boot verification succeeds. The migration can recover the UUID mapping from saved configuration.
-- **RAM FIT.** The lightweight diagnostic image includes Ethernet, SSH and USB, uses a RAM overlay and protects MTD from writes. For kexec, compatible kernels hand off secondary CPUs and restore the RPM/GLINK channel state.
 - **MiWiFi.** The RC01 kit has its own MIBIB, U-Boot and factory image. U-Boot Web Recovery verifies the factory SHA-256 and checks the partition layout before writing.
 
 [Installation and updates](INSTALL.en.md) · [Code and firmware origins](SOURCES.en.md)

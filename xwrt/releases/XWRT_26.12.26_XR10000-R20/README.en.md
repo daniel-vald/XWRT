@@ -5,25 +5,14 @@
 Release for Xiaomi Router 10000 (RC01).
 [Download R20](https://github.com/daniel-vald/XWRT/releases/tag/XWRT_26.12.26_XR10000-R20) · [Installation and updates](https://github.com/daniel-vald/XWRT/blob/main/xwrt/docs/INSTALL.en.md)
 
-## LuCI
+## LuCI and feedback
+- The **Write to the developer** link at the bottom of the LuCI page opens a feedback form. Enter your name, an email address for replies, a subject and your message. The bot sends your feedback and a ZIP archive of the logs you select to the developer’s Telegram group. We recommend keeping your message to 500 characters or fewer.
+- In **Status → Overview**, the row below CPU load shows temperature readings for the CPU, Ethernet and Wi-Fi radios with available sensors.
 
-- The footer links to a feedback form that sends the name, e-mail, subject,
-  message and `26.12.26_XR10000_feedback.zip` with selected logs via Telegram. The bot splits long reports into numbered parts.
-- Overview shows the CPU, 10G Ethernet, and available Wi-Fi radio
-  temperatures below CPU load.
-- Use `logread` to read the system log. The `/tmp/system.log` placeholder
-  in settings points to an optional temporary log file.
-
-## NAND and packages
-
-- The QPIC driver checks nearly erased codewords after ECC errors. When
-  a read cannot be corrected, UBI diagnostics report the eraseblock and error.
-- PPE falls back to software processing for unsupported PPPoE paths.
-- Updated Python to 3.14.11 and refreshed BusyBox, wifi-scripts, U-Boot
-  tools, and selected LuCI components. Additional kernel modules are available from the signed APK feed for this release's ABI.
-
-## Updating from R19
-
-Open **System → Backup / Flash Firmware** and select **Check for updates**. LuCI will offer R20 for version `26.12.26_XR10000`. Keep your USB extroot drive connected during the upgrade.
+## NAND, networking and packages
+- After an ECC error, the Qualcomm QPIC driver checks for nearly erased areas of NAND. If the error cannot be corrected, UBI logs the block number and the cause of the failure.
+- The router handles PPPoE traffic in software when PPE cannot accelerate the connection.
+- Updated Python to 3.14.11, along with BusyBox, wifi-scripts, rpcd-mod-luci and U-Boot tools.
+- Additional kernel modules for R20 are available from the signed APK repository.
 
 [Checksums](SHA256SUMS)
