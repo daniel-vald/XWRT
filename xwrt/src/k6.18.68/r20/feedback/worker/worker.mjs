@@ -222,29 +222,37 @@ async function deliver(data, env, fetcher, pause) {
     const russian = data.lang === 'ru';
     const title = russian ? 'Обратная связь' : 'Feedback';
     let header = title + '\n';
+    let captionHeader = header;
     const entities = [
         { type: 'blockquote', offset: 0, length: title.length },
         { type: 'bold', offset: 0, length: title.length },
     ];
-    const subjectLabel = russian ? 'Тема' : 'Subject';
+    const subject = data.subject.trim();
     const fields = [
-        [russian ? 'Имя' : 'Name', data.name.trim()],
-        ['Email', data.email],
-        [subjectLabel, data.subject.trim()],
-        [russian ? 'Сообщение' : 'Message', ''],
+        [russian ? 'Имя' : 'Name', data.name.trim(), true],
+        ['Email', data.email, false],
+        [russian ? 'Тема' : 'Subject', subject, subject === targetRelease],
     ];
-    for (const [label, value] of fields) {
-        entities.push({ type: 'bold', offset: header.length, length: label.length + 1 });
-        header += label + ': ';
+    for (const [label, value, keepTogether] of fields) {
+        const prefix = label + ':';
+        entities.push({ type: 'bold', offset: captionHeader.length, length: prefix.length });
+        header += prefix + ' ' + value + '\n';
+        captionHeader += prefix + (keepTogether ? '\u2009' : ' ');
         if (label === 'Email')
-            entities.push({ type: 'email', offset: header.length, length: value.length });
-        if (value)
-            header += value + '\n';
+            entities.push({ type: 'email', offset: captionHeader.length, length: value.length });
+        const captionValue = keepTogether
+            ? value.replace(/[\s\u0085]/g, '\u202f').replaceAll('-', '\u2011')
+            : value;
+        captionHeader += captionValue + '\n';
     }
+    const messageLabel = russian ? 'Сообщение:' : 'Message:';
+    entities.push({ type: 'bold', offset: captionHeader.length, length: messageLabel.length });
+    header += messageLabel + '\n';
+    captionHeader += messageLabel + '\n';
 
     const parts = [message];
-    if (header.length + message.length > 1024) {
-        parts[0] = firstFragment(message, 1024 - header.length - 32);
+    if (captionHeader.length + message.length > 1024) {
+        parts[0] = firstFragment(message, 1024 - captionHeader.length - 32);
         for (let rest = message.slice(parts[0].length); rest;) {
             const fragment = firstFragment(rest, 4080);
             parts.push(fragment);
@@ -253,11 +261,6 @@ async function deliver(data, env, fetcher, pause) {
         files.unshift({ name: 'message.txt', contents: header + message + '\n' });
     }
     const part = russian ? 'Часть' : 'Part';
-    const subjectPrefix = '\n' + subjectLabel + ':';
-    const captionHeader = header.replace(
-        subjectPrefix + ' ' + targetRelease + '\n',
-        subjectPrefix + '\u2009' + targetRelease.replaceAll(' ', '\u202f') + '\n',
-    );
     const caption = captionHeader + parts[0] + (parts.length > 1 ? '\n\n' + part + ' 1/' + parts.length : '');
     files.unshift({
         name: 'release.txt',

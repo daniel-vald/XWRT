@@ -7,6 +7,7 @@ const targetRelease = 'XWRT ' + releaseVersion.replace('_', ' ') + ' R20';
 const feedbackFilename = releaseVersion + '_feedback.zip';
 const relayOrigin = 'https://xwrt-feedback.xwrt-relay.workers.dev';
 const emailStorageKey = 'xwrt-feedback-email';
+const nameStorageKey = 'xwrt-feedback-name';
 const encoder = new TextEncoder();
 const dialogStyles = `
 .modal.xwrt-feedback-dialog,
@@ -141,17 +142,14 @@ function language() {
     return /^ru(?:[-_]|$)/i.test(document.documentElement.lang) ? russian : english;
 }
 
-function savedEmail() {
-    try { return localStorage.getItem(emailStorageKey) ?? ''; }
+function savedContact(key) {
+    try { return localStorage.getItem(key) ?? ''; }
     catch (error) { return ''; }
 }
 
-function rememberEmail(email) {
+function rememberContact(key, value) {
     try {
-        if (email)
-            localStorage.setItem(emailStorageKey, email);
-        else
-            localStorage.removeItem(emailStorageKey);
+        localStorage.setItem(key, value);
     } catch (error) {
         // Sending works without browser storage.
     }
@@ -233,9 +231,10 @@ function button(label, type, callback) {
 function showFeedback(trigger) {
     const t = language();
     const email = E('input', { id: 'xwrt-feedback-email', type: 'email', autocomplete: 'email',
-        spellcheck: 'false', maxlength: 254, style: 'width:100%;margin-top:.25rem', value: savedEmail() });
+        spellcheck: 'false', maxlength: 254, style: 'width:100%;margin-top:.25rem',
+        value: savedContact(emailStorageKey) });
     const name = E('input', { id: 'xwrt-feedback-name', type: 'text', autocomplete: 'name',
-        maxlength: 100, style: 'width:100%;margin-top:.25rem' });
+        maxlength: 100, style: 'width:100%;margin-top:.25rem', value: savedContact(nameStorageKey) });
     const subject = E('input', { id: 'xwrt-feedback-subject', type: 'text', maxlength: 130,
         style: 'width:100%;margin-top:.25rem', value: targetRelease });
     const body = E('textarea', { id: 'xwrt-feedback-message', rows: 7, maxlength: 24000,
@@ -247,6 +246,12 @@ function showFeedback(trigger) {
     const status = E('p', { role: 'status', 'aria-live': 'polite', style: 'margin-bottom:.5rem' });
     const close = new AbortController();
     const currentSubject = () => subject.value.trim() || targetRelease;
+
+    function dismiss() {
+        close.abort();
+        ui.hideModal();
+        trigger.blur();
+    }
 
     function feedbackParams() {
         const params = new URLSearchParams({ token: L.env.token });
@@ -355,16 +360,15 @@ function showFeedback(trigger) {
             });
             const result = await response.json();
             if (response.ok && result.ok === true) {
-                rememberEmail(from);
+                rememberContact(emailStorageKey, report.email);
+                rememberContact(nameStorageKey, report.name);
                 if (!close.signal.aborted && status.isConnected) {
                     const dialog = ui.showModal(t.sent, [], 'xwrt-feedback-success');
                     const heading = dialog.firstElementChild;
                     window.setTimeout(() => {
                         if (dialog.firstElementChild === heading &&
-                            document.body.classList.contains('modal-overlay-active')) {
-                            ui.hideModal();
-                            trigger.focus({ preventScroll: true });
-                        }
+                            document.body.classList.contains('modal-overlay-active'))
+                            dismiss();
                     }, 2000);
                 }
                 return;
@@ -409,11 +413,10 @@ function showFeedback(trigger) {
 
     const archiveButton = button(t.archive, 'neutral', prepare);
     const sendButton = button(t.send, 'positive', send);
+    const closeButton = button(t.cancel, 'neutral', dismiss);
+    closeButton.setAttribute('data-modal-cancel', '');
     const footer = E('div', { class: 'button-row xwrt-feedback-actions' }, [
-        button(t.cancel, 'neutral', () => {
-            close.abort();
-            ui.hideModal();
-        }),
+        closeButton,
         E('div', { class: 'xwrt-feedback-actions-end' }, [archiveButton, sendButton]),
     ]);
     ui.showModal(t.link, [
