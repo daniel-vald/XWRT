@@ -19,7 +19,7 @@
 | **USB extroot and recovery** | XWRT migrates settings on USB and keeps the backup overlay until the new system boots successfully. A separate RC01 kit is available for migration from MiWiFi. |
 | **Device controls** | Join Wi-Fi via NFC and configure cooling, RGB, front-panel lights and port indicators. Ethernet speed and duplex settings are available. |
 | **Overview and diagnostics** | Shows CPU, Ethernet and available Wi-Fi temperatures. Run `xwrt-usb-status` to inspect USB ports and extroot. LuCI can also upload files to a temporary directory. |
-| **Feedback** | Use the link at the bottom of the LuCI page to contact the developer’s Telegram group. You can download the ZIP and review the selected logs before sending. |
+| **Feedback** | Use the link at the bottom of the LuCI page to contact the developer on Telegram. You can download the ZIP and review the selected logs before sending. |
 | **Packages and services** | Includes AdGuard Home, OpenClash with Mihomo, DDNS and Fail2ban. Includes WireGuard and USB UAS. A signed APK feed provides exFAT, NTFS3, BBR and USB networking drivers. |
 
 ## Installation

@@ -71,18 +71,10 @@ async function verify(env, fetcher) {
         telegram(env, 'getChat', { chat_id: env.TELEGRAM_CHAT_ID }, fetcher),
     ]);
     if (bot.username?.toLowerCase() !== 'xwrt_bot' ||
-        !['group', 'supergroup'].includes(chat.type) ||
-        String(chat.id) !== env.TELEGRAM_CHAT_ID)
+        chat.type !== 'private' || String(chat.id) !== env.TELEGRAM_CHAT_ID)
         return fail(502, 'telegram_destination');
 
-    const member = await telegram(env, 'getChatMember', { chat_id: chat.id, user_id: bot.id }, fetcher);
-    if (!['creator', 'administrator', 'member'].includes(member.status))
-        return fail(502, 'telegram_membership');
-    if (member.status === 'member' &&
-        (chat.permissions?.can_send_messages === false || chat.permissions?.can_send_documents === false))
-        return fail(502, 'telegram_permissions');
-
-    return json(200, { ok: true, bot: bot.username, group: chat.title, type: chat.type, chatId: String(chat.id) });
+    return json(200, { ok: true, bot: bot.username, type: chat.type });
 }
 
 async function readPayload(request) {
@@ -302,7 +294,7 @@ export async function handle(request, env, fetcher = (url, options) => fetch(url
         return fail(404, 'not_found');
     if (verifying && (!env.FEEDBACK_RELAY_SECRET || !authorized(request, env.FEEDBACK_RELAY_SECRET)))
         return fail(401, 'unauthorized');
-    if (!env.TELEGRAM_BOT_TOKEN || !/^-\d+$/.test(env.TELEGRAM_CHAT_ID ?? ''))
+    if (!env.TELEGRAM_BOT_TOKEN || !/^[1-9]\d{0,15}$/.test(env.TELEGRAM_CHAT_ID ?? ''))
         return fail(503, 'unconfigured');
 
     try {
