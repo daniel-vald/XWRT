@@ -64,8 +64,8 @@ async function install(offer) {
 async function download(offer) {
 	const title = t('Downloading firmware…', 'Загрузка прошивки…');
 	ui.showModal(title, [
-		E('p', { class: 'spinning' }, t('The router is downloading and verifying the firmware. On a slow connection, the download can take up to an hour.',
-			'Роутер загружает и проверяет прошивку. При медленном соединении загрузка может занять до часа.'))
+		E('p', { class: 'spinning' }, t('The router is downloading and verifying the firmware. On a slow connection, the download can take a long time.',
+			'Роутер загружает и проверяет прошивку. При медленном соединении загрузка может занять длительное время.'))
 	]);
 	try {
 		await call('prepare', offer.sha256);
