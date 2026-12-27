@@ -10,7 +10,7 @@
 
 [`SHA256SUMS`](SHA256SUMS) закрепляет обе версии MiWiFi, R17 и RAM FIT. [APK.SHA256SUMS](APK.SHA256SUMS) закрепляет пять пересобранных пакетов. Для R18 используется RAM FIT `recovery.itb` от R17. Подписанный вход R17 хранится как `r17-base.bin`. В `base/` закреплены [входы для воспроизведения базовой сборки](base/README.md). [Скрипт пересборки](../../src/k6.18.68/r18/repack.py).
 
-Сборочные архивы единой публичной инструкции R18 находятся в отдельной ветке [build-inputs](https://github.com/daniel-vald/XWRT/tree/40521ceb0b679150d7dd8db7ec60789bb1520d30/R18). [BUILD_INPUTS.SHA256](BUILD_INPUTS.SHA256) закрепляет два архива. Сценарий `prepare_source.sh` размещает входы в рабочем каталоге `inputs/`, включая `openwrt-0e2b0b68295c.patch` из основного ZIP. Ядро, APK и оба FIT собираются из закреплённых исходников, архивов приложений и BDF Xiaomi. [Инструкция для чистого клона GitHub](https://github.com/daniel-vald/XWRT/blob/main/xwrt/docs/BUILD.md).
+Сборочные архивы R18 находятся в ветке [build-inputs](https://github.com/daniel-vald/XWRT/tree/40521ceb0b679150d7dd8db7ec60789bb1520d30/R18). [BUILD_INPUTS.SHA256](BUILD_INPUTS.SHA256) закрепляет два архива. Сценарий `prepare_source.sh` размещает входы в рабочем каталоге `inputs/`, включая `openwrt-0e2b0b68295c.patch` из основного ZIP. Ядро, APK и оба FIT собираются из закреплённых исходников, архивов приложений и BDF Xiaomi. [Историческая инструкция R18](https://github.com/daniel-vald/XWRT/blob/272ad0a436860797174b3e6bf98558d6fc121b0e/xwrt/docs/BUILD.md).
 
 К исходным входам R18 добавлен архив
 `XWRT_26.12.22_XR10000-R18-build3-inputs.zip` с AdGuard Home 1.0.3

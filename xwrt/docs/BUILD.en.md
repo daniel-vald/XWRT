@@ -1,21 +1,18 @@
-# Building XWRT 26.12.22 XR10000 R18
+# Building XWRT 26.12.26 XR10000
 
 [Русский](BUILD.md) · **English**
 
-XWRT uses the `qualcommbe/ipq95xx` target, the `DEVICE_xiaomi_be10000` profile, AArch64 Cortex-A53 and Linux 6.18.68. Packages use APK and this build's kernel ABI.
+For Xiaomi Router 10000 (BE10000 RC01). The OpenWrt target is `qualcommbe/ipq95xx`, the device profile is `DEVICE_xiaomi_be10000` and the kernel is Linux 6.18.71 LTS. The script builds a sysupgrade image and a RAM recovery FIT.
 
-| Input | Location |
+| Component | Source |
 | --- | --- |
-| Pinned OpenWrt, feeds, Linux and board revisions | [Sources and licenses](SOURCES.en.md) |
-| DTS, PPE integration, ath12k and SFP | [Board sources](../sources/be10000), [board patches](../src/be10000), [Linux 6.18.68 series](../src/k6.18.68) |
-| XWRT tools and applications | [Auto WAN](../src/be10000/autowan), [NFC](../src/be10000/nfc), [indicators](../src/be10000/leds), [OTA](../src/be10000/ota), [LuCI and services](../src/be10000/product-root) |
-| Configuration and hashes | [XWRT configuration](../sources/xr10000-26.12.22/base/BUILD.config), [APK](../sources/xr10000-26.12.22/base/APK.SHA256SUMS), [input images](../sources/xr10000-26.12.22/base/SHA256SUMS), [application archives](../sources/xr10000-26.12.22/base/APPLICATIONS.SHA256) |
-
-This guide was validated for R18. Use the [pinned source revision](https://github.com/daniel-vald/XWRT/tree/272ad0a436860797174b3e6bf98558d6fc121b0e) and [two input archives on the build-inputs branch](https://github.com/daniel-vald/XWRT/tree/40521ceb0b679150d7dd8db7ec60789bb1520d30/R18).
+| OpenWrt, kernel, feeds and board code | [Sources and licenses](SOURCES.en.md) |
+| Build recipe and image checks | [Build script](../src/build-from-source.sh) · [Image verification](../src/be10000/verify_artifacts.py) |
+| Installation on Xiaomi Router 10000 | [Installation guide](INSTALL.en.md) |
 
 ## Full build from source
 
-To compile Linux, the toolchain, OpenWrt packages, NAND and RAM FIT, use Ubuntu on a case-sensitive filesystem. You will need Python 3.12+ and a new directory without spaces on a disk with enough free space for the toolchain, sources and intermediate files. Install the Ubuntu prerequisites.
+Use ARM64 Ubuntu 26.04 LTS with Python 3.12 or later. Use a case-sensitive filesystem such as ext4 and a path with no spaces. Allow at least 40 GB of free space for sources, the toolchain and intermediate files.
 
 ```sh
 sudo apt update
@@ -26,32 +23,28 @@ sudo apt install build-essential bc bison flex gawk gettext git gperf cpio curl 
   device-tree-compiler u-boot-tools
 ```
 
-Run the following as an unprivileged user.
+Run the build as an unprivileged user. The commit in `git checkout` pins the verified source. The `prepare` step creates the `xwrt-build` directory.
 
 ```sh
 git clone --filter=blob:none --single-branch https://github.com/daniel-vald/XWRT.git
 cd XWRT
-git checkout --detach 272ad0a436860797174b3e6bf98558d6fc121b0e
-work="$(dirname "$PWD")/xwrt-r18-build"
-bash xwrt/src/k6.18.68/r18/prepare_source.sh "$work"
-bash xwrt/src/k6.18.68/r18/compile_source.sh "$work"
-bash xwrt/src/k6.18.68/r18/finish_source.sh "$work"
+git checkout --detach 1b03a672ad0ef5e53248b8ed03cda99ba8bc82a7
+work="$(dirname "$PWD")/xwrt-build"
+
+bash xwrt/src/build-from-source.sh prepare "$work"
+bash xwrt/src/build-from-source.sh compile "$work"
+bash xwrt/src/build-from-source.sh finish "$work"
 (cd "$work/output" && sha256sum -c SHA256SUMS)
 ```
 
-[`prepare_source.sh`](../src/k6.18.68/r18/prepare_source.sh) creates the working tree and carries out the following steps.
+1. **Prepare.** The script fetches pinned inputs from the `build-inputs` branch and radio data from stock RC01 firmware. It checks SHA-256, prepares the OpenWrt tree, links pinned feeds and applies the XWRT changes.
+2. **Compile.** OpenWrt downloads the sources and builds the toolchain, Linux, APKs and sysupgrade. The RAM FIT uses a separate root without AdGuard Home, OpenClash, Mihomo, Fail2ban or its Python dependencies. The script checks the uncompressed RAM Image against the 67.1 MB U-Boot limit. To reduce parallelism, run `JOBS=4 bash xwrt/src/build-from-source.sh compile "$work"`.
+3. **Package and verify.** The script generates a local build key, signs the sysupgrade, checks its signature, the device model, FIT, SquashFS and kernel modules, and records the SHA-256 of both images.
 
-1. Downloads the two R18 input archives and the official MiWiFi 1.1.16 RC01 firmware. Verifies the SHA-256 values of the archives and extracted files.
-2. Creates a separate OpenWrt tree at commit `2e42fc0fd297ffd7290d438edd038efcb2a629d6` and records its revision in `.xwrt-openwrt-revision`.
-3. Fetches the pinned Packages and LuCI revisions into `$work/feeds/`, records the actual full commit hashes in each feed's `.xwrt-revision`, and builds `po2lmo`. Links the local directories in `feeds.conf` using `src-link`. After `./scripts/feeds update packages luci`, runs `stage_web.py "$work/openwrt"`, followed by `./scripts/feeds install -a`.
-4. Applies `kernel-6.18.patch`, selected OpenWrt generic patches from `$work/inputs/openwrt-0e2b0b68295c.patch`, and `ppe-conntrack.patch`. The file `openwrt-0e2b0b68295c.patch` is part of the main build-inputs ZIP. The exclusions for the generic kernel patches are specified in the script.
-5. Copies `BUILD.config` to `.config` and runs `r10/stage.py "$work/openwrt" --from-source`. This mode accounts for the prepared DTS, MAC addresses, Wi-Fi and firewall4 changes. The script applies `r11/pppossh-service-home.patch` directly. Next, `r18/stage.py "$work/openwrt"` updates mac80211 from r82 to r83 and adds three ath12k patches.
-6. Stages pinned package recipe updates, the factory BDF, AdGuard Home 1.0.3, LuCI and OTA changes. Selects the `xiaomi_be10000` profile, includes 6in4, Fail2ban and NFC in ROM and runs `make defconfig`.
+The output directory `$work/output/` contains `XWRT_26.12.26_XR10000-local.bin`, `recovery.itb`, `SHA256SUMS`, the `build.pub` public key and local signing files. Keep `build.sec` private and stored separately. Local image checksums differ from the published release. Before installing your local sysupgrade, configure trust in the local public key and run `sysupgrade -T` on the target router.
 
-[`compile_source.sh`](../src/k6.18.68/r18/compile_source.sh) runs `make -j"$(nproc)" download V=s` and the complete NAND compilation with `CONFIG_TARGET_ROOTFS_INITRAMFS=`. It then creates a separate recovery root from the newly built packages, excluding Fail2ban and its Python dependencies as in the pinned R17 RAM FIT, and runs `make target/linux/install CONFIG_TARGET_ROOTFS_SQUASHFS=`. This keeps the uncompressed RAM Image within the 67.1 MB U-Boot limit while retaining the complete NAND package set.
+Prebuilt third-party applications and radio data come from pinned archives. OpenWrt compiles the remaining image components.
 
-[`finish_source.sh`](../src/k6.18.68/r18/finish_source.sh) takes the NAND and RAM FIT from `bin/targets/qualcommbe/ipq95xx/`, creates a separate local signing key pair and checks the signed sysupgrade. The `$work/output/` directory contains `XWRT_26.12.22_XR10000-local.bin`, `recovery.itb`, `SHA256SUMS` and the local build keys. Keep the private key secure. Configure trust in its public key and check `sysupgrade -T` before installing the local build.
+## Build validation
 
-The official release was assembled from pinned R17 binary inputs with updated R18 packages. Full compilation regenerates the kernel, APKs and firmware signature. The local image has different checksums from the official release. The archive includes several pinned third-party binary applications and radio data. The local image can be verified without the private key.
-
-On 23 December 2026 the clean GitHub clone build was validated on Ubuntu 26.04.1 ARM64 with eight vCPUs. It produced a 66.69 MB NAND image and a 56.84 MB recovery FIT. All 335 NAND package names and 301 full versions matched, including the R18 kernel ABI. The remaining 34 versions are base-files and LuCI packages with different Git-derived identifiers. RAM contains 323 packages. The model, FIT, SquashFS, signature, all kmod ABI dependencies and image SHA-256 values were checked. Validation took place in the build environment. After moving the two input ZIPs to the build-inputs branch, another clean clone of the pinned revision successfully downloaded and verified the identical archives and prepared the source tree.
+A clean clone on ARM64 Ubuntu 26.04.1 with eight vCPUs produced a 68.55 MB sysupgrade and a 28.39 MB recovery FIT. The uncompressed RAM Image was 38.66 MB. All 349 package names and the kernel ABI matched the published sysupgrade. The build environment verified the dependencies of all 112 installed kernel modules, the signature, device model, FIT, SquashFS and SHA-256 checksums of both images.
