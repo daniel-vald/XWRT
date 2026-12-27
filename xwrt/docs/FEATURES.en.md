@@ -39,6 +39,10 @@ For a static WAN address or a VLAN uplink, select the port in **Network → Inte
 | **Temperature** | Status → Overview shows CPU, Ethernet and available Wi-Fi temperature readings below CPU load. |
 | **Feedback** | The **Write to the developer** link at the bottom of the LuCI page opens a feedback form. Enter your name, an email address for replies, a subject and your message. Your message and a ZIP archive of the logs you select will be sent to the developer on Telegram. We recommend keeping your message to 500 characters or fewer. |
 
+### Feedback privacy
+
+When you select Send, Cloudflare Turnstile verifies the request in the background. The Worker receives your name, email, subject, message and selected logs and sends them to the developer on Telegram. See the [Cloudflare Turnstile Privacy Addendum](https://www.cloudflare.com/turnstile-privacy-policy/) for how Cloudflare handles the verification data.
+
 ## Boot and updates
 
 - **NAND and UBI.** Identical `ubi.mtd` parameters no longer attach the same partition twice. The initramfs XZ settings were corrected. QPIC checks nearly erased codewords after ECC errors. Sysupgrade verifies the device model, image and signature.
