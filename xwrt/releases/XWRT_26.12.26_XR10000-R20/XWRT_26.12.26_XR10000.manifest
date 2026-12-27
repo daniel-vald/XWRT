@@ -222,7 +222,7 @@ luci-app-ttyd - 0.261225.73098
 luci-app-upnp - 0.261225.73098
 luci-app-xwrt-leds - 1.1.0-r5
 luci-app-xwrt-nfc - 1.0.0-r5
-luci-base - 0.261227.63380
+luci-base - 0.261227.67469
 luci-compat - 0.261225.73090
 luci-i18n-base-ru - 0.261227.49579
 luci-i18n-ddns-ru - 0.261227.49579
@@ -342,7 +342,7 @@ wireguard-tools - 1.0.20260223-r5
 wireless-regdb - 2026.09.03-r1
 wpad-basic-mbedtls - 2026.12.03~96e58eab-r5
 xl2tpd - 1.3.20-r1
-xwrt-home - 6.18.67-r6
+xwrt-home - 6.18.67-r7
 xz - 5.8.5-r1
 xz-utils - 5.8.5-r1
 zlib - 2.3.3-r2

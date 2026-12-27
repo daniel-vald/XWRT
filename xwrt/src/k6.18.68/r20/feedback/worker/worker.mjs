@@ -226,10 +226,11 @@ async function deliver(data, env, fetcher, pause) {
         { type: 'blockquote', offset: 0, length: title.length },
         { type: 'bold', offset: 0, length: title.length },
     ];
+    const subject = data.subject.trim();
     const fields = [
         [russian ? 'Имя' : 'Name', data.name.trim()],
         ['Email', data.email],
-        [russian ? 'Тема' : 'Subject', data.subject.trim()],
+        [russian ? 'Тема' : 'Subject', subject === targetRelease ? subject.replace(' R20', '\u00a0R20') : subject],
         [russian ? 'Сообщение' : 'Message', ''],
     ];
     for (const [label, value] of fields) {
@@ -285,7 +286,7 @@ async function deliver(data, env, fetcher, pause) {
     return json(200, { ok: true });
 }
 
-export async function handle(request, env, fetcher = (url, options) => fetch(url, options),
+async function route(request, env, fetcher = (url, options) => fetch(url, options),
                              pause = ms => new Promise(resolve => setTimeout(resolve, ms))) {
     const { pathname } = new URL(request.url);
     if (pathname === '/challenge' && request.method === 'GET')
@@ -319,6 +320,23 @@ export async function handle(request, env, fetcher = (url, options) => fetch(url
         }
         return fail(502, 'delivery_unconfirmed');
     }
+}
+
+export async function handle(request, env, fetcher, pause) {
+    const feedback = new URL(request.url).pathname === '/feedback';
+    const allowOrigin = 'Access-Control-Allow-Origin';
+    if (feedback && request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: {
+            [allowOrigin]: '*',
+            'Access-Control-Allow-Methods': 'POST',
+            'Access-Control-Allow-Headers': 'Content-Type',
+            'Access-Control-Max-Age': '600',
+        } });
+    }
+    const response = await route(request, env, fetcher, pause);
+    if (feedback && request.method === 'POST')
+        response.headers.set(allowOrigin, '*');
+    return response;
 }
 
 export default { fetch(request, env) { return handle(request, env); } };

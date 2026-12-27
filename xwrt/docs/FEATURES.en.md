@@ -41,7 +41,7 @@ For a static WAN address or a VLAN uplink, select the port in **Network → Inte
 
 ### Feedback privacy
 
-When you select Send, Cloudflare Turnstile verifies the request in the background. The Worker receives your name, email, subject, message and selected logs and sends them to the developer on Telegram. See the [Cloudflare Turnstile Privacy Addendum](https://www.cloudflare.com/turnstile-privacy-policy/) for how Cloudflare handles the verification data.
+The router collects and filters the selected logs. When you select Send, your browser sends them with your name, email, subject and message to a Cloudflare Worker over HTTPS. The Worker verifies the request through Cloudflare Turnstile and forwards the report to the developer on Telegram. [Cloudflare Turnstile Privacy Addendum](https://www.cloudflare.com/turnstile-privacy-policy/).
 
 ## Boot and updates
 

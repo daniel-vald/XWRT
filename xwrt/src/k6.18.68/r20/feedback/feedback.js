@@ -9,18 +9,29 @@ const relayOrigin = 'https://xwrt-feedback.xwrt-relay.workers.dev';
 const emailStorageKey = 'xwrt-feedback-email';
 const encoder = new TextEncoder();
 const dialogStyles = `
-.modal.xwrt-feedback-dialog {
+.modal.xwrt-feedback-dialog,
+.modal.xwrt-feedback-success {
     position: absolute;
     inset: 50% auto auto 50%;
     transform: translate(-50%, -50%);
     box-sizing: border-box;
-    width: min(840px, calc(100% - 2rem));
     min-width: 0;
-    max-width: none;
     max-height: calc(100% - 2rem);
     margin: 0;
-    padding: 1.2rem 1.35rem .85rem;
     overflow: auto;
+}
+.modal.xwrt-feedback-dialog {
+    width: min(840px, calc(100% - 2rem));
+    max-width: none;
+    padding: 1.2rem 1.35rem .85rem;
+}
+.modal.xwrt-feedback-success {
+    width: max-content;
+    max-width: calc(100% - 2rem);
+    padding: 1rem 1.35rem;
+}
+.xwrt-feedback-success > h4 {
+    margin: 0;
 }
 .xwrt-feedback-dialog .xwrt-feedback-label {
     font-weight: 600;
@@ -74,15 +85,14 @@ const english = {
     enterMessage: 'Enter your message.',
     verificationFailed: 'Could not verify this submission. Try sending it again.',
     challengeLabel: 'Background verification',
-    sending: 'Sending to the developer on Telegram…',
-    sent: 'Sent to the developer on Telegram.',
-    sentWithFullArchive: 'Sent. The full message is available in the ZIP.',
+    sending: 'Sending your message to the developer…',
+    sent: 'Message sent successfully.',
     send: 'Send',
     sendHelp: 'Send shares your contact details, message, and selected logs with the developer on Telegram.',
     unconfigured: 'Telegram delivery is not connected yet.',
     noLogs: 'None of the selected logs are available.',
     invalidFeedback: 'Check the contact details and message.',
-    unconfirmed: 'Telegram delivery could not be confirmed.',
+    unconfirmed: 'Could not send your message.',
     subject: 'Subject',
     message: 'Message',
     logs: 'Logs for the attachment',
@@ -105,15 +115,14 @@ const russian = {
     enterMessage: 'Введите текст сообщения.',
     verificationFailed: 'Не удалось пройти проверку. Попробуйте отправить снова.',
     challengeLabel: 'Фоновая проверка',
-    sending: 'Отправляем разработчику в Telegram…',
-    sent: 'Отправлено разработчику в Telegram.',
-    sentWithFullArchive: 'Отправлено. Полный текст доступен в ZIP.',
+    sending: 'Отправляем сообщение разработчику…',
+    sent: 'Сообщение успешно отправлено.',
     send: 'Отправить',
     sendHelp: 'По кнопке «Отправить» контакты, сообщение и выбранные журналы будут отправлены разработчику в Telegram.',
     unconfigured: 'Отправка в Telegram ещё не подключена.',
     noLogs: 'Выбранные журналы недоступны.',
     invalidFeedback: 'Проверьте контакты и текст сообщения.',
-    unconfirmed: 'Не удалось подтвердить доставку в Telegram.',
+    unconfirmed: 'Не удалось отправить сообщение.',
     subject: 'Тема',
     message: 'Текст сообщения',
     logs: 'Журналы для вложения',
@@ -208,15 +217,6 @@ function zipFiles(files) {
     return new Blob([...localParts, ...directoryParts, end.buffer], { type: 'application/zip' });
 }
 
-function encodedMessage(text) {
-    // Base64url keeps a 24,000-character UTF-8 message within LuCI's POST limit.
-    const bytes = encoder.encode(text);
-    let binary = '';
-    for (let offset = 0; offset < bytes.length; offset += 16384)
-        binary += String.fromCharCode(...bytes.subarray(offset, offset + 16384));
-    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
 function download(blob, filename) {
     const url = URL.createObjectURL(blob);
     const link = E('a', { href: url, download: filename });
@@ -230,7 +230,7 @@ function button(label, type, callback) {
     return E('button', { type: 'button', class: 'btn cbi-button cbi-button-' + type, click: callback }, label);
 }
 
-function showFeedback() {
+function showFeedback(trigger) {
     const t = language();
     const email = E('input', { id: 'xwrt-feedback-email', type: 'email', autocomplete: 'email',
         spellcheck: 'false', maxlength: 254, style: 'width:100%;margin-top:.25rem', value: savedEmail() });
@@ -255,6 +255,17 @@ function showFeedback() {
                 params.set(option.name, '1');
         }
         return params;
+    }
+
+    async function readLogs(params) {
+        const response = await fetch(L.url('admin', 'xwrt-feedback', 'logs'), {
+            method: 'POST', credentials: 'same-origin', cache: 'no-store', body: params,
+            signal: close.signal,
+        });
+        if (!response.ok)
+            throw new Error('HTTP ' + response.status);
+        const { files } = await response.json();
+        return Array.isArray(files) ? files : [];
     }
 
     function verifySender() {
@@ -317,34 +328,49 @@ function showFeedback() {
         }
 
         const params = feedbackParams();
-        params.set('email', from);
-        params.set('name', name.value.trim());
-        params.set('subject', currentSubject());
-        params.set('message', encodedMessage(body.value.trim()));
-        params.set('lang', t === russian ? 'ru' : 'en');
+        const report = {
+            email: from, name: name.value.trim(), subject: currentSubject(),
+            message: body.value.trim(), lang: t === russian ? 'ru' : 'en',
+        };
 
         sendButton.disabled = archiveButton.disabled = true;
         status.textContent = t.sending;
         try {
-            params.set('verification', await verifySender());
-        } catch {
-            status.textContent = t.verificationFailed;
-            sendButton.disabled = archiveButton.disabled = false;
-            return;
-        }
-        try {
-            const response = await fetch(L.url('admin', 'xwrt-feedback', 'send'), {
-                method: 'POST', credentials: 'same-origin', cache: 'no-store', body: params,
+            report.files = await readLogs(params);
+            if (!report.files.length) {
+                status.textContent = t.noLogs;
+                return;
+            }
+            if (close.signal.aborted)
+                return;
+            report.verification = await verifySender().catch(() => null);
+            if (!report.verification) {
+                status.textContent = t.verificationFailed;
+                return;
+            }
+            const response = await fetch(relayOrigin + '/feedback', {
+                method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(report),
             });
             const result = await response.json();
             if (response.ok && result.ok === true) {
                 rememberEmail(from);
-                status.textContent = result.textInZip ? t.sentWithFullArchive : t.sent;
+                if (!close.signal.aborted && status.isConnected) {
+                    const dialog = ui.showModal(t.sent, [], 'xwrt-feedback-success');
+                    const heading = dialog.firstElementChild;
+                    window.setTimeout(() => {
+                        if (dialog.firstElementChild === heading &&
+                            document.body.classList.contains('modal-overlay-active')) {
+                            ui.hideModal();
+                            trigger.focus({ preventScroll: true });
+                        }
+                    }, 2000);
+                }
                 return;
             }
             status.textContent = ({
                 unconfigured: t.unconfigured,
-                empty_logs: t.noLogs,
                 invalid_feedback: t.invalidFeedback,
                 verification_failed: t.verificationFailed,
             })[result.error] ?? t.unconfirmed;
@@ -363,13 +389,8 @@ function showFeedback() {
         sendButton.disabled = archiveButton.disabled = true;
         status.textContent = t.collecting;
         try {
-            const response = await fetch(L.url('admin', 'xwrt-feedback', 'logs'), {
-                method: 'POST', credentials: 'same-origin', cache: 'no-store', body: feedbackParams(),
-            });
-            if (!response.ok)
-                throw new Error('HTTP ' + response.status);
-            const { files } = await response.json();
-            if (!Array.isArray(files) || !files.length)
+            const files = await readLogs(feedbackParams());
+            if (!files.length)
                 throw new Error('No matching logs');
 
             files.unshift({ name: 'release.txt', contents: 'Target: ' + targetRelease +
@@ -447,7 +468,7 @@ function mount() {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0)
             return;
         event.preventDefault();
-        showFeedback();
+        showFeedback(link);
     });
     link.hidden = false;
 }

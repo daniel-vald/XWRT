@@ -41,7 +41,7 @@ XWRT работает на OpenWrt с Linux 6.18.71 LTS. Профиль `qualcom
 
 ### Конфиденциальность обратной связи
 
-При нажатии «Отправить» Cloudflare Turnstile проверяет запрос в фоне. Worker принимает имя, e-mail, тему, сообщение и выбранные журналы и отправляет их разработчику в Telegram. Для обработки данных проверкой применяется [дополнение к политике конфиденциальности Cloudflare Turnstile](https://www.cloudflare.com/turnstile-privacy-policy/).
+Роутер собирает и фильтрует выбранные журналы. При нажатии «Отправить» браузер передаёт их вместе с именем, e-mail, темой и сообщением в Cloudflare Worker по HTTPS. Worker проверяет запрос через Cloudflare Turnstile и отправляет обращение разработчику в Telegram. [Дополнение к политике конфиденциальности Cloudflare Turnstile](https://www.cloudflare.com/turnstile-privacy-policy/).
 
 ## Загрузка и обновление
 
