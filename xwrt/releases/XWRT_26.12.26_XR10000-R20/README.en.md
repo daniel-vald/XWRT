@@ -22,4 +22,8 @@ Release for Xiaomi Router 10000 (RC01).
 - Updated Python to 3.14.11 and refreshed BusyBox, wifi-scripts, U-Boot
   tools, and selected LuCI components. Additional kernel modules are available from the signed APK feed for this release's ABI.
 
+## Updating from R19
+
+Open **System → Backup / Flash Firmware** and select **Check for updates**. LuCI will offer R20 for version `26.12.26_XR10000`. Keep your USB extroot drive connected during the upgrade.
+
 [Checksums](SHA256SUMS)
