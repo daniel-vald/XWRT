@@ -18,7 +18,7 @@ roots=("$tree"/build_dir/target-*/root-qualcommbe)
 python3 "$here/prepare_recovery.py" "${roots[0]}" "$recovery" --apk "$tree/staging_dir/host/bin/apk"
 
 # Produce the standard OpenWrt RAM FIT with a separate rootfs.
-make -C "$tree" -j"$(nproc)" V=s target/linux/install CONFIG_TARGET_ROOTFS_SQUASHFS= TARGET_DIR="$recovery"
+make -C "$tree" -j"${JOBS:-$(nproc)}" V=s target/linux/install CONFIG_TARGET_ROOTFS_SQUASHFS= TARGET_DIR="$recovery"
 images=("$tree"/build_dir/target-*/linux-qualcommbe_ipq95xx/Image-initramfs)
 (( ${#images[@]} == 1 ))
 size=$(stat -c %s "${images[0]}")
