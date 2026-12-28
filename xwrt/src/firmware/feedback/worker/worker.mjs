@@ -235,13 +235,8 @@ function firstFragment(text, limit) {
     return /[\uD800-\uDBFF]/.test(window.at(-1)) ? window.slice(0, -1) : window;
 }
 
-function headingEntities(title, heading) {
-    const entities = [{ type: 'blockquote', offset: 0, length: heading.length }];
-    if (heading.length > title.length) {
-        const offset = title.length + 1;
-        entities.push({ type: 'bold', offset, length: heading.length - offset });
-    }
-    return entities;
+function headingEntities(heading) {
+    return ['blockquote', 'bold'].map(type => ({ type, offset: 0, length: heading.length }));
 }
 
 async function sendWithRateLimit(env, method, body, fetcher, deadline, pause) {
@@ -268,7 +263,7 @@ async function deliver(data, number, env, fetcher, pause) {
     const title = 'Feedback#' + number;
     const partSeparator = ' • ';
     const release = supportedReleases.has(data.release) ? data.release : targetRelease;
-    let header = title + '\n';
+    let header = title + '\n\n';
     let captionHeader = header;
     const entities = [];
     const subject = data.subject.trim();
@@ -316,7 +311,7 @@ async function deliver(data, number, env, fetcher, pause) {
     const extraTitleLength = captionTitle.length - title.length;
     for (const entity of entities)
         entity.offset += extraTitleLength;
-    entities.unshift(...headingEntities(title, captionTitle));
+    entities.unshift(...headingEntities(captionTitle));
     const caption = captionTitle + captionHeader.slice(title.length) + parts[0];
     files.unshift({
         name: 'release.txt',
@@ -341,7 +336,7 @@ async function deliver(data, number, env, fetcher, pause) {
                     chat_id: env.TELEGRAM_CHAT_ID,
                     reply_parameters: { message_id: sent.message_id },
                     text: heading + '\n\n' + parts[index],
-                    entities: headingEntities(title, heading),
+                    entities: headingEntities(heading),
                 }, fetcher, deadline, pause);
             }
         } catch {
