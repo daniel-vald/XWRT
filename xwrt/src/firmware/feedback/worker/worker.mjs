@@ -214,6 +214,10 @@ function firstFragment(text, limit) {
     return /[\uD800-\uDBFF]/.test(window.at(-1)) ? window.slice(0, -1) : window;
 }
 
+function headingEntities(heading) {
+    return ['blockquote', 'bold'].map(type => ({ type, offset: 0, length: heading.length }));
+}
+
 async function sendWithRateLimit(env, method, body, fetcher, deadline, pause) {
     for (;;) {
         const timeLeft = deadline - Date.now();
@@ -239,10 +243,7 @@ async function deliver(data, env, fetcher, pause) {
     const release = supportedReleases.has(data.release) ? data.release : targetRelease;
     let header = title + '\n';
     let captionHeader = header;
-    const entities = [
-        { type: 'blockquote', offset: 0, length: title.length },
-        { type: 'bold', offset: 0, length: title.length },
-    ];
+    const entities = headingEntities(title);
     const subject = data.subject.trim();
     const fields = [
         [russian ? 'Имя' : 'Name', data.name.trim(), true],
@@ -316,7 +317,7 @@ async function deliver(data, env, fetcher, pause) {
                     chat_id: env.TELEGRAM_CHAT_ID,
                     reply_parameters: { message_id: sent.message_id },
                     text: heading + '\n\n' + parts[index],
-                    entities: [{ type: 'bold', offset: 0, length: heading.length }],
+                    entities: headingEntities(heading),
                 }, fetcher, deadline, pause);
             }
         } catch {
