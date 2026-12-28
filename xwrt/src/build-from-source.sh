@@ -8,7 +8,7 @@ if [[ $# != 2 || $EUID == 0 ]]; then
 fi
 
 src=$(cd "$(dirname "$0")" && pwd)
-recipe="$src/k6.18.68/r20"
+recipe="$src/firmware"
 repo=$(git -C "$src" rev-parse --show-toplevel)
 work=$(realpath -m "$2")
 tree="$work/openwrt"
@@ -27,7 +27,7 @@ prepare() (
     git -C "$repo" worktree add --detach "$legacy" "$base_revision"
     trap cleanup_base EXIT
     bash "$legacy/xwrt/src/k6.18.68/r18/prepare_source.sh" "$work"
-    bash "$recipe/../r19/stage.sh" "$tree"
+    bash "$recipe/base/stage.sh" "$tree"
     bash "$recipe/stage.sh" "$tree"
     git -C "$repo" rev-parse HEAD > "$work/xwrt-source-revision"
     cleanup_base

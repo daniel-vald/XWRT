@@ -17,7 +17,7 @@ if [[ ! $abi =~ ^(6\.18\.71)~([0-9a-f]{32})-r([0-9]+)$ ]]; then
     exit 1
 fi
 directory=${BASH_REMATCH[1]}-${BASH_REMATCH[3]}-${BASH_REMATCH[2]}
-release=${3:-XWRT_26.12.26_XR10000-R19-build1}
+release=${3:-XWRT_26.12.26_XR10000-R20-build3}
 if [[ ! $release =~ ^XWRT_[0-9.]+_XR10000-R[0-9]+-build[0-9]+$ ]]; then
     echo "Invalid feed release directory: $release" >&2
     exit 1
@@ -54,7 +54,7 @@ for module in "${modules[@]}"; do
 done
 while IFS= read -r name; do
     compgen -G "$pending/$name-[0-9]*.apk" > /dev/null
-done < "$here/feed-packages"
+done < "$here/base/feed-packages"
 
 (
     cd "$pending"
@@ -64,7 +64,7 @@ done < "$here/feed-packages"
     "$apk" --keys-dir "$tree" verify packages.adb
     "$apk" --keys-dir "$tree" adbdump --format json packages.adb > index.json
     python3 "$here/verify-feed.py" index.json "$abi"
-    mapfile -t requested < "$here/feed-packages"
+    mapfile -t requested < "$here/base/feed-packages"
     "$apk" --root "$rom" --no-network --cache=no --logfile=no \
         --repositories-file /dev/null --repository "$pending/packages.adb" \
         add --simulate "${requested[@]}"

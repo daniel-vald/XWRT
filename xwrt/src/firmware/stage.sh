@@ -51,7 +51,7 @@ sed -i 's/-R19-build1\//-R20-build3\//' include/feeds.mk
 sed -i 's/^PKG_RELEASE:=1$/PKG_RELEASE:=9/' package/xwrt-home/Makefile
 printf '20\n' > "$home/etc/xwrt-ota-revision"
 printf '8\n' > "$home/etc/xwrt-ota-build"
-ota="$here/../../be10000/ota"
+ota="$here/../be10000/ota"
 install -m 755 "$ota/xwrt-ota" "$home/usr/libexec/xwrt-ota"
 install -m 644 "$ota/ota.js" "$home/www/luci-static/resources/xwrt/ota.js"
 python3 "$here/stage_feedback.py" "$PWD"

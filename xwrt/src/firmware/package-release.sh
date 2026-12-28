@@ -8,7 +8,7 @@ if [[ $# != 5 ]]; then
 fi
 
 here=$(cd "$(dirname "$0")" && pwd)
-src=$(cd "$here/../.." && pwd)
+src=$(cd "$here/.." && pwd)
 repo=$(dirname "$src")
 native=$1
 recovery=$2
@@ -18,10 +18,14 @@ output=$5
 key=$repo/signing/private/KEY_XWRT_XR10000
 pub=$repo/signing/KEY_XWRT_XR10000.pub
 release=XWRT_26.12.26_XR10000
-mkdir "$output"
-output=$(cd "$output" && pwd)
-stage=$(mktemp -d "$output/.pack.XXXXXX")
-trap 'rm -rf -- "$stage"' EXIT
+parent=$(cd "$(dirname "$output")" && pwd)
+destination=$parent/$(basename "$output")
+test ! -e "$destination"
+temporary=$(mktemp -d "$parent/.xwrt-r20.XXXXXX")
+output=$temporary/release
+stage=$temporary/build
+mkdir "$output" "$stage"
+trap 'rm -rf -- "$temporary"' EXIT
 
 python3 - "$migration" <<'PY'
 import hashlib
@@ -38,7 +42,7 @@ bsdtar -xOf "$native" sysupgrade-xiaomi_be10000/root > "$stage/root.squashfs"
 python3 "$src/be10000/sign_rootfs.py" "$native" "$stage/root.squashfs" "$stage/$release.bin" \
     --secret-key "$key.sec" --public-key "$pub" --certificate "$key.ucert" \
     --base-sha256 "$(shasum -a 256 "$native" | cut -d' ' -f1)" \
-    --release-version 26.12.26_XR10000 --ota-revision 19 --ota-build 1
+    --release-version 26.12.26_XR10000 --ota-revision 20 --ota-build 8
 (
     cd "$stage"
     shasum -a 256 "$release.bin" > SHA256SUMS
@@ -54,3 +58,5 @@ python3 "$src/be10000/ota/make_manifest.py" "$output/$release.zip" "$key.sec" "$
     shasum -a 256 "$release.bin" "$release.zip" XWRT_XR10000_STOCK_MIGRATION.zip \
         recovery.itb XWRT-OTA.json XWRT-OTA.json.sig > SHA256SUMS
 )
+
+mv -- "$output" "$destination"

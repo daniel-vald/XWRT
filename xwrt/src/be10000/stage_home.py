@@ -50,8 +50,7 @@ def stage_extroot_preinit(source):
 
 
 def stage(openwrt, inputs_dir):
-    release_hashes = HERE.parents[1] / "sources/xr10000-26.12.22/base/APPLICATIONS.SHA256"
-    for index in (HERE / "inputs.sha256", release_hashes):
+    for index in (HERE / "inputs.sha256", HERE / "APPLICATIONS.SHA256"):
         for line in index.read_text().splitlines():
             expected, filename = line.split()
             with (inputs_dir / filename).open("rb") as stream:
