@@ -37,11 +37,11 @@ For a static WAN address or a VLAN uplink, select the port in **Network → Inte
 | **Terminal and packages** | ttyd runs inside an authenticated LuCI session with a separate system login. zsh has history and suggestions, and ash tracks its own history. Dropbear supports Ed25519 and SFTP through openssh-sftp-server. Packages use APK and signed OpenWrt feeds. |
 | **Interface** | XWRT branding on Bootstrap, additional Russian translations, a port overview and client names. LuCI reloads its menu on page load. Fixes close unused ubus connections and monitor rpcd health. |
 | **Temperature** | Status → Overview shows CPU, Ethernet and available Wi-Fi temperature readings below CPU load. |
-| **Feedback** | The **Write to the developer** link at the bottom of the LuCI page opens a feedback form. Enter your name, an email address for replies, a subject and your message. Your message and a ZIP archive of the logs you select will be sent to the developer on Telegram. We recommend keeping your message to 500 characters or fewer. |
+| **Feedback** | The **Write to the developer** link at the bottom of the LuCI page opens a feedback form. Enter your name, an email address for replies, a subject and your message. The developer receives your message and a ZIP archive with the logs you select. We recommend keeping your message to 500 characters or fewer. |
 
 ### Feedback privacy
 
-The router collects and filters the selected logs. When you select Send, your browser sends them with your name, email, subject and message to a Cloudflare Worker over HTTPS. The Worker verifies the request through Cloudflare Turnstile and forwards the report to the developer on Telegram. [Cloudflare Turnstile Privacy Addendum](https://www.cloudflare.com/turnstile-privacy-policy/).
+The router collects and filters the selected logs. When you select Send, your browser sends the logs, name, email, subject and message over HTTPS via Cloudflare. The developer receives the report in Telegram. [Cloudflare Turnstile Privacy Addendum](https://www.cloudflare.com/turnstile-privacy-policy/).
 
 ## Boot and updates
 
