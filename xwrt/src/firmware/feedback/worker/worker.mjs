@@ -1,3 +1,4 @@
+import { DurableObject } from 'cloudflare:workers';
 import { zipFiles } from './zip.mjs';
 
 const encoder = new TextEncoder();
@@ -13,6 +14,26 @@ const allowedFiles = new Set([
     'openclash.log', 'openclash-start.log', 'adguardhome.log', 'fail2ban.log',
     'dvproxy-watchdog.log', 'dvproxy-control.log', 'dvproxy.log',
 ]);
+
+export class FeedbackSequence extends DurableObject {
+    constructor(ctx, env) {
+        super(ctx, env);
+        ctx.storage.sql.exec(`
+            CREATE TABLE IF NOT EXISTS feedback_sequence (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                last_number INTEGER NOT NULL
+            )
+        `);
+    }
+
+    next() {
+        return this.ctx.storage.sql.exec(`
+            INSERT INTO feedback_sequence (id, last_number) VALUES (1, 1)
+            ON CONFLICT (id) DO UPDATE SET last_number = last_number + 1
+            RETURNING last_number
+        `).one().last_number;
+    }
+}
 
 function json(status, result) {
     return Response.json(result, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -214,8 +235,13 @@ function firstFragment(text, limit) {
     return /[\uD800-\uDBFF]/.test(window.at(-1)) ? window.slice(0, -1) : window;
 }
 
-function headingEntities(heading) {
-    return ['blockquote', 'bold'].map(type => ({ type, offset: 0, length: heading.length }));
+function headingEntities(title, heading) {
+    const entities = [{ type: 'blockquote', offset: 0, length: heading.length }];
+    if (heading.length > title.length) {
+        const offset = title.length + 1;
+        entities.push({ type: 'bold', offset, length: heading.length - offset });
+    }
+    return entities;
 }
 
 async function sendWithRateLimit(env, method, body, fetcher, deadline, pause) {
@@ -234,16 +260,17 @@ async function sendWithRateLimit(env, method, body, fetcher, deadline, pause) {
     }
 }
 
-async function deliver(data, env, fetcher, pause) {
+async function deliver(data, number, env, fetcher, pause) {
     const now = new Date();
     const files = data.files.slice();
     const message = data.message.trim();
     const russian = data.lang === 'ru';
-    const title = russian ? 'Обратная связь' : 'Feedback';
+    const title = 'Feedback#' + number;
+    const partSeparator = ' • ';
     const release = supportedReleases.has(data.release) ? data.release : targetRelease;
     let header = title + '\n';
     let captionHeader = header;
-    const entities = headingEntities(title);
+    const entities = [];
     const subject = data.subject.trim();
     const fields = [
         [russian ? 'Имя' : 'Name', data.name.trim(), true],
@@ -274,25 +301,22 @@ async function deliver(data, env, fetcher, pause) {
         do {
             const numberWidth = digits++;
             parts.length = 0;
-            let limit = 1024 - captionHeader.length - (' 1/'.length + numberWidth);
+            let limit = 1024 - captionHeader.length - partSeparator.length - 2 - numberWidth;
             for (let rest = message; rest;) {
                 const fragment = firstFragment(rest, limit);
                 parts.push(fragment.trim());
                 rest = rest.slice(fragment.length).trimStart();
-                limit = 4096 - title.length - (2 * numberWidth + 4);
+                limit = 4096 - title.length - partSeparator.length - 2 * numberWidth - 3;
             }
         } while (String(parts.length).length >= digits);
         files.unshift({ name: 'message.txt', contents: header + message + '\n' });
     }
-    const numberedTitle = index => title + ' ' + index + '/' + parts.length;
+    const numberedTitle = index => title + partSeparator + index + '/' + parts.length;
     const captionTitle = parts.length > 1 ? numberedTitle(1) : title;
     const extraTitleLength = captionTitle.length - title.length;
-    for (const entity of entities) {
-        if (entity.offset === 0)
-            entity.length = captionTitle.length;
-        else
-            entity.offset += extraTitleLength;
-    }
+    for (const entity of entities)
+        entity.offset += extraTitleLength;
+    entities.unshift(...headingEntities(title, captionTitle));
     const caption = captionTitle + captionHeader.slice(title.length) + parts[0];
     files.unshift({
         name: 'release.txt',
@@ -317,7 +341,7 @@ async function deliver(data, env, fetcher, pause) {
                     chat_id: env.TELEGRAM_CHAT_ID,
                     reply_parameters: { message_id: sent.message_id },
                     text: heading + '\n\n' + parts[index],
-                    entities: headingEntities(heading),
+                    entities: headingEntities(title, heading),
                 }, fetcher, deadline, pause);
             }
         } catch {
@@ -344,7 +368,7 @@ async function route(request, env, fetcher = (url, options) => fetch(url, option
     try {
         if (verifying)
             return await verify(env, fetcher);
-        if (!env.TURNSTILE_SECRET || !env.TURNSTILE_HOSTNAME)
+        if (!env.TURNSTILE_SECRET || !env.TURNSTILE_HOSTNAME || !env.FEEDBACK_SEQUENCE)
             return fail(503, 'unconfigured');
         if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type') ?? ''))
             return fail(415, 'content_type');
@@ -353,7 +377,8 @@ async function route(request, env, fetcher = (url, options) => fetch(url, option
             return fail(400, 'invalid_feedback');
         if (!await verifiedSender(data, env, fetcher))
             return fail(403, 'verification_failed');
-        return await deliver(data, env, fetcher, pause);
+        const number = await env.FEEDBACK_SEQUENCE.getByName('feedback').next();
+        return await deliver(data, number, env, fetcher, pause);
     } catch (error) {
         if (verifying && error instanceof TelegramError) {
             return json(502, {
