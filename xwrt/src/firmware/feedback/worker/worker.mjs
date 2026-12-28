@@ -263,7 +263,7 @@ async function deliver(data, number, env, fetcher, pause) {
     const title = 'Feedback#' + number;
     const partSeparator = ' • ';
     const release = supportedReleases.has(data.release) ? data.release : targetRelease;
-    let header = title + '\n\n';
+    let header = title + '\n';
     let captionHeader = header;
     const entities = [];
     const subject = data.subject.trim();
@@ -291,7 +291,6 @@ async function deliver(data, number, env, fetcher, pause) {
 
     const parts = [message];
     if (captionHeader.length + message.length > 1024) {
-        captionHeader += '\n';
         let digits = 1;
         do {
             const numberWidth = digits++;
@@ -301,7 +300,7 @@ async function deliver(data, number, env, fetcher, pause) {
                 const fragment = firstFragment(rest, limit);
                 parts.push(fragment.trim());
                 rest = rest.slice(fragment.length).trimStart();
-                limit = 4096 - title.length - partSeparator.length - 2 * numberWidth - 3;
+                limit = 4096 - title.length - partSeparator.length - 2 * numberWidth - 2;
             }
         } while (String(parts.length).length >= digits);
         files.unshift({ name: 'message.txt', contents: header + message + '\n' });
@@ -335,7 +334,7 @@ async function deliver(data, number, env, fetcher, pause) {
                 await sendWithRateLimit(env, 'sendMessage', {
                     chat_id: env.TELEGRAM_CHAT_ID,
                     reply_parameters: { message_id: sent.message_id },
-                    text: heading + '\n\n' + parts[index],
+                    text: heading + '\n' + parts[index],
                     entities: headingEntities(heading),
                 }, fetcher, deadline, pause);
             }
@@ -372,7 +371,7 @@ async function route(request, env, fetcher = (url, options) => fetch(url, option
             return fail(400, 'invalid_feedback');
         if (!await verifiedSender(data, env, fetcher))
             return fail(403, 'verification_failed');
-        const number = await env.FEEDBACK_SEQUENCE.getByName('feedback').next();
+        const number = await env.FEEDBACK_SEQUENCE.getByName('feedback-v2').next();
         return await deliver(data, number, env, fetcher, pause);
     } catch (error) {
         if (verifying && error instanceof TelegramError) {
