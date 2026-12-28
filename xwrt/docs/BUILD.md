@@ -2,7 +2,7 @@
 
 **Русский** · [English](BUILD.en.md)
 
-Для Xiaomi Router 10000 (BE10000 RC01). Цель OpenWrt – `qualcommbe/ipq95xx`, профиль – `DEVICE_xiaomi_be10000`, ядро – Linux 6.18.71 LTS. Сценарий собирает sysupgrade и RAM FIT для восстановления.
+Для Xiaomi Router 10000 (RC01). Цель OpenWrt – `qualcommbe/ipq95xx`, профиль – `DEVICE_xiaomi_be10000`, ядро – Linux 6.18.71 LTS. Сценарий собирает sysupgrade и RAM FIT для восстановления.
 
 | Компонент | Источник |
 | --- | --- |
