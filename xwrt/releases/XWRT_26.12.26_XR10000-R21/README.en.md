@@ -8,6 +8,9 @@ Release for Xiaomi Router 10000 (RC01) on Linux 6.18.71 LTS.
   The port restores the previous mode if it loses the link.
 - The ODI DFP-34X-2C3 supports manual 2500BASE-X. Set the same host
   mode on the stick. Auto retains 1000BASE-X for this module.
+- `apk update && apk upgrade` preserves firmware package versions.
+  Additional packages can upgrade when their dependencies are compatible.
+- Updated hostapd disconnection handling for BSS Transition Management.
 
 [R21 source notes](../../src/firmware/r21/README.md)
 

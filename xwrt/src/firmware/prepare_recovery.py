@@ -21,13 +21,18 @@ RECOVERY_TOOLS = {
     "kmod-fs-ext4", "kmod-usb-storage", "kmod-usb-storage-uas", "luci-nginx",
     "ucert", "xwrt-home",
 }
+FIRMWARE_LOCK = ".xwrt-firmware"
 
 
-def prepare(nand, recovery, apk):
+def prepare(nand, recovery, apk, firmware_lock=None):
     before = installed_packages(nand)
     excluded = EXCLUDE.intersection(before)
     if not {"luci-app-openclash", "mihomo", "adguardhome"} <= excluded:
         raise ValueError("The NAND root is missing expected application packages")
+    if FIRMWARE_LOCK in before:
+        if firmware_lock is None:
+            raise ValueError("The NAND image has a firmware package lock")
+        excluded.add(FIRMWARE_LOCK)
     if recovery.exists():
         raise FileExistsError(recovery)
     subprocess.run(["cp", "-a", nand, recovery], check=True)
@@ -56,6 +61,8 @@ def prepare(nand, recovery, apk):
                  "usr/share/openclash/ui", "etc/init.d/openclash"):
         if (recovery / item).exists():
             raise ValueError(f"Unexpected application file in recovery: {item}")
+    if firmware_lock is not None:
+        subprocess.run([firmware_lock, recovery, "--apk", apk], check=True)
     write_build_id(recovery)
 
 
@@ -64,5 +71,6 @@ if __name__ == "__main__":
     parser.add_argument("nand_root", type=Path)
     parser.add_argument("recovery_root", type=Path)
     parser.add_argument("--apk", type=Path, required=True)
+    parser.add_argument("--firmware-lock", type=Path)
     args = parser.parse_args()
-    prepare(args.nand_root.resolve(), args.recovery_root.resolve(), args.apk.resolve())
+    prepare(args.nand_root.resolve(), args.recovery_root.resolve(), args.apk.resolve(), args.firmware_lock)

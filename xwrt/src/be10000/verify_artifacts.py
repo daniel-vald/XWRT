@@ -515,6 +515,19 @@ def verify_r21(paths, get):
         require(path in paths, f"Missing R21 boot hook or translation in {path}")
 
 
+def verify_firmware_package_lock(get):
+    packages = {}
+    for record in get("lib/apk/db/installed").decode().strip().split("\n\n"):
+        fields = dict(line.split(":", 1) for line in record.splitlines() if line[:2] in {"P:", "V:", "D:"})
+        packages[fields["P"]] = fields
+    lock = packages.pop(".xwrt-firmware", {})
+    version = lock.get("V", "")
+    require(version == "1" and f".xwrt-firmware={version}".encode() in get("etc/apk/world").splitlines(),
+            "The firmware package lock is missing from APK world")
+    require(set(lock["D"].split()) == {f"{name}={fields['V']}" for name, fields in packages.items()},
+            "The APK lock does not match the ROM package set")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sysupgrade", type=Path)
@@ -596,6 +609,9 @@ def main():
                     verify_reduced_recovery(initramfs, ram_file, revision)
                 if args.r21:
                     verify_r21(paths, squashfs_file)
+                    if int(squashfs_file("etc/xwrt-ota-build")) >= 2:
+                        verify_firmware_package_lock(squashfs_file)
+                        verify_firmware_package_lock(ram_file)
                 if args.ram_r6:
                     verify_ram_r6(initramfs, ram_file, squashfs_file)
                 require(b"xwrt_extroot_upgrade && return" in squashfs_file("lib/preinit/80_mount_root"),

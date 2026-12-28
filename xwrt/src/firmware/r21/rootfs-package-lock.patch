@@ -1,0 +1,22 @@
+Subject: [PATCH] Lock the versions of XWRT firmware packages in the ROM
+
+--- a/include/rootfs.mk
++++ b/include/rootfs.mk
+@@ -132,6 +132,7 @@ define prepare_rootfs
+ 		$(1)/var/lock/*.lock
+ 	$(call clean_ipkg,$(1))
+ 	$(call mklibs,$(1))
++	$(if $(CONFIG_USE_APK),$(FAKEROOT) $(SCRIPT_DIR)/xwrt-lock-firmware-packages $(1) --apk $(STAGING_DIR_HOST)/bin/apk)
+ 	@( cd $(1) && set -o pipefail && \
+ 		find . -type f ! -path './etc/xwrt-build-id' -print0 | \
+ 		LC_ALL=C sort -z | xargs -0r sha256sum | sha256sum | cut -d ' ' -f1 > etc/xwrt-build-id )
+--- a/package/Makefile
++++ b/package/Makefile
+@@ -123,6 +123,7 @@ define rootfs_cache_key
+ 	cat $(PACKAGE_DIR_ALL)/packages.adb $(TOPDIR)/.config $(STAGING_DIR_HOST)/bin/apk \
+ 		$(STAGING_DIR_HOST)/bin/tar $(STAGING_DIR_HOST)/bin/libdeflate-gzip \
+ 		$(if $(CONFIG_USE_MKLIBS),$(SCRIPT_DIR)/rstrip.sh) \
++		$(SCRIPT_DIR)/xwrt-lock-firmware-packages \
+ 		$(INCLUDE_DIR)/rootfs.mk $(TOPDIR)/package/Makefile; \
+ 	[ ! -d $(TOPDIR)/files ] || ( cd $(TOPDIR)/files && \
+ 		find . -printf '%p %y %m %l\n' | LC_ALL=C sort && \

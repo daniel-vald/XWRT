@@ -42,3 +42,4 @@ grep -q "release: 'XWRT 26.12.26 XR10000 R21'" "$home/usr/share/ucode/xwrt_feedb
 
 printf '21\n' > "$home/etc/xwrt-ota-revision"
 printf '1\n' > "$home/etc/xwrt-ota-build"
+bash "$here/stage-package-protection.sh" "$PWD"

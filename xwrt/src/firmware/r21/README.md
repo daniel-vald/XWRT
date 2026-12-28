@@ -18,4 +18,9 @@ Auto для этого модуля сохраняет 1000BASE-X. Для 1000BA
 доступен выбор автосогласования. 2500BASE-X и 10GBASE-R
 работают в фиксированном режиме PCS.
 
+`apk update && apk upgrade` сохраняет версии пакетов ROM через зависимости
+`.xwrt-firmware`. Дополнительные пакеты обновляются при совместимых
+зависимостях. В hostapd применён фикс отключения клиента при BSS
+Transition Management. [Коммит OpenWrt](https://github.com/openwrt/openwrt/commit/7e735c4836928315b15f0d1fa0899668a65590bd).
+
 [Сведения о выпуске](../../../releases/XWRT_26.12.26_XR10000-R21/README.md)

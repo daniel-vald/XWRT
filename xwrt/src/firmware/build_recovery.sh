@@ -15,7 +15,11 @@ test ! -e "$output"
 shopt -s nullglob
 roots=("$tree"/build_dir/target-*/root-qualcommbe)
 (( ${#roots[@]} == 1 ))
-python3 "$here/prepare_recovery.py" "${roots[0]}" "$recovery" --apk "$tree/staging_dir/host/bin/apk"
+firmware_lock=()
+if [[ -x "$tree/scripts/xwrt-lock-firmware-packages" ]]; then
+    firmware_lock=(--firmware-lock "$tree/scripts/xwrt-lock-firmware-packages")
+fi
+python3 "$here/prepare_recovery.py" "${roots[0]}" "$recovery" --apk "$tree/staging_dir/host/bin/apk" "${firmware_lock[@]}"
 
 # Produce the standard OpenWrt RAM FIT with a separate rootfs.
 make -C "$tree" -j"${JOBS:-$(nproc)}" V=s target/linux/install CONFIG_TARGET_ROOTFS_SQUASHFS= TARGET_DIR="$recovery"
