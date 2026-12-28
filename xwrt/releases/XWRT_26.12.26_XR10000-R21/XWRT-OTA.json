@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "board": "xiaomi,be10000",
+  "variant": "public",
+  "version": "26.12.26_XR10000",
+  "revision": 21,
+  "build": 1,
+  "archive_size": 68513198,
+  "archive_sha256": "7b9a753759209295e9003e18d79cc0f72c7a0e6ef3018e5db8d43cb0dc4588c2",
+  "image_size": 68557656,
+  "image_sha256": "03ea65ae5c1bc49a27fdd5b480e76c02d1c7d2b247798c9b9f15b8c4a70a4818",
+  "changes": {
+    "ru": [
+      "Добавлена поддержка 2500BASE-X для ODI DFP-34X-2C3. В режиме Auto для этого модуля сохранён линк 1000BASE-X.",
+      "В «Сеть → SFP+» доступны Auto, 1000BASE-X, 2500BASE-X и 10GBASE-R для совместимых модулей. Для 1000BASE-X можно включить или выключить автосогласование. При потере линка порт возвращается к предыдущему режиму."
+    ],
+    "en": [
+      "Added 2500BASE-X support for the ODI DFP-34X-2C3. Auto retains 1000BASE-X for this module.",
+      "Network → SFP+ offers Auto, 1000BASE-X, 2500BASE-X and 10GBASE-R for compatible modules. Auto-negotiation is configurable for 1000BASE-X. The port restores its previous mode if the link is lost."
+    ]
+  }
+}

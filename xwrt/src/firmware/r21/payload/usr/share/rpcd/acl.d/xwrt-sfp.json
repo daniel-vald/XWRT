@@ -1,0 +1,7 @@
+{
+	"xwrt-sfp": {
+		"description": "Configure the XWRT SFP+ port",
+		"read": { "ubus": { "xwrt.sfp": [ "status" ] } },
+		"write": { "ubus": { "xwrt.sfp": [ "configure" ] } }
+	}
+}

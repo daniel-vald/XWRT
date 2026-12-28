@@ -1,0 +1,8 @@
+{
+	"admin/network/sfp": {
+		"title": "SFP+",
+		"order": 72,
+		"action": { "type": "view", "path": "network/xwrt-sfp" },
+		"depends": { "acl": [ "xwrt-sfp" ], "fs": { "/sys/bus/platform/devices/sfp/xwrt_host_mode": "file" } }
+	}
+}

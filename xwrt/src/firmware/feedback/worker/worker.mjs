@@ -3,6 +3,7 @@ import { zipFiles } from './zip.mjs';
 const encoder = new TextEncoder();
 const releaseVersion = '26.12.26_XR10000';
 const targetRelease = 'XWRT ' + releaseVersion.replace('_', ' ') + ' R20';
+const supportedReleases = new Set([targetRelease, targetRelease.replace(/R20$/, 'R21')]);
 const feedbackFilename = releaseVersion + '_feedback.zip';
 const maxRequest = 2_500_000;
 const maxFile = 280_000;
@@ -192,11 +193,25 @@ function validPayload(data) {
 function firstFragment(text, limit) {
     if (text.length <= limit)
         return text;
-    let end = limit;
-    if (/[\uD800-\uDBFF]/.test(text[end - 1]))
-        end--;
-    const boundary = Math.max(text.lastIndexOf('\n', end - 1), text.lastIndexOf(' ', end - 1));
-    return text.slice(0, boundary >= end - 100 ? boundary + 1 : end);
+    const window = text.slice(0, limit);
+    const boundaries = [
+        /\r?\n[^\S\r\n]*\r?\n/g,
+        /\r?\n/g,
+        /[.!?…][»”"')\]]*(?=\s)/g,
+        /[ \t]+/g,
+    ];
+    for (const boundary of boundaries) {
+        const last = Array.from(window.matchAll(boundary)).at(-1);
+        if (last && last.index >= limit - 240)
+            return window.slice(0, last.index + last[0].length);
+    }
+
+    // Keep an emoji or another combining sequence together across a hard break.
+    const segment = new Intl.Segmenter().segment(text).containing(limit);
+    if (segment.index > 0)
+        return text.slice(0, segment.index);
+    // A single cluster can exceed Telegram's limit (for example 10,000 accents).
+    return /[\uD800-\uDBFF]/.test(window.at(-1)) ? window.slice(0, -1) : window;
 }
 
 async function sendWithRateLimit(env, method, body, fetcher, deadline, pause) {
@@ -221,6 +236,7 @@ async function deliver(data, env, fetcher, pause) {
     const message = data.message.trim();
     const russian = data.lang === 'ru';
     const title = russian ? 'Обратная связь' : 'Feedback';
+    const release = supportedReleases.has(data.release) ? data.release : targetRelease;
     let header = title + '\n';
     let captionHeader = header;
     const entities = [
@@ -231,7 +247,7 @@ async function deliver(data, env, fetcher, pause) {
     const fields = [
         [russian ? 'Имя' : 'Name', data.name.trim(), true],
         ['Email', data.email, false],
-        [russian ? 'Тема' : 'Subject', subject, subject === targetRelease],
+        [russian ? 'Тема' : 'Subject', subject, supportedReleases.has(subject)],
     ];
     for (const [label, value, keepTogether] of fields) {
         const prefix = label + ':';
@@ -252,19 +268,34 @@ async function deliver(data, env, fetcher, pause) {
 
     const parts = [message];
     if (captionHeader.length + message.length > 1024) {
-        parts[0] = firstFragment(message, 1024 - captionHeader.length - 32);
-        for (let rest = message.slice(parts[0].length); rest;) {
-            const fragment = firstFragment(rest, 4080);
-            parts.push(fragment);
-            rest = rest.slice(fragment.length);
-        }
+        captionHeader += '\n';
+        let digits = 1;
+        do {
+            const numberWidth = digits++;
+            parts.length = 0;
+            let limit = 1024 - captionHeader.length - (' 1/'.length + numberWidth);
+            for (let rest = message; rest;) {
+                const fragment = firstFragment(rest, limit);
+                parts.push(fragment.trim());
+                rest = rest.slice(fragment.length).trimStart();
+                limit = 4096 - title.length - (2 * numberWidth + 4);
+            }
+        } while (String(parts.length).length >= digits);
         files.unshift({ name: 'message.txt', contents: header + message + '\n' });
     }
-    const part = russian ? 'Часть' : 'Part';
-    const caption = captionHeader + parts[0] + (parts.length > 1 ? '\n\n' + part + ' 1/' + parts.length : '');
+    const numberedTitle = index => title + ' ' + index + '/' + parts.length;
+    const captionTitle = parts.length > 1 ? numberedTitle(1) : title;
+    const extraTitleLength = captionTitle.length - title.length;
+    for (const entity of entities) {
+        if (entity.offset === 0)
+            entity.length = captionTitle.length;
+        else
+            entity.offset += extraTitleLength;
+    }
+    const caption = captionTitle + captionHeader.slice(title.length) + parts[0];
     files.unshift({
         name: 'release.txt',
-        contents: 'Target: ' + targetRelease + '\nRunning release: ' + targetRelease + '\nCollected: ' +
+        contents: 'Target: ' + release + '\nRunning release: ' + release + '\nCollected: ' +
             now.toISOString() + '\n',
     });
     const form = new FormData();
@@ -280,10 +311,12 @@ async function deliver(data, env, fetcher, pause) {
                 if (deadline - Date.now() < 4100)
                     return json(200, { ok: true, textInZip: true });
                 await pause(3100);
+                const heading = numberedTitle(index + 1);
                 await sendWithRateLimit(env, 'sendMessage', {
                     chat_id: env.TELEGRAM_CHAT_ID,
                     reply_parameters: { message_id: sent.message_id },
-                    text: part + ' ' + (index + 1) + '/' + parts.length + '\n' + parts[index],
+                    text: heading + '\n\n' + parts[index],
+                    entities: [{ type: 'bold', offset: 0, length: heading.length }],
                 }, fetcher, deadline, pause);
             }
         } catch {

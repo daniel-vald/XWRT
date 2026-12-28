@@ -1,0 +1,10 @@
+{
+  "ru": [
+    "Добавлена поддержка 2500BASE-X для ODI DFP-34X-2C3. В режиме Auto для этого модуля сохранён линк 1000BASE-X.",
+    "В «Сеть → SFP+» доступны Auto, 1000BASE-X, 2500BASE-X и 10GBASE-R для совместимых модулей. Для 1000BASE-X можно включить или выключить автосогласование. При потере линка порт возвращается к предыдущему режиму."
+  ],
+  "en": [
+    "Added 2500BASE-X support for the ODI DFP-34X-2C3. Auto retains 1000BASE-X for this module.",
+    "Network → SFP+ offers Auto, 1000BASE-X, 2500BASE-X and 10GBASE-R for compatible modules. Auto-negotiation is configurable for 1000BASE-X. The port restores its previous mode if the link is lost."
+  ]
+}

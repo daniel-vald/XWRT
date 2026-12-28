@@ -19,7 +19,13 @@ prepare() (
     test ! -e "$work"
     local legacy base_revision=272ad0a436860797174b3e6bf98558d6fc121b0e
     local base_tag=XWRT_26.12.22_XR10000-R18-build3
-    git -C "$repo" fetch --filter=blob:none --no-tags origin "$base_revision" "refs/tags/$base_tag:refs/tags/$base_tag"
+    local base_build=ea72fd3847406f1e833e5132888ecab706c3ac6f
+    git -C "$repo" fetch --filter=blob:none --no-tags origin "$base_revision" "$base_build"
+    if git -C "$repo" show-ref --verify --quiet "refs/tags/$base_tag"; then
+        test "$(git -C "$repo" rev-parse "$base_tag^{commit}")" = "$base_build"
+    else
+        git -C "$repo" tag "$base_tag" "$base_build"
+    fi
     legacy=$(mktemp -d "$(dirname "$work")/.xwrt-base.XXXXXX")
     cleanup_base() {
         git -C "$repo" worktree remove --force "$legacy"
@@ -80,9 +86,15 @@ finish() (
     ucert -V -p "$stage/build.pub" -c "$stage/image.ucert" -m "$stage/signed-payload.bin"
     rm -- "$stage/root.squashfs" "$stage/image.ucert" "$stage/signed-payload.bin"
 
+    local release_check
+    case "$(cat "$tree/package/xwrt-home/payload/xwrt-home/etc/xwrt-ota-revision")" in
+        20) release_check=--r20 ;;
+        21) release_check=--r21 ;;
+        *) echo "Unsupported XWRT release revision" >&2; return 1 ;;
+    esac
     cp -- "$work/recovery.itb" "$stage/recovery.itb"
     python3 "$src/be10000/verify_artifacts.py" "$stage/$image" "$stage/recovery.itb" \
-        --autowan --product --hardware --offload --public-wifi --r20 --kernel-version 6.18.71 \
+        --autowan --product --hardware --offload --public-wifi "$release_check" --kernel-version 6.18.71 \
         --release-version "$release" --ram-release-version "$release"
     (cd "$stage" && sha256sum "$image" recovery.itb > SHA256SUMS && sha256sum -c SHA256SUMS)
     mv -- "$stage" "$output"

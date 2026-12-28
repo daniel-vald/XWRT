@@ -464,7 +464,7 @@ def verify_product(paths, get, version, public_wifi=False):
                     f"Missing r83 radio package {package.decode()}")
 
 
-def verify_r20_feedback(get):
+def verify_feedback(get, revision):
     resources = "www/luci-static/resources"
     paths = {
         f"{resources}/xwrt/feedback.js": (b"xwrt-feedback.xwrt-relay.workers.dev", b"verifySender"),
@@ -472,26 +472,47 @@ def verify_r20_feedback(get):
         "usr/share/ucode/luci/template/themes/bootstrap/footer.ut": (b"xwrt-feedback-link",),
         "usr/share/ucode/xwrt_feedback.uc": (b"/sbin/logread", b"verification_failed", b"application/json"),
         "usr/share/luci/menu.d/xwrt-feedback.json": (b"admin/xwrt-feedback/send", b'"post": true'),
-        "etc/xwrt-ota-revision": (b"20\n",),
+        "etc/xwrt-ota-revision": (f"{revision}\n".encode(),),
     }
     for path, markers in paths.items():
         contents = get(path)
-        require(all(marker in contents for marker in markers), f"Missing R20 feedback component in {path}")
+        require(all(marker in contents for marker in markers), f"Missing XWRT feedback component in {path}")
         require(not re.search(rb"mailto:|\.eml\b|Authorization: Bearer|[0-9]{6,}:[A-Za-z0-9_-]{20,}", contents),
                 f"Unexpected mail or relay credentials in {path}")
 
 
-def verify_r20_recovery(paths, get):
+def verify_reduced_recovery(paths, get, revision):
     packages = set(re.findall(rb"^P:([^\n]+)", get("lib/apk/db/installed"), re.M))
     excluded = {b"adguardhome", b"luci-app-openclash", b"mihomo", b"fail2ban", b"libpython3-3.14"}
-    require(not packages & excluded, "Unexpected service package in the R20 recovery root")
+    require(not packages & excluded, "Unexpected service package in the recovery root")
     require(not any(re.search(rb"^(?:luci-app-)?(?:mi-?home|xiaomi-home|python3)(?:-|$)", package)
-                    for package in packages), "Unexpected MiHome or Python package in the R20 recovery root")
+                    for package in packages), "Unexpected MiHome or Python package in the recovery root")
     require({b"dropbear", b"kmod-fs-ext4", b"kmod-usb-storage", b"kmod-usb-storage-uas", b"ucert"} <= packages,
             "Missing baseline recovery packages")
     require(not any(path.startswith(("etc/openclash/", "opt/AdGuardHome/", "usr/share/openclash/"))
                     for path in paths), "Unexpected OpenClash or AdGuard Home files in recovery")
-    require(get("etc/xwrt-ota-revision") == b"20\n", "Unexpected R20 recovery revision")
+    require(get("etc/xwrt-ota-revision") == f"{revision}\n".encode(), "Unexpected recovery revision")
+
+
+def verify_r21(paths, get):
+    resources = "www/luci-static/resources"
+    expected = {
+        f"{resources}/xwrt/feedback.js": (b" R21", b"release: targetRelease"),
+        f"{resources}/view/network/xwrt-sfp.js": (b"1000base-x", b"2500base-x", b"10gbase-r"),
+        "etc/config/xwrt-sfp": (b"option mode 'auto'",),
+        "etc/init.d/xwrt-sfp": (b"xwrt,ram-test", b"procd"),
+        "usr/libexec/xwrt-sfp": (b"xwrt_host_mode", b"watch_trial"),
+        "usr/share/rpcd/ucode/xwrt-sfp.uc": (b"xwrt.sfp", b"configure"),
+        "usr/share/rpcd/acl.d/xwrt-sfp.json": (b"xwrt.sfp", b"configure"),
+        "usr/share/luci/menu.d/xwrt-sfp.json": (b"admin/network/sfp",),
+        "lib/modules/6.18.71/sfp.ko": (b"DFP-34X-2C3", b"xwrt_host_mode"),
+        "etc/apk/repositories.d/distfeeds.list": (b"/XWRT_26.12.26_XR10000-R21-build1/6.18.71-2-",),
+    }
+    for path, markers in expected.items():
+        contents = get(path)
+        require(all(marker in contents for marker in markers), f"Missing R21 component in {path}")
+    for path in ("etc/rc.d/S90xwrt-sfp", "usr/lib/lua/luci/i18n/xwrt-sfp.ru.lmo"):
+        require(path in paths, f"Missing R21 boot hook or translation in {path}")
 
 
 def main():
@@ -503,7 +524,9 @@ def main():
     parser.add_argument("--hardware", action="store_true", help="Require the BE10000 fan and LED service")
     parser.add_argument("--product", action="store_true", help="Require the production LuCI views and RAM loader")
     parser.add_argument("--public-wifi", action="store_true", help="Check the public Wi-Fi defaults in the NAND ROM")
-    parser.add_argument("--r20", action="store_true", help="Check R20 feedback and the reduced recovery image")
+    release_checks = parser.add_mutually_exclusive_group()
+    release_checks.add_argument("--r20", action="store_true", help="Check R20 feedback and recovery")
+    release_checks.add_argument("--r21", action="store_true", help="Check R21 SFP+, feedback and recovery")
     parser.add_argument("--ram-r6", action="store_true", help="Check the r6 LuCI and 6in4 parity in the RAM FIT")
     parser.add_argument("--kernel-version", default=KERNEL_VERSION, help="Expected NAND kernel version")
     parser.add_argument("--ram-kernel-version", help="Expected recovery kernel version if different from NAND")
@@ -511,8 +534,8 @@ def main():
     parser.add_argument("--ram-release-version", default=RELEASE, help="Expected version of the RAM recovery image")
     args = parser.parse_args()
     ram_kernel_version = args.ram_kernel_version or args.kernel_version
-    if (args.public_wifi or args.ram_r6 or args.r20) and not args.product:
-        parser.error("--public-wifi, --ram-r6, and --r20 require --product")
+    if (args.public_wifi or args.ram_r6 or args.r20 or args.r21) and not args.product:
+        parser.error("--public-wifi, --ram-r6, --r20 and --r21 require --product")
     with tempfile.TemporaryDirectory(prefix="xwrt-verify-") as temporary:
         work = Path(temporary)
         version = unpack(args.sysupgrade, work)
@@ -567,9 +590,12 @@ def main():
                          for line in listing.splitlines() if "squashfs-root/" in line}
                 verify_product(paths, squashfs_file, version, args.public_wifi)
                 verify_product(initramfs, ram_file, args.ram_release_version)
-                if args.r20:
-                    verify_r20_feedback(squashfs_file)
-                    verify_r20_recovery(initramfs, ram_file)
+                if args.r20 or args.r21:
+                    revision = 21 if args.r21 else 20
+                    verify_feedback(squashfs_file, revision)
+                    verify_reduced_recovery(initramfs, ram_file, revision)
+                if args.r21:
+                    verify_r21(paths, squashfs_file)
                 if args.ram_r6:
                     verify_ram_r6(initramfs, ram_file, squashfs_file)
                 require(b"xwrt_extroot_upgrade && return" in squashfs_file("lib/preinit/80_mount_root"),

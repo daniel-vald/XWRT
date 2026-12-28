@@ -1,0 +1,152 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+
+state=/var/run/xwrt-sfp
+sfp=/sys/bus/platform/devices/sfp/xwrt_host_mode
+carrier=/sys/class/net/sfp/carrier
+timeout=60
+settle=4
+
+valid_mode() {
+	case "$1" in
+		auto|1000base-x-on|1000base-x-off|2500base-x-off|10gbase-r-off) return 0 ;;
+		*) return 1 ;;
+	esac
+}
+
+settings() {
+	configured=$(uci -q get xwrt-sfp.port.mode)
+	previous=$(uci -q get xwrt-sfp.port.previous)
+	valid_mode "$configured" || configured=auto
+	valid_mode "$previous" || previous=auto
+}
+
+persist() {
+	uci -q -P "$state" batch <<-EOF_UCI
+		set xwrt-sfp.port=port
+		set xwrt-sfp.port.mode=$1
+		set xwrt-sfp.port.previous=$2
+		commit xwrt-sfp
+	EOF_UCI
+	[ "$(uci -q get xwrt-sfp.port.mode)" = "$1" ] &&
+		[ "$(uci -q get xwrt-sfp.port.previous)" = "$2" ]
+}
+
+sample() {
+	IFS='. ' read -r now unused < /proc/uptime
+	active=absent
+	[ ! -r "$sfp" ] || read -r active < "$sfp"
+	link=
+	[ ! -r "$carrier" ] || { read -r link < "$carrier"; } 2>/dev/null
+}
+
+retune() {
+	[ "$active" = "$1" ] || { printf '%s\n' "$1" > "$sfp"; } 2>/dev/null
+}
+
+trial() {
+	printf '%s %s %s\n' "$1" "$2" "$3" > "$state/trial.new" &&
+		mv -f "$state/trial.new" "$state/trial"
+}
+
+request() {
+	valid_mode "$1" || return 1
+	[ -r "$sfp" ] && [ ! -e "$state/trial" ] || return 1
+	settings
+	sample
+
+	if [ "$active" = absent ]; then
+		[ "$1" = auto ] && persist auto auto
+		return $?
+	fi
+
+	[ "$1" != "$configured" ] || [ "$1" != "$active" ] || return 0
+	trial "$1" "$((now + timeout))" 0 || return 1
+	if ! retune "$1"; then
+		rm -f "$state/trial"
+		return 1
+	fi
+	rm -f "$state/down" "$state/result"
+}
+
+watch_trial() {
+	read -r target deadline stable < "$state/trial" || return 1
+	if [ "$now" -ge "$deadline" ]; then
+		if [ "$active" != absent ] && ! retune "$configured"; then
+			retune auto && persist auto auto || return 1
+		fi
+		rm -f "$state/trial"
+		printf '%s\n' reverted > "$state/result"
+		logger -t xwrt-sfp "Link trial expired for $target"
+	elif [ "$active" = "$target" ] && [ "$link" = 1 ]; then
+		if [ "$stable" = 0 ]; then
+			trial "$target" "$deadline" "$now"
+		elif [ "$((now - stable))" -ge "$settle" ]; then
+			[ "$target" = "$configured" ] || persist "$target" "$configured" || return 1
+			rm -f "$state/trial"
+		fi
+	elif [ "$stable" != 0 ]; then
+		trial "$target" "$deadline" 0
+	fi
+}
+
+tick() {
+	[ -r "$sfp" ] || return 0
+	sample
+	settings
+	if [ -f "$state/trial" ]; then
+		watch_trial
+		return $?
+	fi
+
+	if [ "$active" = absent ]; then
+		rm -f "$state/down"
+		return 0
+	fi
+
+	if [ "$active" != "$configured" ]; then
+		if ! retune "$configured"; then
+			retune auto && persist auto auto || return 1
+			printf '%s\n' reverted > "$state/result"
+		fi
+		rm -f "$state/down"
+		return 0
+	fi
+
+	if [ "$link" != 0 ] || [ "$configured" = "$previous" ]; then
+		rm -f "$state/down"
+		return 0
+	fi
+
+	if ! { read -r since < "$state/down"; } 2>/dev/null; then
+		printf '%s\n' "$now" > "$state/down"
+	elif [ "$((now - since))" -ge "$timeout" ]; then
+		fallback=$previous
+		if ! retune "$fallback"; then
+			fallback=auto
+			retune "$fallback" || return 1
+		fi
+		persist "$fallback" "$fallback" || return 1
+		rm -f "$state/down"
+		printf '%s\n' reverted > "$state/result"
+		logger -t xwrt-sfp "Link lost in $configured, restored $fallback"
+	fi
+}
+
+[ ! -e /sys/firmware/devicetree/base/chosen/xwrt,ram-test ] || exit 1
+umask 077
+mkdir -p "$state" || exit 1
+
+case "$1" in
+	request)
+		exec 9>"$state/lock"
+		flock -x 9 && request "$2"
+		;;
+	watch)
+		while :; do
+			(flock -x 9 && tick) 9>"$state/lock"
+			sleep 2
+		done
+		;;
+	*) exit 2 ;;
+esac

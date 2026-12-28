@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 set -euo pipefail
 
-if [[ $# != 5 ]]; then
-    echo "Usage: $0 NATIVE_SYSUPGRADE RAM_FIT MIGRATION_ZIP CHANGES_JSON NEW_OUTPUT_DIR" >&2
+if [[ $# != 5 && $# != 7 ]]; then
+    echo "Usage: $0 NATIVE_SYSUPGRADE RAM_FIT MIGRATION_ZIP CHANGES_JSON NEW_OUTPUT_DIR [REVISION BUILD]" >&2
     exit 2
 fi
 
@@ -15,13 +15,15 @@ recovery=$2
 migration=$3
 changes=$4
 output=$5
-key=$repo/signing/private/KEY_XWRT_XR10000
+revision=${6:-20}
+build=${7:-8}
+key=${XWRT_SIGNING_KEY:-$repo/signing/private/KEY_XWRT_XR10000}
 pub=$repo/signing/KEY_XWRT_XR10000.pub
 release=XWRT_26.12.26_XR10000
 parent=$(cd "$(dirname "$output")" && pwd)
 destination=$parent/$(basename "$output")
 test ! -e "$destination"
-temporary=$(mktemp -d "$parent/.xwrt-r20.XXXXXX")
+temporary=$(mktemp -d "$parent/.xwrt-release.XXXXXX")
 output=$temporary/release
 stage=$temporary/build
 mkdir "$output" "$stage"
@@ -38,11 +40,11 @@ with open(sys.argv[1], "rb") as stream:
         raise SystemExit("Unexpected Factory migration ZIP")
 PY
 
-bsdtar -xOf "$native" sysupgrade-xiaomi_be10000/root > "$stage/root.squashfs"
+tar -xOf "$native" sysupgrade-xiaomi_be10000/root > "$stage/root.squashfs"
 python3 "$src/be10000/sign_rootfs.py" "$native" "$stage/root.squashfs" "$stage/$release.bin" \
     --secret-key "$key.sec" --public-key "$pub" --certificate "$key.ucert" \
     --base-sha256 "$(shasum -a 256 "$native" | cut -d' ' -f1)" \
-    --release-version 26.12.26_XR10000 --ota-revision 20 --ota-build 8
+    --release-version 26.12.26_XR10000 --ota-revision "$revision" --ota-build "$build"
 (
     cd "$stage"
     shasum -a 256 "$release.bin" > SHA256SUMS

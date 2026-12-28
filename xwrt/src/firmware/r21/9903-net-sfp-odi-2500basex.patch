@@ -1,0 +1,21 @@
+From: Israel Cueto <github@bumblecito.com>
+Subject: [PATCH] net: sfp: add 2500base-X quirk for ODI DFP-34X-2C3
+
+Add the ODI DFP-34X-2C3 host interface capability following the upstream
+submission. Adapt the table insertion point to Linux 6.18.71.
+
+Link: https://lore.kernel.org/netdev/20261118162323.436219-2-github@bumblecito.com/
+Signed-off-by: Israel Cueto <github@bumblecito.com>
+
+--- a/drivers/net/phy/sfp.c
++++ b/drivers/net/phy/sfp.c
+@@ -558,6 +558,9 @@
+ 	// 1000BASE-LX / 1300MBd in its EEPROM
+ 	SFP_QUIRK("HSGQ", "HSGQ-XPON-Stick", sfp_quirk_2500basex,
+ 		  sfp_fixup_ignore_tx_fault),
++
++	// ODI DFP-34X-2C3 XPON stick can operate at 2500base-X.
++	SFP_QUIRK_S("ODI", "DFP-34X-2C3", sfp_quirk_2500basex),
+ 
+ 	// Lantech 8330-262D-E and 8330-265D can operate at 2500base-X, but
+ 	// incorrectly report 2500MBd NRZ in their EEPROM.

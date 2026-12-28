@@ -8,7 +8,7 @@
 
 **OpenWrt** firmware for the **Xiaomi Router 10000 (RC01)**. XWRT supports all three Wi-Fi 7 radios, the wired ports, 10GE and 10G SFP+. LuCI lets you configure WAN assignment, hardware acceleration, cooling and lighting. It runs Linux 6.18.71 LTS.
 
-[Download latest release](https://github.com/daniel-vald/XWRT/releases/latest) · [Release notes](xwrt/releases/XWRT_26.12.26_XR10000-R20/README.en.md) · [Sources and build](xwrt/docs/BUILD.en.md)
+[Download latest release](https://github.com/daniel-vald/XWRT/releases/latest) · [Release notes](xwrt/releases/XWRT_26.12.26_XR10000-R21/README.en.md) · [Sources and build](xwrt/docs/BUILD.en.md)
 
 | Feature | How it works |
 | --- | --- |

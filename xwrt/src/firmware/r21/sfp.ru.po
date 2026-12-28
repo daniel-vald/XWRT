@@ -1,0 +1,32 @@
+msgid "SFP+ port"
+msgstr "Порт SFP+"
+
+msgid "Link mode"
+msgstr "Режим линка"
+
+msgid "Auto-negotiation"
+msgstr "Автосогласование"
+
+msgid "Auto-negotiation is configurable in 1000BASE-X. Auto follows the module and the driver."
+msgstr "Автосогласование можно настроить в режиме 1000BASE-X. В режиме Auto параметры выбирает драйвер по данным модуля."
+
+msgid "SFP+ settings are unavailable."
+msgstr "Настройки SFP+ недоступны."
+
+msgid "SFP+ module is absent or initializing."
+msgstr "Модуль SFP+ отсутствует или ещё запускается."
+
+msgid "Link up. Speed: %s Mbit/s."
+msgstr "Линк поднят. Скорость: %s Мбит/с."
+
+msgid "Link down."
+msgstr "Линк отсутствует."
+
+msgid "Testing %s. The previous mode will return if the link does not stabilize within 60 seconds."
+msgstr "Проверяется режим %s. Если линк не стабилизируется за 60 секунд, вернётся предыдущий режим."
+
+msgid "The port reverted after losing the link."
+msgstr "После потери линка порт вернулся к предыдущим настройкам."
+
+msgid "The SFP+ port rejected the selected mode. Check the module and try again."
+msgstr "Порт SFP+ отклонил выбранный режим. Проверьте модуль и попробуйте снова."

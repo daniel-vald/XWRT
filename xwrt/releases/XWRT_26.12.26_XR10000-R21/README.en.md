@@ -1,0 +1,16 @@
+# XWRT 26.12.26 XR10000 R21
+
+Release for Xiaomi Router 10000 (RC01) on Linux 6.18.71 LTS.
+[Русский](README.md)
+
+- **Network → SFP+** offers Auto, 1000BASE-X, 2500BASE-X and 10GBASE-R.
+  Auto-negotiation is configurable for 1000BASE-X.
+  The port restores the previous mode if it loses the link.
+- The ODI DFP-34X-2C3 supports manual 2500BASE-X. Set the same host
+  mode on the stick. Auto retains 1000BASE-X for this module.
+
+[R21 source notes](../../src/firmware/r21/README.md)
+
+Ubuntu verification covered the sysupgrade and OTA signatures,
+the NAND and RAM images, and the ZIP contents.
+[Checksums](SHA256SUMS)
