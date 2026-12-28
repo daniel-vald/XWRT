@@ -16,6 +16,8 @@
 | Загрузчик перехода | U-Boot 2016.01, открытая база Qualcomm QSDK 12.5. [Закреплённая ревизия `72f6c8218f6a`](https://github.com/1980490718/u-boot-2016/tree/72f6c8218f6aeab6805f0467e2870550601447c4) · [Патчи RC01](../src/stock-migration/uboot) |
 | Приложения | [OpenClash](https://github.com/vernesong/OpenClash), [Mihomo](https://github.com/MetaCubeX/mihomo), [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome), [ttyd](https://github.com/tsl0922/ttyd) и зависимости из feeds OpenWrt. [Версии пакетов XWRT](../releases/XWRT_26.12.26_XR10000-R20/XWRT_26.12.26_XR10000.manifest) |
 
-Порядок применения обновлений описан в [рецепте R19](../src/k6.18.68/r19/README.md) и [рецепте R20](../src/k6.18.68/r20/README.md). Для исправления TLS в R18 сохранены [рецепт совместной пересборки](../src/k6.18.68/r18/rebuild_tls.sh), [закреплённые APK](https://github.com/daniel-vald/XWRT/tree/b171579859486b82dfbb027091c4d5b86a525b96/R18) и [сценарий проверки](../src/k6.18.68/r18/verify_tls.py).
+**Рецепты сборки** – [R19](../src/k6.18.68/r19/README.md) · [R20](../src/k6.18.68/r20/README.md)
+
+**Исправление TLS (R18)** – [Рецепт совместной пересборки](../src/k6.18.68/r18/rebuild_tls.sh) · [Закреплённые APK](https://github.com/daniel-vald/XWRT/tree/b171579859486b82dfbb027091c4d5b86a525b96/R18) · [Сценарий проверки](../src/k6.18.68/r18/verify_tls.py)
 
 Лицензия OpenWrt приведена в [COPYING](../../COPYING). Лицензии, SPDX и подписи авторов отдельных компонентов указаны рядом с исходниками. Скомпилированные образы размещаются в [GitHub Releases](https://github.com/daniel-vald/XWRT/releases).

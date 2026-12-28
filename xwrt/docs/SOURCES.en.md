@@ -16,6 +16,8 @@ This repository's base tree comes from OpenWrt `main`. The revisions below descr
 | Migration bootloader | U-Boot 2016.01 from the open Qualcomm QSDK 12.5 sources. [Pinned revision `72f6c8218f6a`](https://github.com/1980490718/u-boot-2016/tree/72f6c8218f6aeab6805f0467e2870550601447c4) · [RC01 patches](../src/stock-migration/uboot) |
 | Applications | [OpenClash](https://github.com/vernesong/OpenClash), [Mihomo](https://github.com/MetaCubeX/mihomo), [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome), [ttyd](https://github.com/tsl0922/ttyd) and dependencies from OpenWrt feeds. [XWRT package versions](../releases/XWRT_26.12.26_XR10000-R20/XWRT_26.12.26_XR10000.manifest) |
 
-The [R19 recipe](../src/k6.18.68/r19/README.md) and [R20 recipe](../src/k6.18.68/r20/README.md) document how these updates are applied. The R18 TLS fix includes a [coordinated rebuild recipe](../src/k6.18.68/r18/rebuild_tls.sh), [pinned APKs](https://github.com/daniel-vald/XWRT/tree/b171579859486b82dfbb027091c4d5b86a525b96/R18) and a [verification script](../src/k6.18.68/r18/verify_tls.py).
+**Build recipes** – [R19](../src/k6.18.68/r19/README.md) · [R20](../src/k6.18.68/r20/README.md)
+
+**TLS fix (R18)** – [Coordinated rebuild recipe](../src/k6.18.68/r18/rebuild_tls.sh) · [Pinned APKs](https://github.com/daniel-vald/XWRT/tree/b171579859486b82dfbb027091c4d5b86a525b96/R18) · [Verification script](../src/k6.18.68/r18/verify_tls.py)
 
 See [COPYING](../../COPYING) for the OpenWrt license. Component licenses, SPDX identifiers and author notices accompany their sources. Compiled images are available through [GitHub Releases](https://github.com/daniel-vald/XWRT/releases).
