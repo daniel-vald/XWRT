@@ -2,7 +2,7 @@
 
 [Русский](BUILD.md) · **English**
 
-For Xiaomi Router 10000 (RC01). The OpenWrt target is `qualcommbe/ipq95xx`, the device profile is `DEVICE_xiaomi_be10000` and the kernel is Linux 6.18.71 LTS. The script builds a sysupgrade image and a RAM recovery FIT.
+For Xiaomi Router 10000 (RC01). OpenWrt – `qualcommbe/ipq95xx`, the device profile is `DEVICE_xiaomi_be10000` and the kernel is Linux 6.18.71 LTS. The script builds a sysupgrade image and a RAM recovery FIT.
 
 | Component | Source |
 | --- | --- |
