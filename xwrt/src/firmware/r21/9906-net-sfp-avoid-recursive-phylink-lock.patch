@@ -1,0 +1,151 @@
+Subject: [PATCH] net: sfp: avoid recursive phylink lock on live host changes
+
+The PCS provider lifetime backport makes phylink_mac_initial_config()
+take state_mutex. The live SFP path already holds it to serialize with
+resolve. Reconfigure under that existing lock as the live ethtool path
+does, and keep the initialization helper for module startup.
+
+Report module presence and the applied profile in one lockless value.
+Allow the service to terminate a write that is waiting for RTNL.
+
+--- a/drivers/net/phy/phylink.c
++++ b/drivers/net/phy/phylink.c
+@@ -3957,8 +3957,8 @@
+ }
+ 
+ static void phylink_sfp_set_config(struct phylink *pl, unsigned long *supported,
+-				   struct phylink_link_state *state,
+-				   bool changed)
++				   const struct phylink_link_state *state,
++				   bool changed, bool live)
+ {
+ 	u8 mode = MLO_AN_INBAND;
+ 
+@@ -3988,9 +3988,21 @@
+ 			     phy_modes(state->interface));
+ 	}
+ 
+-	if (changed && !test_bit(PHYLINK_DISABLE_STOPPED,
++	if (!changed || test_bit(PHYLINK_DISABLE_STOPPED,
+ 				 &pl->phylink_disable_state))
++		return;
++
++	if (live) {
++		struct phylink_link_state link_state = pl->link_config;
++
++		/* phylink_mac_initial_config() would take state_mutex again. */
++		lockdep_assert_held(&pl->state_mutex);
++		link_state.link = false;
++		phylink_apply_manual_flow(pl, &link_state);
++		phylink_major_config(pl, false, &link_state);
++	} else {
+ 		phylink_mac_initial_config(pl, false);
++	}
+ }
+ 
+ static int phylink_sfp_config_phy(struct phylink *pl, struct phy_device *phy)
+@@ -4039,7 +4051,7 @@
+ 
+ 	pl->link_port = pl->sfp_port;
+ 
+-	phylink_sfp_set_config(pl, support, &config, true);
++	phylink_sfp_set_config(pl, support, &config, true, false);
+ 
+ 	return 0;
+ }
+@@ -4159,11 +4171,11 @@
+ 		}
+ 		pl->link_config.speed = config.speed;
+ 		pl->link_config.duplex = config.duplex;
+-		phylink_sfp_set_config(pl, pl->sfp_support, &config, true);
++		phylink_sfp_set_config(pl, pl->sfp_support, &config, true, true);
+ 		mutex_unlock(&pl->state_mutex);
+ 		phylink_run_resolve(pl);
+ 	} else {
+-		phylink_sfp_set_config(pl, pl->sfp_support, &config, false);
++		phylink_sfp_set_config(pl, pl->sfp_support, &config, false, false);
+ 	}
+ 
+ 	return 0;
+--- a/drivers/net/phy/sfp.c
++++ b/drivers/net/phy/sfp.c
+@@ -263,7 +263,7 @@
+ 	struct i2c_adapter *i2c;
+ 	struct mii_bus *i2c_mii;
+ 	struct sfp_bus *sfp_bus;
+-	unsigned int host_profile;
++	int host_profile;
+ 	enum mdio_i2c_proto mdio_protocol;
+ 	struct phy_device *mod_phy;
+ 	const struct sff_data *type;
+@@ -2069,9 +2069,11 @@
+ static void sfp_sm_mod_next(struct sfp *sfp, unsigned int state,
+ 			    unsigned int timeout)
+ {
++	if (state != SFP_MOD_PRESENT)
++		WRITE_ONCE(sfp->host_profile, -1);
++	else if (sfp->sm_mod_state != SFP_MOD_PRESENT)
++		WRITE_ONCE(sfp->host_profile, 0);
+ 	sfp->sm_mod_state = state;
+-	if (state != SFP_MOD_PRESENT)
+-		sfp->host_profile = 0;
+ 	sfp_sm_set_timer(sfp, timeout);
+ }
+ 
+@@ -3390,6 +3392,7 @@
+ 		return ERR_PTR(-ENOMEM);
+ 
+ 	sfp->dev = dev;
++	sfp->host_profile = -1;
+ 
+ 	mutex_init(&sfp->sm_mutex);
+ 	mutex_init(&sfp->st_mutex);
+@@ -3646,14 +3649,10 @@
+ 				   struct device_attribute *attr, char *buf)
+ {
+ 	struct sfp *sfp = dev_get_drvdata(dev);
+-	const char *name;
+-
+-	rtnl_lock();
+-	name = sfp->sm_mod_state == SFP_MOD_PRESENT ?
+-	       sfp_host_profiles[sfp->host_profile].name : "absent";
+-	rtnl_unlock();
+-
+-	return sysfs_emit(buf, "%s\n", name);
++	int profile = READ_ONCE(sfp->host_profile);
++
++	return sysfs_emit(buf, "%s\n", profile < 0 ?
++			  "absent" : sfp_host_profiles[profile].name);
+ }
+ 
+ static ssize_t xwrt_host_mode_store(struct device *dev,
+@@ -3671,14 +3670,17 @@
+ 	if (i == ARRAY_SIZE(sfp_host_profiles))
+ 		return -EINVAL;
+ 
+-	rtnl_lock();
++	ret = rtnl_lock_killable();
++	if (ret)
++		return ret;
++
+ 	if (sfp->sm_mod_state != SFP_MOD_PRESENT) {
+ 		ret = -ENODEV;
+ 	} else if (i != sfp->host_profile) {
+ 		ret = sfp_set_host_mode(sfp->sfp_bus, sfp_host_profiles[i].interface,
+ 				       sfp_host_profiles[i].autoneg);
+ 		if (!ret)
+-			sfp->host_profile = i;
++			WRITE_ONCE(sfp->host_profile, i);
+ 	}
+ 	rtnl_unlock();
+ 
+--- a/net/core/rtnetlink.c
++++ b/net/core/rtnetlink.c
+@@ -90,6 +90,7 @@
+ {
+ 	return mutex_lock_killable(&rtnl_mutex);
+ }
++EXPORT_SYMBOL_GPL(rtnl_lock_killable);
+ 
+ static struct sk_buff *defer_kfree_skb_list;
+ void rtnl_kfree_skbs(struct sk_buff *head, struct sk_buff *tail)

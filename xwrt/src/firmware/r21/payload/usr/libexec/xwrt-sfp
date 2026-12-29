@@ -6,6 +6,7 @@ sfp=/sys/bus/platform/devices/sfp/xwrt_host_mode
 carrier=/sys/class/net/sfp/carrier
 timeout=60
 settle=4
+write_timeout=10
 
 valid_mode() {
 	case "$1" in
@@ -41,7 +42,8 @@ sample() {
 }
 
 retune() {
-	[ "$active" = "$1" ] || { printf '%s\n' "$1" > "$sfp"; } 2>/dev/null
+	[ "$active" = "$1" ] ||
+		timeout -s KILL "$write_timeout" sh -c 'printf "%s\n" "$1" > "$2"' sh "$1" "$sfp" 2>/dev/null
 }
 
 trial() {

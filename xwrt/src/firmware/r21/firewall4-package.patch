@@ -1,0 +1,22 @@
+Subject: [PATCH] firewall4: exclude the patch backup from the package
+
+--- a/package/network/config/firewall4/Makefile
++++ b/package/network/config/firewall4/Makefile
+@@ -5,7 +5,7 @@
+ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=firewall4
+-PKG_RELEASE:=2
++PKG_RELEASE:=3
+ 
+ PKG_SOURCE_PROTO:=git
+ PKG_SOURCE_URL=$(PROJECT_GIT)/project/firewall4.git
+@@ -43,6 +43,8 @@
+ 
+ define Package/firewall4/install
+ 	$(CP) -a $(PKG_BUILD_DIR)/root/* $(1)/
++	# Keep executable patch backups out of the installed init scripts.
++	$(RM) $(1)/etc/init.d/firewall.orig
+ endef
+ 
+ define Build/Compile

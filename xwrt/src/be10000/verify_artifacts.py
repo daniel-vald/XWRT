@@ -496,6 +496,9 @@ def verify_reduced_recovery(paths, get, revision):
 
 def verify_r21(paths, get):
     resources = "www/luci-static/resources"
+    build = int(get("etc/xwrt-ota-build"))
+    feed = (b"/XWRT_26.12.26_XR10000-R21-build3/6.18.71-3-" if build >= 3 else
+            b"/XWRT_26.12.26_XR10000-R21-build1/6.18.71-2-")
     expected = {
         f"{resources}/xwrt/feedback.js": (b" R21", b"release: targetRelease"),
         f"{resources}/view/network/xwrt-sfp.js": (b"1000base-x", b"2500base-x", b"10gbase-r"),
@@ -506,13 +509,22 @@ def verify_r21(paths, get):
         "usr/share/rpcd/acl.d/xwrt-sfp.json": (b"xwrt.sfp", b"configure"),
         "usr/share/luci/menu.d/xwrt-sfp.json": (b"admin/network/sfp",),
         "lib/modules/6.18.71/sfp.ko": (b"DFP-34X-2C3", b"xwrt_host_mode"),
-        "etc/apk/repositories.d/distfeeds.list": (b"/XWRT_26.12.26_XR10000-R21-build1/6.18.71-2-",),
+        "etc/apk/repositories.d/distfeeds.list": (feed,),
     }
+    if build >= 3:
+        expected["usr/libexec/xwrt-sfp"] += (b"timeout -s KILL",)
+        expected["lib/modules/6.18.71/sfp.ko"] += (b"rtnl_lock_killable",)
     for path, markers in expected.items():
         contents = get(path)
         require(all(marker in contents for marker in markers), f"Missing R21 component in {path}")
     for path in ("etc/rc.d/S90xwrt-sfp", "usr/lib/lua/luci/i18n/xwrt-sfp.ru.lmo"):
         require(path in paths, f"Missing R21 boot hook or translation in {path}")
+
+
+def verify_firewall_boot(paths):
+    startup = {path for path in paths if re.fullmatch(r"etc/rc\.d/S\d+firewall(?:\.orig)?", path)}
+    require(startup == {"etc/rc.d/S19firewall"}, f"Unexpected firewall startup entries: {sorted(startup)}")
+    require("etc/init.d/firewall.orig" not in paths, "Firewall patch backup is installed as an init script")
 
 
 def verify_firmware_package_lock(get):
@@ -609,9 +621,13 @@ def main():
                     verify_reduced_recovery(initramfs, ram_file, revision)
                 if args.r21:
                     verify_r21(paths, squashfs_file)
-                    if int(squashfs_file("etc/xwrt-ota-build")) >= 2:
+                    build = int(squashfs_file("etc/xwrt-ota-build"))
+                    if build >= 2:
                         verify_firmware_package_lock(squashfs_file)
                         verify_firmware_package_lock(ram_file)
+                    if build >= 3:
+                        verify_firewall_boot(paths)
+                        verify_firewall_boot(initramfs)
                 if args.ram_r6:
                     verify_ram_r6(initramfs, ram_file, squashfs_file)
                 require(b"xwrt_extroot_upgrade && return" in squashfs_file("lib/preinit/80_mount_root"),
