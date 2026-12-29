@@ -7,12 +7,15 @@ USE_PROCD=1
 start_service() {
 	local config=/etc/adguardhome/AdGuardHome.yaml
 	local work=/opt/AdGuardHome/work
-	local address
+	local address directory
 	if [ ! -s "$config" ]; then
 		. /lib/functions/network.sh
 		network_get_ipaddr address lan || return 0
 	fi
-	mkdir -p -m 0700 /etc/adguardhome "$work" || return 1
+	for directory in /etc/adguardhome "$work" "$work/data" "$work/data/filters"; do
+		[ ! -L "$directory" ] && mkdir -p -m 0700 "$directory" &&
+			chmod 0700 "$directory" || return 1
+	done
 	procd_open_instance
 	procd_set_param command /opt/AdGuardHome/AdGuardHome -c "$config" -w "$work"
 	[ -z "$address" ] || procd_append_param command --web-addr "$address:3000"

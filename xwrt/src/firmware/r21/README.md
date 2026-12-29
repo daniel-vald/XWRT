@@ -10,6 +10,7 @@ R21 использует Linux 6.18.71 и подготовленную осно�
 ```sh
 bash xwrt/src/firmware/r21/stage.sh "$work/openwrt"
 bash xwrt/src/firmware/r21/stage-build3.sh "$work/openwrt"
+bash xwrt/src/firmware/r21/stage-build4.sh "$work/openwrt"
 ```
 
 Этапы `compile` и `finish` того же сценария собирают и проверяют
@@ -29,5 +30,11 @@ Auto для этого модуля сохраняет 1000BASE-X. Для 1000BA
 `.xwrt-firmware`. Дополнительные пакеты обновляются при совместимых
 зависимостях. В hostapd применён фикс отключения клиента при BSS
 Transition Management. [Коммит OpenWrt](https://github.com/openwrt/openwrt/commit/7e735c4836928315b15f0d1fa0899668a65590bd).
+
+В обновлении R21 исправлен запуск Auto WAN при недоступном netifd.
+Локальный dnsmasq для обратного DNS ожидает появления адреса loopback.
+Обработчик firewall перезапускает уже работающий Fail2ban.
+AdGuard Home использует `arp` из BusyBox и восстанавливает права
+рабочих каталогов после OTA. Фид ядра `6.18.71-3` общий для этих обновлений.
 
 [Сведения о выпуске](../../../releases/XWRT_26.12.26_XR10000-R21/README.md)

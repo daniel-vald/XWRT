@@ -1,12 +1,12 @@
 6in4 - 29
 6rd - 13
-adguardhome - 1.0.3-r1
+adguardhome - 1.0.3-r2
 apk-mbedtls - 3.0.10_git20261208-r1
 ath12k-firmware-qcn9274 - 20261124-r4
 base-files - 1733~2e42fc0fd2
 bash - 5.3-r5
 block-mount - 2026.11.28~b5f65a44-r2
-busybox - 1.38.0-r8
+busybox - 1.38.0-r9
 ca-bundle - 20261130-r1
 cgi-io - 2026.07.21~31cb3c89-r1
 curl - 8.24.0-r1
@@ -18,7 +18,7 @@ ds-lite - 9
 dumpimage - 2026.10-r11
 e2fsprogs - 1.47.4-r1
 ethtool-full - 7.2-r1
-fail2ban - 1.1.1-r1
+fail2ban - 1.1.1-r2
 fdt-utils - 1.8.1-r1
 firewall4 - 2026.12.23~59a9db83-r3
 fstools - 2026.11.28~b5f65a44-r2
@@ -211,7 +211,7 @@ libzstd - 1.6.0-r1
 logd - 2026.12.12~e3465c53-r1
 losetup - 2.42.4-r1
 lua - 5.1.5-r11
-luci-app-autowan - 1.0.0-r5
+luci-app-autowan - 1.0.0-r6
 luci-app-ddns - 26.347.41048~fde109c
 luci-app-firewall - 26.359.57285~39d730b
 luci-app-ledtrig-rssi - 26.347.41048~fde109c
@@ -342,7 +342,7 @@ wireguard-tools - 1.0.20260223-r5
 wireless-regdb - 2026.09.03-r1
 wpad-basic-mbedtls - 2026.12.03~96e58eab-r6
 xl2tpd - 1.3.20-r1
-xwrt-home - 6.18.67-r12
+xwrt-home - 6.18.67-r13
 xz - 5.8.5-r1
 xz-utils - 5.8.5-r1
 zlib - 2.3.3-r2

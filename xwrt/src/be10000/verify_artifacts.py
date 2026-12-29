@@ -527,6 +527,20 @@ def verify_firewall_boot(paths):
     require("etc/init.d/firewall.orig" not in paths, "Firewall patch backup is installed as an init script")
 
 
+def verify_r21_startup(paths, get, recovery=False):
+    checks = {
+        "usr/libexec/xwrt-autowan": (b'jsonfilter -q', b'current="$(wan_device)"'),
+        "etc/xwrt-luci-rdns.conf": (b"listen-address=127.0.0.1", b"bind-dynamic"),
+    }
+    if not recovery:
+        checks["etc/firewall.fail2ban"] = (b"/etc/init.d/fail2ban running",)
+        checks["etc/init.d/adguardhome"] = (b'$work/data/filters', b'chmod 0700')
+    for path, markers in checks.items():
+        require(all(marker in get(path) for marker in markers), f"Missing R21 startup fix in {path}")
+    require(any(path in paths for path in ("sbin/arp", "usr/sbin/arp")),
+            "BusyBox arp is missing")
+
+
 def verify_firmware_package_lock(get):
     packages = {}
     for record in get("lib/apk/db/installed").decode().strip().split("\n\n"):
@@ -628,6 +642,9 @@ def main():
                     if build >= 3:
                         verify_firewall_boot(paths)
                         verify_firewall_boot(initramfs)
+                    if build >= 4:
+                        verify_r21_startup(paths, squashfs_file)
+                        verify_r21_startup(initramfs, ram_file, recovery=True)
                 if args.ram_r6:
                     verify_ram_r6(initramfs, ram_file, squashfs_file)
                 require(b"xwrt_extroot_upgrade && return" in squashfs_file("lib/preinit/80_mount_root"),

@@ -4,13 +4,17 @@
   "variant": "public",
   "version": "26.12.26_XR10000",
   "revision": 21,
-  "build": 3,
-  "archive_size": 68515371,
-  "archive_sha256": "473df624bcd9701e42367fe831aba518ed0ee9f4b8038e3a23bf4687a192088b",
+  "build": 4,
+  "archive_size": 68516598,
+  "archive_sha256": "5c052e774137769c59ce07ff8cea73d3a940c0a5fd4678ae818b1dff8e580639",
   "image_size": 68557656,
-  "image_sha256": "a097bbb2bc0d95fbf79870c6be309bc60a9046ba609c7ab87d6844ee36988e2a",
+  "image_sha256": "79fbf3d10eefbe30afa8ac1f86c3a1a96ddc64e558a4de88a8fcbd81f556c7fc",
   "changes": {
     "ru": [
+      "Auto WAN корректно обрабатывает запуск и перезапуск сетевой службы, пока статус WAN недоступен.",
+      "Служебный dnsmasq для обратного DNS в LuCI подхватывает адрес loopback по мере его появления.",
+      "Firewall перезапускает Fail2ban при загрузке правил, если Fail2ban уже работает.",
+      "Для AdGuard Home добавлена утилита arp. При запуске служба восстанавливает права доступа к рабочим каталогам.",
       "Добавлена поддержка 2500BASE-X для ODI DFP-34X-2C3. В режиме Auto для этого модуля сохранён линк 1000BASE-X.",
       "В «Сеть → SFP+» доступны Auto, 1000BASE-X, 2500BASE-X и 10GBASE-R для совместимых модулей. Для 1000BASE-X можно включить или выключить автосогласование. При потере линка порт возвращается к предыдущему режиму.",
       "Устранено зависание при переключении режима SFP+, которое блокировало автоматический откат при потере линка.",
@@ -19,6 +23,10 @@
       "В hostapd обновлена обработка отключения клиента при BSS Transition Management."
     ],
     "en": [
+      "Auto WAN handles network service startup and restart while WAN status is unavailable.",
+      "The helper dnsmasq for LuCI reverse DNS picks up the loopback address when it becomes available.",
+      "Firewall reloads restart Fail2ban if it is already running.",
+      "Added the arp utility for AdGuard Home. The service restores its work directory permissions at startup.",
       "Added 2500BASE-X support for the ODI DFP-34X-2C3. Auto retains 1000BASE-X for this module.",
       "Network → SFP+ offers Auto, 1000BASE-X, 2500BASE-X and 10GBASE-R for compatible modules. Auto-negotiation is configurable for 1000BASE-X. The port restores its previous mode if the link is lost.",
       "Fixed an SFP+ mode change deadlock that prevented automatic rollback when the link did not come up.",

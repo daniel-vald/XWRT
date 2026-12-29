@@ -1,0 +1,6 @@
+#!/bin/sh
+# Restart after firewall reloads only when Fail2ban has already started.
+if /etc/init.d/fail2ban enabled && /etc/init.d/fail2ban running; then
+	/etc/init.d/fail2ban restart
+fi
+exit 0

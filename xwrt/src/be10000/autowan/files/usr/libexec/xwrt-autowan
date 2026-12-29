@@ -107,7 +107,13 @@ epoch() {
 }
 
 wan_device() {
-	ubus -t 2 call network.interface.wan status 2>/dev/null | jsonfilter -e '@.device'
+	local reply result
+	reply="$(ubus -t 2 call network.interface.wan status 2>/dev/null)" || return 1
+	[ -n "$reply" ] || return 1
+	printf '%s\n' "$reply" | jsonfilter -q -e '@.device'
+	result=$?
+	# A valid status may omit the device until netifd has assigned one.
+	[ "$result" -le 1 ]
 }
 
 start_probe() {
@@ -142,7 +148,8 @@ while [ "$(uci -q get network.wan.xwrt_autowan)" = 1 ]; do
 	# A removed carrier invalidates the probe even if it came back between polls.
 	if [ -n "$active" ] && { [ "$(carrier "$active")" != 1 ] ||
 	    [ "$(epoch "$active")" != "$active_epoch" ]; }; then
-		if link_call wan remove "$active" || [ "$(wan_device)" != "$active" ]; then
+		if link_call wan remove "$active" ||
+		   { current="$(wan_device)" && [ "$current" != "$active" ]; }; then
 			restore_mac "$active"
 			rm -f "$run/$active.state" "$run/$active.$active_epoch"
 			active=
@@ -226,7 +233,7 @@ while [ "$(uci -q get network.wan.xwrt_autowan)" = 1 ]; do
 		remember_wan "$active"
 		logger -t xwrt-autowan "WAN assigned to $active ($proto)"
 	fi
-	if [ -n "$active" ] && [ "$(wan_device)" != "$active" ]; then
+	if [ -n "$active" ] && current="$(wan_device)" && [ "$current" != "$active" ]; then
 		# A netifd restart clears hotplug assignments.
 		if assign_wan "$active"; then
 			active_epoch="$(epoch "$active")"

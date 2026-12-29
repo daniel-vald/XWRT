@@ -3,6 +3,10 @@
 Release for Xiaomi Router 10000 (RC01) on Linux 6.18.71 LTS.
 [Русский](README.md)
 
+- Auto WAN handles network service startup and restart while WAN status is unavailable.
+- The helper dnsmasq for LuCI reverse DNS picks up the loopback address when it becomes available.
+- Firewall reloads restart Fail2ban if it is already running.
+- Added the arp utility for AdGuard Home. The service restores its work directory permissions at startup.
 - **Network → SFP+** offers Auto, 1000BASE-X, 2500BASE-X and 10GBASE-R.
   Auto-negotiation is configurable for 1000BASE-X.
   The port restores the previous mode if it loses the link.
